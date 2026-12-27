@@ -96,7 +96,7 @@ try{
     assert.equal(desc(name,pdf),null);
   for(const bad of [{aes_key:null},{aes_key:'bad'},{full_url:'https://other.test/p'},{full_url:resourceUrl+'#evil'}])
     assert.equal(desc('a.pdf',pdf,bad),null);
-  assert.equal(desc('a.docx',{length:10485761}),null);
+  assert.equal(desc('a.docx',{length:20971521}),null);
   assert.equal(captureDocument({type:2,file_item:{}}),null);
   await fail(readDocument({...pdfRef,url:'https://other.test/p'}),'document_unavailable');
   await fail(readDocument(pdfRef,0),'document_unavailable');
@@ -199,7 +199,7 @@ try{
   assert.equal(calls,before);
   mock=()=>new Response(null,{status:302,headers:{Location:'https://other.test'}});
   await fail(readDocumentAttachment(file),'document_attachment_failed');
-  mock=()=>new Response(null,{headers:{'content-length':'10485761'}});
+  mock=()=>new Response(null,{headers:{'content-length':'20971521'}});
   await fail(readDocumentAttachment(file),'document_attachment_failed');
   mock=()=>new Response(pdf);
   assert.deepEqual(await readDocumentAttachment(file),metadata('document.pdf',pdf,pdfMime));
@@ -215,7 +215,7 @@ try{
   await fail(readDocument({...pdfRef,size:null}),'document_unavailable');
   pass('reject failed downloads, malformed or plaintext files and active content without leaking diagnostics');
 
-  const limit=10*1024*1024;
+  const limit=20*1024*1024;
   const docRead=async(name,b,mode='auto',offset=0)=>{
     inbound(b);
     return readDocument(desc(name,b),Infinity,mode,offset);
@@ -332,5 +332,24 @@ try{
   await fail(direct('no.txt',Buffer.alloc(limit+1,66),'text/plain'),'document_attachment_failed');
   await fail(uploadDocument({data:{type:'Buffer',data:[65]},mimeType:'text/plain',fileName:'f.txt',owner,wx:noTicket}),'invalid_document');
   assert.equal(tickets,0);
-  pass('10 MiB direct file boundary, encrypted upload, preview and oversized file rejection');
+  pass('20 MiB direct file boundary, encrypted upload, preview and oversized file rejection');
+
+  // UTF-8 code points may straddle both transport and decoder boundaries.
+  const portion=131072, split=Buffer.alloc(3*1024*1024+portion+301,65);
+  split.write('😀',portion-1);
+  const cross=await docRead('chapter.md',split,'auto',portion-1);
+  assert.equal(cross.text,'😀'+'A'.repeat(11998)+'\n[正文已截断，下一页 offset='+(portion-1+12000)+']');
+  const exactEnd=await docRead('chapter.md',split,'text',split.length-2-15);
+  assert.equal(exactEnd.text,'A'.repeat(15));
+  await stage(docRead('chapter.md',split,'text',portion),'offset');
+  const invalidTail=Buffer.from(split);
+  invalidTail[invalidTail.length-1]=0xf0;
+  await stage(docRead('chapter.md',invalidTail,'auto'),'format');
+  await fail(direct('chapter.txt',invalidTail,'text/plain'),'document_attachment_failed');
+  invalidTail[invalidTail.length-1]=0;
+  await stage(docRead('chapter.md',invalidTail,'auto'),'format');
+  // Enlarging the transport does not permit larger inflated Office archives.
+  const hugeZip=zip([...parts(),['word/media/large.png','x'.repeat(12*1024*1024)]]);
+  await stage(docRead('huge.docx',hugeZip,'auto'),'format');
+  pass('bounded text pages across decoder splits, full tail validation and unchanged Office expansion budget');
 } finally {globalThis.fetch=original}

@@ -21,7 +21,10 @@ details{margin:16px 0;padding:16px 20px;border:1px solid #dbe6e0;border-radius:1
 #health{background:#edf7f2;display:grid;gap:5px;padding:14px 16px;border-radius:15px;margin:12px 0}#health.problem{background:#fff6e8;color:#804600}#health button{justify-self:start;font-size:14px;min-height:38px;padding:6px 14px}
 #journey{font-size:14px;color:#336452;font-weight:600;letter-spacing:.04em}#features hr{border:0;border-top:1px solid #dbe6e0;margin:20px 0}
 @media(max-width:520px){main{padding:23px 14px}header{margin-bottom:19px}.hero{padding:25px 14px}.status{padding:17px 19px}.panel{border-radius:20px}.row b{max-width:65%}}
-</style></head><body><main><header><strong>Dot 微信助手</strong><small>个人私聊 · 1.3.0-preview.1</small></header>
+#handoff{margin-top:16px;padding:15px;background:#f2f7f4;border-radius:15px}
+#instructions{font:inherit;font-size:15px;line-height:1.65;min-height:9em;resize:vertical;width:100%;margin:10px 0;border:1px solid #cdded5;background:#fff;color:#163b2c;border-radius:10px;padding:10px}
+#handoff button{margin:0 8px 5px 0}#handoff small{display:block}
+</style></head><body><main><header><strong>Dot 微信助手</strong><small>个人私聊 · 1.3.0-preview.2</small></header>
 <section class="panel"><div class="hero">
 <svg width="124" height="58" viewBox="0 0 124 58" aria-hidden="true"><rect x="0" y="3" rx="18" width="52" height="52" fill="#103c31"/><circle cx="26" cy="29" r="10" fill="#aff6ce"/><path d="M56 29h12" stroke="#558674" stroke-width="3" stroke-dasharray="3 3"/><rect x="72" y="3" rx="18" width="52" height="52" fill="#19b970"/><path d="M87 18h22a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-12l-8 5v-5h-2a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4" fill="white"/><path d="M91 26h14M91 31h9" stroke="#19a66c" stroke-width="2.5" stroke-linecap="round"/></svg>
 <div id="journey"></div><h1 id="title">连接你的微信</h1><p id="hint" aria-live="polite">正在检查绑定状态…</p>
@@ -40,6 +43,7 @@ details{margin:16px 0;padding:16px 20px;border:1px solid #dbe6e0;border-radius:1
 <div id="receipts" hidden>
 <div class="row"><span>最近文字回复</span><b id="sentText"></b></div>
 <div class="row"><span>最近图片回复</span><b id="sentImage"></b></div>
+<div class="row"><span>最近生成图回复</span><b id="sentGenerated"></b></div>
 <div class="row"><span>最近文档回复</span><b id="sentDoc"></b></div>
 <div class="row"><span>最近主动提醒</span><b id="sentReminder"></b></div>
 <div class="row"><span>最近附件提醒</span><b id="sentRich"></b></div>
@@ -52,18 +56,32 @@ details{margin:16px 0;padding:16px 20px;border:1px solid #dbe6e0;border-radius:1
 <small id="typingCheck"></small>
 <label><input type="checkbox" id="quote">理解引用的文字</label>
 <small>只读取这条新消息随附的引用片段，最多 500 字符。不查历史聊天或下载引用附件。</small>
+<label><input type="checkbox" id="quoteCache">短期匹配引用消息</label>
+<small>微信有时只提供消息编号。开启后，本站加密保留你与 Dot 的新纯文字片段，最多 32 条，每条 500 字，24 小时内可匹配。只匹配同一私聊的准确编号。关闭或暂停会清除缓存。</small>
+<small id="quoteCheck" role="status"></small><small id="quoteReplyCheck"></small>
 <label><input type="checkbox" id="merge">合并短句和图文</label>
 <small>同一轮内，纯文字 3 秒、图片或文档配文字 5 秒，最多 6 条。发完图片后请紧接着提问。最多追加等待 4 秒。不同轮收到的消息仍会分开回复。</small>
 <hr><h2>图片与语音</h2><label><input type="checkbox" id="images">允许 Dot 查看和回复图片</label>
-<small>微信图片每张最多 8 MiB，支持 JPEG、PNG 和静态 WebP、GIF。大图可优先看同一张图的缩略图。回图限 JPEG 或 PNG。关闭后清除待处理的图片引用。</small>
+<small>微信图片每张最多 12 MiB，支持 JPEG、PNG 和静态 WebP、GIF。大图可优先看同一张图的缩略图。回图限 JPEG 或 PNG。关闭后清除待处理的图片引用。</small>
+<label><input type="checkbox" id="generated">允许 Dot 生成图片回复</label>
+<small>请先在 ChatGPT 授权原任务。仅在你明确要求画图时，使用当前任务可以调用的生成工具和文件附件。可能占用图片生成额度。任务不支持时无法生成回图。</small>
 <small id="latestImage"></small><button id="testMedia" hidden>测试微信图片通道</button>
 <small id="mediaCheck" role="status"></small>
 <small id="combined"></small>
 <label><input type="checkbox" id="voice">接收语音转写</label>
-<small>只读取微信随语音提供的文字。没有转写时会提示改发文字，不下载录音。</small>
+<small>只读取微信随语音提供的文字。仅开启转写时不会下载录音。</small>
 <small id="voiceCheck"></small>
+<label><input type="checkbox" id="audio">允许按需读取原声</label>
+<small>仅处理开启后的新语音或音频文件，每条最多 60 秒、3 MiB。支持 WAV、MP3 和部分 PCM。微信 SILK 语音优先使用转写，解码需单独授权。能否听懂原声取决于 Dot 客户端。</small>
+<small id="audioCheck" role="status"></small>
+<div id="listenTest" hidden>
+<button id="noise">生成听音盲测文件</button>
+<small>在此设备生成一段随机敲击声，不用录音。将文件发给微信里的 Dot，问它听到几声、哪两声之间停顿最久。</small>
+<a id="noiseFile" hidden download="dot-listen.wav">下载 WAV 测试文件</a>
+<small id="answer" role="status"></small>
+</div>
 <hr><h2>文档</h2><label><input type="checkbox" id="documents">允许 Dot 读取和回复文档</label>
-<small>PDF、DOCX 每份最多 10 MiB。文本可按每页 12,000 个字符继续读取。大 PDF 只尝试读取简单文字层，扫描件请改发清晰图片。</small>
+<small>PDF、DOCX 每份最多 20 MiB。Office 解压总量最多 12 MiB，单个 XML 最多 4 MiB。文本可按每页 12,000 个字符继续读取。大 PDF 只尝试读取简单文字层，扫描件请改发清晰图片。</small>
 <label><input type="checkbox" id="extended">扩展表格、幻灯片和文本格式</label>
 <small>另支持 XLSX、PPTX 及 UTF-8 编码的 TXT、MD、CSV、TSV、JSON、LOG。不运行公式或宏。只发送允许 Dot 处理的内容。</small>
 <small>通过 ChatGPT 附件发送大文件。直接内联或整份文件返回上限为 3 MiB，实际大小还受客户端限制。</small>
@@ -80,9 +98,15 @@ details{margin:16px 0;padding:16px 20px;border:1px solid #dbe6e0;border-radius:1
 <small>需要开启对应的图片或文档功能，并设置主题。每次只发一份指定附件，请在 ChatGPT 单独授权具体任务。</small>
 <button class="primary" id="save">保存设置</button>
 <span id="saved" role="status" aria-live="polite"></span>
+<section id="handoff" hidden>
+<strong>把新功能交给原来的 Dot</strong>
+<small>检查下方内容，再复制到你与 Dot 的 ChatGPT 对话里发送。只包含已保存的新增选项，不含聊天内容或账号信息。</small>
+<textarea id="instructions" readonly aria-label="给 Dot 的授权说明"></textarea>
+<button id="copyPrompt">复制给 Dot</button><small id="copied" role="status" aria-live="polite"></small>
+</section>
 </details>
 <details><summary>扫码后还没有收到回复？</summary><p>请保持页面打开，确认没有暂停收信，再用本人微信给 ClawBot 发一条新文字。已订阅时无需再操作订阅。若仍显示「等待订阅」，请回到安装时的 Dot 对话，检查「Dot 微信助手」插件授权和已有任务。无需重新扫码。</p></details>
-<details><summary>隐私与使用限制</summary><p>仅处理你发给 ClawBot 的私聊。默认只处理文字，图片、语音转写、文档和主动提醒需要分别授权。登录凭据与待回复内容加密存放在私有站点中。收到发送确认后删除正文，未回复内容在 24 小时后不再可读，下次写入时清理。解除绑定会清除桥接数据，请同时在微信和 ChatGPT 撤销授权。</p><p>关闭页面或手机休眠可能中断收信。没有后台定时服务时，可在 Dot 里要求手动查收。若有其他程序在使用同一 ClawBot，请先停止它。</p></details>
+<details><summary>隐私与使用限制</summary><p>仅处理你发给 ClawBot 的私聊。默认只处理文字，图片、语音转写、文档和主动提醒需要分别授权。登录凭据与待回复内容加密存放在私有站点中。发送确认后删除待回复正文。如果另开短期引用匹配，最多保留 32 条纯文字片段，24 小时后过期。未回复内容在 24 小时后不再可读，下次写入时清理。解除绑定会清除桥接数据，请同时在微信和 ChatGPT 撤销授权。</p><p>关闭页面或手机休眠可能中断收信。没有后台定时服务时，可在 Dot 里要求手动查收。若有其他程序在使用同一 ClawBot，请先停止它。</p></details>
 <footer>个人项目，与微信和 OpenAI 无隶属关系。请勿转发二维码或公开本站。</footer>
 </main>
 <script>
@@ -104,9 +128,59 @@ function showCheck(c){
  $('reg').textContent=[time,label[c.stage]||'待检查',detail[c.reason],c.http?'HTTP '+c.http:''].filter(Boolean).join(' · ')
 }
 let editing=false,approvedTopics=[];
-const switches=['merge','images','voice','documents','rich','quote','typing','extended'];
-for(const key of ['topics',...switches])$(key).oninput=()=>{if(key==='documents'&&!$(key).checked)$('extended').checked=false;editing=true;$('saved').textContent=''};
+const switches=['merge','images','voice','documents','rich','quote','typing','extended','quoteCache','audio','generated'];
+for(const key of ['topics',...switches])$(key).oninput=()=>{if(!$(key).checked){
+ const dependent={documents:'extended',images:'generated',quote:'quoteCache'}[key];
+ if(dependent)$(dependent).checked=false
+}$('handoff').hidden=true;editing=true;$('saved').textContent=''};
+// A fixed six-second PCM container reveals no answer through file size or name.
+// No speech, microphone permission, server request or saved test results.
+let noiseURL;
+function randomKnocks(){
+ const rate=16000,n=rate*6,buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+ const tag=(i,x)=>{for(let j=0;j<x.length;j++)v.setUint8(i+j,x.charCodeAt(j))};
+ const d=(i,x)=>v.setUint32(i,x,true),w=(i,x)=>v.setUint16(i,x,true);
+ tag(0,'RIFF');d(4,36+n*2);tag(8,'WAVEfmt ');d(16,16);w(20,1);w(22,1);
+ d(24,rate);d(28,rate*2);w(32,2);w(34,16);tag(36,'data');d(40,n*2);
+ const count=3+Math.floor(Math.random()*4),gap=1+Math.floor(Math.random()*(count-1));
+ let start=rate/2;
+ for(let i=1;i<=count;i++){
+  let sample=0;
+  for(let j=0;j<1800;j++){
+   sample=sample*.68+(Math.random()-.5)*.64;
+   v.setInt16(44+2*(start+j),Math.round(24000*sample*Math.exp(-j/540)),true)
+  }
+  start+=i===gap?2*rate:rate/2
+ }
+ return {count,gap,buf}
+}
+$('noise').onclick=()=>{
+ const {count,gap,buf}=randomKnocks();
+ if(noiseURL)URL.revokeObjectURL(noiseURL);
+ noiseURL=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+ $('noiseFile').href=noiseURL;$('noiseFile').hidden=false;
+ $('answer').textContent='仅供自己核对 · '+count+' 声，第 '+gap+' 和第 '+(gap+1)+' 声之间停顿最久。'
+};
+function showHandoff(s){
+ const grants=[];
+ if(s.quote&&s.quoteCache)grants.push('用 wechat_inbox 的 quote 和 quoteStage 理解当前引用。找不到原文时请直接说明，不要猜测或回查旧消息。');
+ if(s.generated&&s.images)grants.push('仅当我在新私聊里明确要求画图，且 generatedEligible 为真时，允许使用当前任务的图片生成工具画一张图，并通过 wechat_reply_generated_image 把本轮生成的真实附件回复给我。若工具或附件不可用且尚未尝试发送，请只回复一次文字说明。');
+ if(s.audio)grants.push('当我询问声音或缺少转写时，允许按当前 ref 调用 wechat_audio 的 audio 模式。只有确实听到才能描述声音。SILK 不能直接听时请用已授权的转写或告诉我改发短 WAV 文件。不要另行导出或交给外部服务。');
+ const available=s.bound&&s.subscribed&&!s.paused&&grants.length>0&&!editing;
+ $('handoff').hidden=!available;
+ const lines=['微信助手已升级至 1.3.0-preview.2。请核对 wechat_status 和可用工具，只原地更新你已有的微信来信任务。','我授权你在原有权限上，仅为本人新的微信私聊增加以下处理。',...grants,'每条消息只用它自己的 ref 回复一次，结果不明不要重发。涉及私密资料或其他对外操作仍需回 ChatGPT 确认。保留现有绑定和收信器，不要重新部署、新建任务、补发旧消息或主动提醒。'];
+ const next=available?lines.join('\n'):'';
+ if($('instructions').value!==next){$('instructions').value=next;$('copied').textContent=''}
+}
+$('copyPrompt').onclick=async()=>{
+ if($('handoff').hidden||!$('instructions').value)return;
+ try{await navigator.clipboard.writeText($('instructions').value);$('copied').textContent='已复制。请回到 ChatGPT，发给原来的 Dot。'}
+ catch{$('instructions').focus();$('instructions').select();$('copied').textContent='请手动复制上方文字。'}
+};
 function showFeatures(s){
+ showHandoff(s);
+ $('listenTest').hidden=!s.audio||s.paused||!s.bound;
+ if($('listenTest').hidden&&noiseURL){URL.revokeObjectURL(noiseURL);noiseURL=null;$('noiseFile').hidden=true;$('answer').textContent=''}
  $('features').hidden=!s.bound;
  if(!s.bound){editing=false;$('saved').textContent=''}
  const n=s.notifications||{};
@@ -115,6 +189,11 @@ function showFeatures(s){
   approvedTopics=n.topics||[];
   $('topics').value=approvedTopics.join('，')
  }
+ const reasons={inline:'微信已提供原文',summary:'仅有微信提供的摘要',selected:'已匹配选中的文字',cached:'已按编号匹配',id_only:'微信只给了编号。可开启短期匹配后试一段新对话',cache_miss:'未匹配。请引用开启后新发的纯文字',partial_unavailable:'选中片段无法核对',non_text:'仅支持文字引用',unavailable:'微信未提供可用文字或编号'};
+ $('quoteCheck').textContent=s.lastQuote?'最近引用 · '+(reasons[s.lastQuote.stage]||'未匹配'):'';
+ $('quoteReplyCheck').textContent=s.lastQuoteReply?'最近文字回复 · '+(s.lastQuoteReply.stage==='stored'?'已留存短期片段':'微信未返回消息编号，引用这条回复时可能拿不到原文'):'';
+ const sounds={silk:'SILK 需要解码，可先用转写',auto:'待检查编码',pcm:'收到 PCM',mp3:'收到 MP3',wav:'收到 WAV',download:'下载失败',size:'超过音频限制',codec:'暂不支持这种编码',descriptor:'缺少可用的音频信息',format:'无法识别格式',resource:'已返回音频文件',ok:'已返回音频数据'};
+ $('audioCheck').textContent=s.lastAudio?'最近原声 · '+(sounds[s.lastAudio.stage]||'未能读取'):'';
  $('typingCheck').textContent=s.typingLast?'输入提示 · '+({requested:'已请求显示',stopped:'已请求结束',timeout:'微信响应超时',cancel_failed:'状态取消未确认',unconfirmed:'微信未确认'}[s.typingLast.stage]||'暂不可用'):'';
  $('combined').textContent=s.combined?'已合并 '+s.combined+' 组附件与文字。':'';
  $('voiceCheck').textContent=s.lastVoice?'最近语音 · '+(s.lastVoice.stage==='transcribed'?'微信已提供转写':'微信未提供转写，请改发文字'):'';
@@ -138,6 +217,12 @@ $('testMedia').onclick=async()=>{
 };
 $('save').onclick=async()=>{
  const topics=$('topics').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean);
+ if($('quoteCache').checked&&!$('quote').checked){
+  $('saved').className='problem';$('saved').textContent='请先开启「理解引用的文字」。';return
+ }
+ if($('generated').checked&&!$('images').checked){
+  $('saved').className='problem';$('saved').textContent='生成图回复需要先开启图片权限。';return
+ }
  if($('extended').checked&&!$('documents').checked){
   $('saved').className='problem';$('saved').textContent='扩展格式需要文档权限，请先勾选「允许 Dot 读取和回复文档」。';return
  }
@@ -158,7 +243,7 @@ $('save').onclick=async()=>{
 function showReceipts(s){
  const records=s.outbound||{};
  $('receipts').hidden=!s.bound||!Object.values(records).some(Boolean);
- for(const [name,key] of [['sentText','text'],['sentImage','image'],['sentDoc','document'],['sentReminder','reminder'],['sentRich','mediaReminder']]){
+ for(const [name,key] of [['sentText','text'],['sentImage','image'],['sentGenerated','generated'],['sentDoc','document'],['sentReminder','reminder'],['sentRich','mediaReminder']]){
   const r=records[key];
   const stage=r?.stage==='accepted'?'接口已接受':r?.stage==='uncertain'?'待核对，勿重发':'准备失败 · '+r?.stage;
   $(name).textContent=r?new Date(r.at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})+' · '+stage:'暂无'

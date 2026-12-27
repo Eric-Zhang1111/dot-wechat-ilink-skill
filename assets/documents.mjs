@@ -92,6 +92,7 @@ function docPDFCheck(buf) {
     inspect(inflated.toString('latin1'));
   }
   docCheck(count===streams && catalog);
+  return text;
 }
 
 // Read a bounded, single-disk ZIP. Verify both headers, lengths, offsets and
@@ -372,7 +373,25 @@ function docJSON(text){
   }
   value(0);space();docCheck(pos===text.length);
 }
+// For large, unstructured text, validate every byte before exposing a page.
+// Incremental fatal UTF-8 decoding also handles a multibyte code point split
+// between chunks. Keep the Office/PDF expansion budget independent of raw text.
+function* docUtf8Chunks(raw){
+  const utf8=new TextDecoder('utf-8',{fatal:true});
+  for(let pos=0;pos<raw.length;pos+=131072)
+    yield utf8.decode(raw.subarray(pos,pos+131072),{stream:true});
+  yield utf8.decode();
+}
 function docPlainText(raw,mime){
+  if(raw.length>docInlineLimit&&(mime==='text/plain'||mime==='text/markdown')){
+    let nonempty=false;
+    for(const chunk of docUtf8Chunks(raw)){
+      if(chunk.length)nonempty=true;
+      docCheck(!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(chunk));
+    }
+    docCheck(nonempty);
+    return docUtf8Chunks(raw);
+  }
   const value=docUtf8(raw);
   docCheck(value.length&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value));
   if(mime==='application/json')docJSON(value);
@@ -392,10 +411,13 @@ function docPlainText(raw,mime){
   }
   return value;
 }
-function docValidate(raw,mimeType){
+function docValidate(raw,mimeType,keepPDF=false){
   docCheck(raw.length>0 && raw.length<=mediaTransport.limit);
   if(docOffice.has(mimeType))return docOfficeBody(raw,mimeType);
-  if(mimeType===docPDF){docPDFCheck(raw);return null}
+  if(mimeType===docPDF){
+    const source=docPDFCheck(raw);
+    return keepPDF?source:null;
+  }
   docCheck(Object.values(docPlain).includes(mimeType));
   return docPlainText(raw,mimeType);
 }
@@ -403,14 +425,14 @@ function* docWordRuns(xml){
   const run=/<w:t(?:\s[^<>]*)?>([^<]*)<\/w:t\s*>|<w:(tab|br|cr)\b[^<>]*\/>|<\/w:(p|tc)\s*>/g;
   for(const m of xml.matchAll(run))yield m[1]!=null?docEntities(m[1]):m[2]==='tab'||m[3]==='tc'?'\t':'\n';
 }
-function docWindow(chunks,offset=0){
+function docWindow(chunks,offset=0,limit=docExpandedLimit){
   let value='',cursor=0,started=false,more=false;
   for(let chunk of chunks){
     chunk=chunk.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,'');
     if(!started){chunk=chunk.trimStart();if(!chunk)continue;started=true}
     const start=cursor;
     cursor+=chunk.length;
-    docCheck(cursor<=docExpandedLimit);
+    docCheck(cursor<=limit);
     if(cursor<=offset)continue;
     const from=Math.max(0,offset-start);
     const take=Math.min(docTextLimit-value.length,chunk.length-from);
@@ -431,8 +453,7 @@ function docText(xml,offset=0){return docWindow(docWordRuns(xml),offset)}
 // Fallback for simple digital PDFs only. Use the catalog/page tree and
 // declared text streams, never strings found in metadata, binary or images.
 // Complex font encodings, incremental files, XObjects and scans need a viewer.
-function docPdfText(raw){
-  const source=raw.toString('latin1');
+function docPdfText(raw,source){
   const start=Number(/startxref\s+(\d{1,10})\s+%%EOF\s*$/.exec(source.slice(-1024))?.[1]);
   const xref=source.slice(start);
   const header=/^xref\s+0\s+(\d+)\s*/.exec(xref);
@@ -539,7 +560,7 @@ export async function readDocument(descriptor,deadline=Infinity,mode='resource',
     const {name,mimeType,size}=descriptor;
     docCheck(docType(name)===mimeType && ['resource','text','auto'].includes(mode));
     stage='offset';
-    docCheck(Number.isSafeInteger(offset)&&offset>=0&&offset<=docExpandedLimit&&!(mode==='resource'&&offset));
+    docCheck(Number.isSafeInteger(offset)&&offset>=0&&offset<=mediaTransport.limit&&!(mode==='resource'&&offset));
     if(mode==='resource'&&size>docInlineLimit){stage='use_text';docCheck(false)}
     stage='download';
     const raw=await mediaTransport.read(descriptor,deadline);
@@ -548,15 +569,16 @@ export async function readDocument(descriptor,deadline=Infinity,mode='resource',
     if(mode==='auto')mode=mimeType===docPDF&&raw.length<=docInlineLimit&&!offset?'resource':'text';
     if(mode==='resource'&&raw.length>docInlineLimit){stage='use_text';docCheck(false)}
     stage='format';
-    const content=docValidate(raw,mimeType);
+    const content=docValidate(raw,mimeType,mode==='text');
     if(mode==='text'){
       stage='text';
       if(mimeType===docPDF){
         stage='pdf_text';
-        const value=docWindow([docPdfText(raw)],offset);
+        const value=docWindow([docPdfText(raw,content)],offset);
         return {type:'text',text:'[仅提取可识别的 PDF 文字层，不含图片或排版]\n'+value};
       }
-      const text=mimeType===docWord?docText(content,offset):docWindow(typeof content==='string'?[content]:content,offset);
+      const text=mimeType===docWord?docText(content,offset):docWindow(
+        typeof content==='string'?[content]:content,offset,docOffice.has(mimeType)?docExpandedLimit:mediaTransport.limit);
       return {type:'text',text};
     }
     const uri='wechat-document://private/'+crypto.randomUUID()+'/'+encodeURIComponent(name);

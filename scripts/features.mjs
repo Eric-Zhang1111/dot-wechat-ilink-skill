@@ -1,4 +1,5 @@
 // End-to-end through the shipped Worker, with local SQLite and fake upstreams.
+import {createCipheriv} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -380,7 +381,7 @@ assert.equal(report.uploaded,true);
 assert.equal((await status()).outbound.image.stage,'image_timeout');
 assert.ok(!JSON.stringify(await status()).includes('private-fixture'));
 await post('/disconnect');
-assert.deepEqual((await status()).outbound,{document:null,image:null,text:null,reminder:null,mediaReminder:null});
+assert.deepEqual((await status()).outbound,{generated:null,document:null,image:null,text:null,reminder:null,mediaReminder:null});
 passed('image deadline, separate upload/readback reports and removal of private receipts');
 
 await rpc('events/subscribe',sub);
@@ -388,7 +389,7 @@ globalThis.fetch=originalFetch;
 const card=await tool('wechat_bind_begin');
 await tool('wechat_bind_scan',{nonce:card._meta.nonce});
 assert.deepEqual(tools.filter(t=>t._meta?.['openai/fileParams']).map(t=>t.name).sort(),
- ['wechat_notify_media','wechat_reply_document','wechat_reply_image']);
+ ['wechat_notify_media','wechat_reply_document','wechat_reply_generated_image','wechat_reply_image']);
 const v12={...opts,voice:true,documents:true,rich:true};
 const off=await status();
 assert.ok(!off.voice&&!off.documents&&!off.rich&&!off.merge);
@@ -610,7 +611,7 @@ passed('owner-only PDF and DOCX samples match the exact encrypted round-trip rep
 const originalPrefs=await status();
 assert.deepEqual(originalPrefs.formats,['pdf','docx']);
 assert.equal(originalPrefs.typing||originalPrefs.quote||originalPrefs.extended,false);
-assert.deepEqual(originalPrefs.limits,{imageMiB:8,documentMiB:10,inlineMiB:3,pageCharacters:12000});
+assert.deepEqual(originalPrefs.limits,{imageMiB:12,documentMiB:20,inlineMiB:3,audioMiB:3,audioSeconds:60,pageCharacters:12000});
 const v13={...v12,quote:true,typing:true,extended:true};
 const active13={...v13,typing:false};
 assert.equal((await post('/settings',{...v13,quote:1})).error,'settings');
@@ -672,7 +673,7 @@ globalThis.fetch=oldFetch;
 passed('typing after webhook acceptance, no side effects on reads, stop on reply or opt-out');
 
 const largePhoto={type:2,image_item:{media:{encrypt_query_param:'never-download'},
- mid_size:8*1024*1024+17,thumb_media:{encrypt_query_param:'thumb'}}};
+ mid_size:12*1024*1024+17,thumb_media:{encrypt_query_param:'thumb'}}};
 const onlyMini=async(url,init)=>{
  if(url.includes('never-download'))throw Error('full size should be skipped');
  return oldFetch(url,init)
@@ -747,7 +748,7 @@ await checkSample('pptx',/银杏 9175/);
 passed('owner-only spreadsheet and presentation samples survive encrypted reply and text + byte inspection');
 
 clock+=5000;
-const over={type:4,file_item:{...stub.file_item,file_name:'overprivate.csv',len:String(10*1024*1024+1)}};
+const over={type:4,file_item:{...stub.file_item,file_name:'overprivate.csv',len:String(20*1024*1024+1)}};
 const networkBefore=downloads;
 await batch([attachDM('doc-too-big',over,-1000),dm('doc-question','please read')]);
 const issueRef=events.at(-1).data.ref;
@@ -808,6 +809,117 @@ assert.equal((await inbox(mixedDoc))[0].document,null);
 assert.equal(sent.length,countBeforeRace);
 assert.equal(uploads,uploads0);
 passed('revoking voice or a document on a captioned message also cancels a pending photo reply');
+
+// Old installations must not silently gain authorization for raw media or history.
+const advanced={...active13,audio:true,generated:true,quoteCache:true};
+const beforeUpgrade=await status();
+assert.ok(!beforeUpgrade.quoteCache&&!beforeUpgrade.audio&&!beforeUpgrade.generated);
+const preEnabled=await fresh();
+await denied('wechat_audio',{ref:preEnabled},'audio_disabled');
+await denied('wechat_reply_generated_image',{ref:preEnabled,file},'generated_disabled');
+await post('/settings',advanced);
+await denied('wechat_reply_generated_image',{ref:preEnabled,file},'generated_disabled');
+assert.equal((await inbox(preEnabled))[0].generatedEligible,undefined);
+await result('wechat_reply',{ref:preEnabled,text:'ok'});
+const genRef=await fresh();
+assert.equal((await inbox(genRef))[0].generatedEligible,true);
+await denied('wechat_reply_generated_image',{ref:genRef,sample:'green'},'generated_file');
+await denied('wechat_reply_generated_image',{ref:genRef,file},'identity','other');
+await denied('wechat_reply_generated_image',{ref:genRef,file:{...file,download_url:'https://untrusted.invalid/image'}},'image_attachment_failed');
+const sentGen=sent.length, receiptImage=(await status()).outbound.image;
+await result('wechat_reply_generated_image',{ref:genRef,file});
+assert.equal(sent.length,sentGen+1);
+assert.equal(sent.at(-1).item_list[0].type,2);
+assert.equal((await status()).outbound.generated.stage,'accepted');
+assert.deepEqual((await status()).outbound.image,receiptImage);
+await denied('wechat_reply',{ref:genRef,text:'dup'},'not_pending');
+passed('generated-image handoff requires separate permission, a fresh DM and a host file, with one reply slot');
+
+const cancelledGen=await fresh(),countUpload0=uploads;
+whileDownloading=()=>post('/settings',{...advanced,generated:false});
+await denied('wechat_reply_generated_image',{ref:cancelledGen,file},'not_pending');
+whileDownloading=null;
+assert.equal(uploads,countUpload0);assert.equal((await status()).outbound.generated,null);
+await post('/settings',advanced);
+await denied('wechat_reply_generated_image',{ref:cancelledGen,file},'generated_disabled');
+await result('wechat_reply',{ref:cancelledGen,text:'cancelled'});
+passed('generated-image revocation blocks in-flight attachment transfer and re-enabling never revives a past DM');
+
+let voiceGets=0,changeDuringSound=false;
+const rawVoice=(id,codec=1,when=0)=>dm(id,'',when,{item_list:[{type:3,voice_item:{
+ text:'fallback',encode_type:codec,bits_per_sample:16,sample_rate:16000,playtime:100,
+ media:{encrypt_query_param:'private-audio',aes_key:Buffer.alloc(16,7).toString('base64')}
+}}]});
+globalThis.fetch=async(url,init)=>{
+ if(url.endsWith('encrypted_query_param=private-audio')){
+  voiceGets++;
+  if(changeDuringSound)await post('/settings',{...advanced,audio:false});
+  const cipher=createCipheriv('aes-128-ecb',Buffer.alloc(16,7),null);
+  return new Response(Buffer.concat([cipher.update(Buffer.alloc(3200)),cipher.final()]));
+ }
+ return oldFetch(url,init)
+};
+await batch([rawVoice('recording-before',1,-8000)]);
+assert.equal(voiceGets,0);
+clock+=5000;
+await batch([rawVoice('fresh-recording')]);
+const soundRef=events.at(-1).data.ref;
+const [voiceIn]=await inbox(soundRef);
+assert.equal(voiceIn.voice,'transcribed');assert.deepEqual(voiceIn.audio,{format:'pcm'});
+assert.ok(!JSON.stringify([voiceIn,events,await status()]).includes('private-audio'));
+await denied('wechat_audio',{ref:soundRef},'identity','other');
+await denied('wechat_audio',{ref:soundRef,mode:'external'},'invalid');
+assert.equal(voiceGets,0);
+const soundBlock=(await tool('wechat_audio',{ref:soundRef})).content[0];
+assert.equal(soundBlock.type,'audio');assert.equal(soundBlock.mimeType,'audio/wav');
+assert.equal(Buffer.from(soundBlock.data,'base64').length,3244);
+assert.equal((await status()).lastAudio.stage,'ok');
+await result('wechat_reply',{ref:soundRef,text:'test'});
+await denied('wechat_audio',{ref:soundRef},'audio_ref');
+assert.equal(voiceGets,1);
+passed('on-demand audio reads a fresh recording, leaves no sound in status and cannot read a replied message');
+await batch([rawVoice('silk-recording',6)]);
+const silkRef=events.at(-1).data.ref;
+await denied('wechat_audio',{ref:silkRef},'audio_silk');
+assert.equal(voiceGets,1);
+assert.equal((await inbox(silkRef))[0].body,'fallback');
+await result('wechat_reply',{ref:silkRef,text:'transcript'});
+await batch([rawVoice('revoked-recording')]);
+const revokeSound=events.at(-1).data.ref;
+changeDuringSound=true;
+await denied('wechat_audio',{ref:revokeSound},'audio_disabled');
+assert.equal((await status()).lastAudio,null);
+assert.equal((await inbox(revokeSound))[0].audio,undefined);
+assert.equal((await inbox(revokeSound))[0].body,'fallback');
+await post('/settings',advanced);
+await denied('wechat_audio',{ref:revokeSound},'audio_ref');
+await result('wechat_reply',{ref:revokeSound,text:'fallback'});
+globalThis.fetch=oldFetch;
+passed('SILK uses transcript by default, withdrawal during download discards audio and preserves authorized text');
+
+clock+=5000;
+await batch([dm('owner-specific','specific secret')]);
+const ownerSpecific=events.at(-1).data.ref;
+globalThis.fetch=async(url,init)=>{
+ const response=await oldFetch(url,init);
+ if(url.endsWith('/sendmessage'))return new Response('{"ret":0,"message_id":18446744073709551615}');
+ return response;
+};
+await result('wechat_reply',{ref:ownerSpecific,text:'specific answer'});
+globalThis.fetch=oldFetch;
+assert.equal((await status()).lastQuoteReply.stage,'stored');
+await batch([quoted('q-owner-new',{svr_id:'owner-specific'}),quoted('q-dot-new',{svr_id:'18446744073709551615'})]);
+const [ownId,botId]=events.slice(-2).map(e=>e.data.ref);
+const qaOwner=(await inbox(ownId))[0],qaBot=(await inbox(botId))[0];
+assert.equal(qaOwner.quoteFrom,'owner');assert.equal(qaOwner.quote,'specific secret');
+assert.equal(qaBot.quoteFrom,'dot');assert.equal(qaBot.quote,'specific answer');
+assert.equal((await status()).lastQuote.stage,'cached');
+assert.ok(!JSON.stringify([await status(),events]).includes('specific secret'));
+await post('/settings',{...advanced,quoteCache:false});
+assert.equal((await inbox(botId))[0].quote,null);
+await result('wechat_reply',{ref:ownId,text:'ok'});
+await result('wechat_reply',{ref:botId,text:'ok'});
+passed('ID-only quote matches exact owner and acknowledged server IDs, then purges pending matches');
 
 await post('/settings',v13);
 let expireHook=false;

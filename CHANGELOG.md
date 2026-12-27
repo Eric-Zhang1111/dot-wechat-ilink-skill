@@ -2,7 +2,16 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
-## [1.3.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0) · 预览版
+## [1.3.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0) · 预览版
+
+- 改进[引用文字](docs/verification.md#quotes)处理，区分原文、摘要、选段和缺失原因。微信只提供编号时，可用短期匹配功能查询同一私聊里的新文字。最多 32 条，每条 500 字符，24 小时过期，关闭时清除。
+- 图片传输上限从 8 MiB 提高到 12 MiB，文档从 10 MiB 提高到 20 MiB。支持分块解密文档、固定长度流式上传大附件和分块验证大型纯文本。内联输入、完整文档资源仍限 3 MiB，Office 解压预算不变。已用模拟网络在 Worker 运行时验证两个传输上限。[限制与验收](docs/verification.md#sizes)
+- 新增[生成图片回复](docs/verification.md#generated)。当来信任务能生成图片并提供本轮实际文件时，可向原消息回复一张 PNG 或 JPEG。需同时开启图片权限。
+- 新增[原声读取](docs/verification.md#audio)，支持部分 WAV、MP3 和格式参数明确的 PCM。音频限 3 MiB 和 60 秒。SILK 仅作为资源提供给另行授权的[本地转换流程](references/audio.md)。
+- 设置页按已保存的新功能生成可复制的任务说明。支持在本机生成随机敲击声 WAV 盲测。18 套测试通过，含 43 个模拟收发场景。
+- 短期匹配、原声和生成回图默认关闭。原有设置与订阅保留。引用改进、Dot 实际听音及生成图片送达仍需真机验证。[正式版仍为 v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0)。
+
+## [1.3.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/4efce0ffdbdd484dcdd9949472d2d0016a0c7ef5) · 上一版预览
 
 - 图片上限提高到每张 8 MiB。来图新增部分静态 WebP 和 GIF，支持优先读取缩略图。回复仍限 JPEG 和 PNG。
 - 文档上限提高到每份 10 MiB。文本每页最多 12,000 个字符，可按返回的偏移量继续读取。较大 PDF 尝试提取简单文字层。超过 3 MiB 的发送请使用 ChatGPT 文件附件，内联输入和完整文档资源仍限 3 MiB。
@@ -11,7 +20,7 @@
 - 可选读取微信随新消息提供的引用文字，最多 500 个字符。可选在自动任务接收事件后请求微信显示「正在输入」。扩展格式、引用和输入状态均默认关闭。
 - 回复附件时，若用户在发送前关闭了原消息的语音、文档或图片权限，后续传输会停止。主动附件预留发送时再次核对授权。订阅回调返回 410 时尝试取消输入状态。
 - 16 套测试通过，含 38 个模拟收发场景和两套 Worker 运行测试。
-- [新增功能验收](docs/verification.md#v13)仍待真机确认。[主分支](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main)维持 v1.2.0 正式版。
+- 后续一位用户反馈，试过的新功能中只有引用文字未成功。该反馈未逐项覆盖所有格式和容量边界。
 
 ## [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0) · 2026-12-27
 

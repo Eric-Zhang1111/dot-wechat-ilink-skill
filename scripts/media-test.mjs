@@ -9,7 +9,7 @@ const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVQI12OsY2BiYAA
 const jpeg = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAACAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AJ//Z';
 const progressive = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wgALCAACAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAv/aAAgBAQAAAAEf/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oACAEBAAAAEP8A/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxB//9k=';
 const sample = Buffer.from(png, 'base64');
-const imageLimit=8*1024*1024;
+const imageLimit=12*1024*1024;
 const gif='R0lGODdhAgACAIEAAAB/JQAAAAAAAAAAACwAAAAAAgACAAAIBgABCAQQEAA7';
 const webps=[
   'UklGRjgAAABXRUJQVlA4ICwAAACQAQCdASoCAAIAAUAmJaACdLoAA5gA/vIiX+LaR0KZD/6nH/xpH/GkfQoAAA==',
@@ -47,7 +47,7 @@ try {
   assert.equal(captureImage(input({full_url:download, aes_key:'bad'})), null);
   assert.equal(captureImage(input({full_url:download}, {aeskey:'oops'})), null);
   assert.equal(mediaTransport.imageLimit,imageLimit);
-  assert.equal(mediaTransport.limit,10*1024*1024);
+  assert.equal(mediaTransport.limit,20*1024*1024);
   assert.deepEqual(captureImage(input({full_url:download}, {mid_size:4000000})),descriptor);
   assert.deepEqual(captureImage(input({full_url:download}, {mid_size:imageLimit+16})),descriptor);
   const oversized=captureImage(input({full_url:download}, {mid_size:imageLimit+17}));
@@ -313,6 +313,41 @@ try {
   await assert.rejects(mediaTransport.attachment(file,Infinity),e=>e.stage==='size');
   pass('deadlines, adaptive buffer growth and independent document ceiling');
 
+  const encryptedRef={url:download,key:key.toString('hex')};
+  const attempts=requests;
+  for(const n of [null,'4000',0,-1,0.5,Infinity,NaN,mediaTransport.limit+1])
+    await assert.rejects(mediaTransport.read(encryptedRef,Infinity,n));
+  assert.equal(requests,attempts);
+  const small=Buffer.alloc(31,7);
+  const encrypt=b=>{
+    const c=createCipheriv('aes-128-ecb',key,null);
+    return Buffer.concat([c.update(b),c.final()]);
+  };
+  // Different plaintext lengths can have the same encrypted length.
+  const pieces=encrypt(small);
+  network=()=>new Response(new ReadableStream({start(ctrl){
+    for(const b of pieces)ctrl.enqueue(Uint8Array.of(b));
+    ctrl.close();
+  }}),{headers:{'content-length':'1'}});
+  assert.deepEqual(await mediaTransport.read(encryptedRef,Infinity,31),small);
+  await assert.rejects(mediaTransport.read(encryptedRef,Infinity,30));
+  let stopped=false;
+  network=()=>new Response(new ReadableStream({
+    start(ctrl){ctrl.enqueue(pieces);ctrl.enqueue(Uint8Array.of(0))},
+    cancel(){stopped=true}
+  }));
+  await assert.rejects(mediaTransport.read(encryptedRef,Infinity,31),e=>e.stage==='size');
+  assert.equal(stopped,true);
+  network=()=>new Response(pieces.subarray(0,-1));
+  await assert.rejects(mediaTransport.read(encryptedRef,Infinity,31));
+  // A short/long voice item must not silently inherit the document ceiling.
+  const audioLimit=3*1024*1024;
+  network=()=>new Response(encrypt(Buffer.alloc(audioLimit,3)));
+  assert.equal((await mediaTransport.read(encryptedRef,Infinity,audioLimit)).length,audioLimit);
+  network=()=>new Response(encrypt(Buffer.alloc(audioLimit+1,3)));
+  await assert.rejects(mediaTransport.read(encryptedRef,Infinity,audioLimit));
+  pass('independent plaintext and wire bounds, tiny chunks, invalid final block and stream cancellation');
+
   // A valid PNG at the exact budget, with an ancillary private chunk.
   const big=Buffer.alloc(imageLimit);
   sample.copy(big,0,0,33);
@@ -342,7 +377,53 @@ try {
   network=()=>chunked(transferred,transferred.length);
   const incoming=await readImage(captureImage(sent));
   assert.equal(createHash('sha256').update(incoming.data,'base64').digest('hex'),rawHash);
-  pass('8 MiB exact image round-trip without intermediate file base64, 3 MiB inline budget retained');
+  pass('12 MiB exact image round-trip without intermediate file base64, 3 MiB inline budget retained');
+
+  // Exercise the Workers fixed-length upload branch, including an early CDN
+  // refusal. The real workerd length contract is mirrored by this local stream.
+  const native=globalThis.FixedLengthStream;
+  try{
+    let size,expected,nChunks,params;
+    globalThis.FixedLengthStream=class extends TransformStream {
+      constructor(length){
+        super({
+          transform(buf,ctrl){
+            size+=buf.byteLength;nChunks++;
+            assert.ok(buf.byteLength<=131088);
+            assert.ok(size<=length);ctrl.enqueue(buf);
+          },
+          flush(){assert.equal(size,length)}
+        });
+        expected=length;size=0;nChunks=0;
+      }
+    };
+    const initiate=async(path,t)=>{params=t;return {upload_param:param}};
+    network=async(url,opts)=>{
+      assert.equal(params.filesize,expected);
+      assert.equal(expected,imageLimit+16);
+      const decoder=createDecipheriv('aes-128-ecb',Buffer.from(params.aeskey,'hex'),null);
+      const hash=createHash('sha256');
+      for await(const chunk of opts.body)hash.update(decoder.update(chunk));
+      hash.update(decoder.final());
+      assert.equal(hash.digest('hex'),rawHash);
+      assert.ok(nChunks>1);
+      return new Response(null,{headers:{'x-encrypted-param':'uploaded'}});
+    };
+    const once=()=>uploadImage({...inputFile,owner:'owner',wx:initiate});
+    assert.equal((await once()).image_item.mid_size,expected);
+    const count0=requests;
+    network=()=>new Response(null,{status:413});
+    await assert.rejects(once(),e=>e.safe==='image_upload_failed'&&e.stage==='upload_http_413');
+    network=()=>new Response(null,{headers:{'x-encrypted-param':'false-positive'}});
+    await noUpload(once());
+    network=()=>{throw Error('dropped request')};
+    await noUpload(once());
+    assert.equal(requests,count0+3);
+  }finally{
+    if(native===undefined)delete globalThis.FixedLengthStream;
+    else globalThis.FixedLengthStream=native;
+  }
+  pass('bounded encrypted upload chunks, fixed wire length, early refusal and no retry');
 } finally {
   globalThis.fetch = originalFetch;
 }
