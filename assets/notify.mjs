@@ -95,19 +95,20 @@ async function noticeChange(change, fn) {
 
 // Reserve one occurrence across text, image and document before any attachment
 // transfer. Preparation failures and uncertain sends both consume this ID.
-async function noticeReserve({topic,id}, {change,now}, kind) {
+async function noticeReserve({topic,id}, {change,now,canReserve}, kind) {
   const bytes = new TextEncoder().encode(JSON.stringify([topic,id]));
   const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))));
   const clientId = 'dot-' + crypto.randomUUID();
   const {job, auth} = await noticeChange(change, s => {
     const n = noticeAccess(s,topic,now(),kind);
+    if (kind && canReserve && !canReserve(s,kind)) throw new NoticeError('notify_inactive');
     if (n.ids.includes(hash)) throw new NoticeError('notify_duplicate');
     n.ids = [...n.ids, hash].slice(-noticeHistory);
     delete n.times;
     return {
       job:{login:s.login, context:n.context, clientId},
       auth:kind && {who:s.who, owner:s.login.owner, generation:s.login.generation,
-        grant:kind === 'image' ? s.imageGrant : s.documentGrant, rich:s.richGrant,
+        grant:kind === 'image' ? s.imageGrant : s.documentGrant, rich:s.richGrant, extended:s.extended===true,
         topics:n.topicGrant, context:n.context, at:n.at}
     };
   });
@@ -115,11 +116,12 @@ async function noticeReserve({topic,id}, {change,now}, kind) {
     const n = noticeAccess(s,topic,now(),kind);
     const grant = kind === 'image' ? s.imageGrant : s.documentGrant;
     if (s.who !== auth.who || s.login.owner !== auth.owner || s.login.generation !== auth.generation ||
+        (kind==='document' && (s.extended===true)!==auth.extended) ||
         grant !== auth.grant || s.richGrant !== auth.rich || n.topicGrant !== auth.topics ||
         n.context !== auth.context || n.at !== auth.at || !n.ids.includes(hash))
       throw new NoticeError('notify_inactive');
   });
-  return {job, check};
+  return {job, check, extended:auth?.extended===true};
 }
 
 async function noticeSend(send, job) {
@@ -159,13 +161,13 @@ export async function notifyMedia(input, deps) {
   const {kind} = input;
   if (kind !== 'image' && kind !== 'document') throw new NoticeError('notify_input');
   const file = noticeFile(input.file);
-  const {job,check} = await noticeReserve(occurrence,deps,kind);
+  const {job,check,extended} = await noticeReserve(occurrence,deps,kind);
   await check();
   let item;
   try {
     // prepare must call check again after fetching the attachment and before
     // uploading bytes. Never let a transport exception expose a signed URL.
-    item = await deps.prepare({login:job.login,kind,file,check});
+    item = await deps.prepare({login:job.login,kind,file,check,extended});
     const valid = kind === 'image' ? item?.type === 2 && item.image_item : item?.type === 4 && item.file_item;
     if (!valid || typeof valid !== 'object' || Array.isArray(valid)) throw new NoticeError('notify_prepare');
   } catch (e) {

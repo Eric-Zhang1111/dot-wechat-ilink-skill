@@ -572,7 +572,7 @@ passed('only a genuine background poll changes a stale heartbeat back to recent'
 await post('/resume');
 const getSample=(kind,who='me')=>worker.fetch(new Request(root+'/samples/dot-test.'+kind,{
  headers:{'oai-authenticated-user-id':who}}),env);
-for(const kind of ['docx','pdf']){
+async function checkSample(kind,code){
  assert.equal((await getSample(kind,'guest')).status,403);
  assert.equal((await getSample(kind,'')).status,403);
  const example=await getSample(kind);
@@ -593,8 +593,8 @@ for(const kind of ['docx','pdf']){
  await batch([dm('example-'+kind,'',0,{item_list:[item]})]);
  const back=events.at(-1).data.ref;
  const block=(await tool('wechat_document',{ref:back})).content[0];
- if(kind==='docx'){
-  assert.equal(block.type,'text');assert.match(block.text,/青松 6351/);
+ if(code){
+  assert.equal(block.type,'text');assert.match(block.text,code);
  }
  const resource=(await tool('wechat_document',{ref:back,mode:'resource'})).content[0].resource;
  assert.equal(resource.blob,Buffer.from(await example.arrayBuffer()).toString('base64'));
@@ -602,4 +602,228 @@ for(const kind of ['docx','pdf']){
  await denied('wechat_document',{ref:back},'document_ref');
  globalThis.fetch=oldFetch;
 }
+await checkSample('docx',/青松 6351/);
+await checkSample('pdf');
 passed('owner-only PDF and DOCX samples match the exact encrypted round-trip reply bytes and DOCX excerpt');
+
+// v1.3 uses the original binding. Optional capabilities stay off on upgrade.
+const originalPrefs=await status();
+assert.deepEqual(originalPrefs.formats,['pdf','docx']);
+assert.equal(originalPrefs.typing||originalPrefs.quote||originalPrefs.extended,false);
+assert.deepEqual(originalPrefs.limits,{imageMiB:8,documentMiB:10,inlineMiB:3,pageCharacters:12000});
+const v13={...v12,quote:true,typing:true,extended:true};
+const active13={...v13,typing:false};
+assert.equal((await post('/settings',{...v13,quote:1})).error,'settings');
+assert.equal((await post('/settings',v13,'other')).error,'identity');
+assert.equal((await status()).extended,false);
+const quoted=(id,refMsg)=>dm(id,'',0,{item_list:[{type:1,text_item:{text:'repeat'},ref_msg:refMsg}]});
+const context={message_item:{type:1,text_item:{text:'private-quote'+'a'.repeat(550)}},svr_id:'private-id'};
+clock+=10000;
+await batch([quoted('disabled',context)]);
+assert.equal((await inbox(events.at(-1).data.ref))[0].quote,null);
+await post('/settings',active13);clock+=10000;
+const quoteEvents=events.length;
+await batch([dm('caption-start','unrelated'),quoted('v13-quoted-question',context),dm('caption-next','new topic')]);
+assert.equal(events.length,quoteEvents+3);
+const qref=events.at(-2).data.ref;
+const quotedEntry=(await inbox(qref))[0];
+assert.equal(quotedEntry.body,'repeat');
+assert.equal(quotedEntry.quote.length,500);
+assert.ok(quotedEntry.quote.startsWith('private-quote'));
+assert.ok(!JSON.stringify([await status(),events]).match(/private-quote|private-id/));
+for(const [i,c] of [{svr_id:'private-id'},{...context,partial_text:{startindex:4,endindex:7}},
+ {message_item:photo,title:'private-quote'}].entries()){
+ await batch([quoted('q'+i,c)]);
+ assert.equal((await inbox(events.at(-1).data.ref))[0].quote,null);
+}
+await post('/settings',{...active13,quote:false});
+assert.equal((await inbox(qref))[0].quote,null);
+passed('quoted text is opt-in, bounded, isolated from adjacent captions and removed on revoke');
+
+const typingCalls=[];
+globalThis.fetch=async(url,init)=>{
+ if(url.endsWith('/getconfig')||url.endsWith('/sendtyping')){
+  const b=JSON.parse(init.body);assert.equal(b.ilink_user_id,'owner');
+  if(url.endsWith('/getconfig')){
+   assert.ok(b.context_token.startsWith('ctx-'));typingCalls.push('config');
+   return Response.json({ret:0,typing_ticket:'ZnJlc2g='});
+  }
+  assert.equal(b.typing_ticket,'ZnJlc2g=');typingCalls.push(b.status);
+  return new Response(null,{status:200});
+ }
+ return oldFetch(url,init)
+};
+await post('/settings',v13);clock+=10000;
+await batch([dm('stale-typing','old',-300000)]);
+assert.deepEqual(typingCalls,[]);
+const activeRef=await fresh();
+assert.deepEqual(typingCalls,['config',1]);
+assert.equal((await status()).typingLast.stage,'requested');
+await inbox(activeRef);await inbox(activeRef);
+assert.deepEqual(typingCalls,['config',1]);
+await result('wechat_reply',{ref:activeRef,text:'only one answer'});
+assert.deepEqual(typingCalls,['config',1,2]);
+assert.equal((await status()).typingLast.stage,'stopped');
+assert.ok(!JSON.stringify([events,await status()]).includes('ZnJlc2g='));
+await fresh();await post('/settings',active13);
+assert.deepEqual(typingCalls.slice(-3),['config',1,2]);
+assert.equal((await status()).typingLast,null);
+globalThis.fetch=oldFetch;
+passed('typing after webhook acceptance, no side effects on reads, stop on reply or opt-out');
+
+const largePhoto={type:2,image_item:{media:{encrypt_query_param:'never-download'},
+ mid_size:8*1024*1024+17,thumb_media:{encrypt_query_param:'thumb'}}};
+const onlyMini=async(url,init)=>{
+ if(url.includes('never-download'))throw Error('full size should be skipped');
+ return oldFetch(url,init)
+};
+globalThis.fetch=onlyMini;
+await batch([dm('mini','',0,{item_list:[largePhoto]})]);
+const thumbMsg=events.at(-1).data.ref;
+const miniResult=await tool('wechat_image',{ref:thumbMsg});
+assert.equal(miniResult.content[0].type,'image');
+assert.match(miniResult.content[1].text,/缩略图/);
+assert.deepEqual((await status()).lastImage,{at:clock,stage:'size',thumbnail:true});
+const fromNormal={type:2,image_item:{...largePhoto.image_item,mid_size:50000}};
+await batch([dm('prefer','',0,{item_list:[fromNormal]})]);
+const cleanRef=events.at(-1).data.ref;
+const dl0=downloads;
+const preferred=await tool('wechat_image',{ref:cleanRef,preferThumbnail:true});
+assert.equal(preferred.content[0].type,'image');
+assert.equal(downloads,dl0+1);
+assert.equal((await status()).lastImage.thumbnail,true);
+delete largePhoto.image_item.thumb_media;
+await batch([dm('oversize','',0,{item_list:[largePhoto]})]);
+await denied('wechat_image',{ref:events.at(-1).data.ref},'image_size');
+globalThis.fetch=oldFetch;
+passed('oversize photos use a labeled thumbnail, explicit thumbnail preference and no cross-ref fallback');
+
+const docFile={file_id:'file-new',file_name:'example.md',mime_type:'text/markdown',download_url:file.download_url+'-markdown'};
+const longMarkdown='# Summary\n'+'A'.repeat(12050)+' final words';
+let incomingCipher,attachmentHits=0;
+globalThis.fetch=async(url,init)=>{
+ if(url===docFile.download_url){attachmentHits++;return new Response(longMarkdown)}
+ if(url.includes('/c2c/upload?'))incomingCipher=Buffer.from(init.body);
+ if(url.endsWith('encrypted_query_param=private-md'))return new Response(incomingCipher);
+ return oldFetch(url,init)
+};
+const stub={type:4,file_item:{file_name:'example.md',media:{encrypt_query_param:'private-md',aes_key:Buffer.alloc(16).toString('base64')}}};
+const attachDM=(id,item,offset=0)=>dm(id,'',offset,{item_list:[item]});
+await post('/settings',{...active13,extended:false});clock+=5000;
+const beforeDocs13=events.length;
+await batch([attachDM('off-md',stub)]);
+assert.equal(events.length,beforeDocs13);assert.equal((await status()).lastDocument.stage,'extended_disabled');
+const mdRef=await fresh();
+await denied('wechat_reply_document',{ref:mdRef,file:docFile},'document_attachment_failed');
+assert.equal(attachmentHits,0);
+await denied('wechat_reply_document',{ref:mdRef,sample:'xlsx'},'extended_disabled');
+await post('/settings',active13);clock+=5000;
+assert.equal((await status()).formats.length,10);
+await batch([attachDM('stale-md',stub,-7000)]);
+assert.equal(events.length,beforeDocs13+1);
+await result('wechat_reply_document',{ref:mdRef,file:docFile});
+const mdItem=structuredClone(sent.at(-1).item_list[0]);
+mdItem.file_item.media.encrypt_query_param='private-md';
+await batch([attachDM('md1',mdItem,-1000),dm('mdq','read')]);
+const longRef=events.at(-1).data.ref;
+const pageA=await tool('wechat_document',{ref:longRef});
+assert.match(pageA.content[0].text,/下一页 offset=12000/);
+const pageB=await tool('wechat_document',{ref:longRef,mode:'text',offset:12000});
+assert.equal(pageB.content[0].text,longMarkdown.slice(12000));
+await denied('wechat_document',{ref:longRef,mode:'resource',offset:12000},'invalid');
+await denied('wechat_document',{ref:longRef,offset:20000},'document_offset');
+await post('/settings',{...v13,extended:false,typing:false});
+assert.equal((await inbox(longRef))[0].document,null);
+assert.equal((await inbox(longRef))[0].body,'read');
+await denied('wechat_document',{ref:longRef},'document_ref');
+await post('/settings',active13);
+await denied('wechat_document',{ref:longRef},'document_ref');
+assert.ok(!JSON.stringify([await status(),events]).includes('private-md'));
+globalThis.fetch=oldFetch;
+passed('expanded files require separate opt-in and support private paging and irreversible descriptor removal');
+
+await checkSample('xlsx',/白桦 2743/);
+await checkSample('pptx',/银杏 9175/);
+passed('owner-only spreadsheet and presentation samples survive encrypted reply and text + byte inspection');
+
+clock+=5000;
+const over={type:4,file_item:{...stub.file_item,file_name:'overprivate.csv',len:String(10*1024*1024+1)}};
+const networkBefore=downloads;
+await batch([attachDM('doc-too-big',over,-1000),dm('doc-question','please read')]);
+const issueRef=events.at(-1).data.ref;
+const [issue]=await inbox(issueRef);
+assert.equal(issue.document,null);
+assert.equal(issue.documentIssue,'size');
+assert.equal(issue.body,'please read');
+assert.equal((await status()).lastDocument.stage,'size');
+assert.ok(!JSON.stringify([issue,await status(),events]).includes('overprivate'));
+await denied('wechat_document',{ref:issueRef},'document_ref');
+assert.equal(downloads,networkBefore);
+await post('/settings',{...active13,extended:false});
+assert.equal((await inbox(issueRef))[0].documentIssue,undefined);
+const noMore=events.length;
+clock+=5000;
+await batch([attachDM('doc-too-big-off',over)]);
+assert.equal(events.length,noMore);
+await result('wechat_reply',{ref:issueRef,text:'Please split'});
+passed('size-only notice allows one reply and reveals no disabled types, filename or CDN parameters');
+
+await post('/settings',active13);
+await fresh();
+const digest=crypto.subtle.digest, countBeforeRace=sent.length, hitBefore=attachmentHits;
+let crossed=false;
+crypto.subtle.digest=async function(...args){
+ const out=await digest.call(this,...args);
+ if(!crossed){
+  crossed=true;
+  await post('/settings',{...active13,extended:false});
+ }
+ return out;
+};
+try{
+ await denied('wechat_notify_media',{...mediaNotice,id:'extended-race',file:docFile},'notify_inactive');
+}finally{crypto.subtle.digest=digest}
+assert.ok(crossed);
+assert.equal(sent.length,countBeforeRace);
+assert.equal(attachmentHits,hitBefore);
+passed('revocation before attachment reservation prevents download and send');
+
+await post('/settings',active13);clock+=5000;
+await batch([voicemsg('voice-for-photo','please')]);
+const mixedVoice=events.at(-1).data.ref;
+const uploads0=uploads;
+whileDownloading=()=>post('/settings',{...active13,voice:false});
+await denied('wechat_reply_image',{ref:mixedVoice,file},'not_pending');
+whileDownloading=null;
+assert.deepEqual(await inbox(mixedVoice),[]);
+assert.equal(sent.length,countBeforeRace);
+assert.equal(uploads,uploads0);
+await batch([attachDM('mid-doc',mdItem,-1000),dm('mid-question','current')]);
+const mixedDoc=events.at(-1).data.ref;
+whileTicket=()=>post('/settings',{...active13,extended:false});
+await denied('wechat_reply_image',{ref:mixedDoc,file},'image_upload_failed');
+whileTicket=null;
+assert.equal((await inbox(mixedDoc))[0].body,'current');
+assert.equal((await inbox(mixedDoc))[0].document,null);
+assert.equal(sent.length,countBeforeRace);
+assert.equal(uploads,uploads0);
+passed('revoking voice or a document on a captioned message also cancels a pending photo reply');
+
+await post('/settings',v13);
+let expireHook=false;
+const expiryCalls=[];
+globalThis.fetch=async(url,init)=>{
+ if(url===callback&&expireHook)return new Response(null,{status:410});
+ if(url.endsWith('/getconfig'))return Response.json({ret:0,typing_ticket:'ZmluYWw='});
+ if(url.endsWith('/sendtyping')){expiryCalls.push(JSON.parse(init.body).status);return Response.json({ret:0})}
+ return oldFetch(url,init)
+};
+await fresh();
+assert.deepEqual(expiryCalls,[1]);
+expireHook=true;
+await fresh();
+assert.deepEqual(expiryCalls,[1,2]);
+assert.equal((await status()).subscribed,false);
+assert.equal((await status()).typingLast.stage,'stopped');
+globalThis.fetch=oldFetch;
+passed('expired subscription cancels only the active indicator on callback HTTP 410');

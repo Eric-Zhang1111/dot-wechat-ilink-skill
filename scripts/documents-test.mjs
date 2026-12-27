@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Buffer} from 'node:buffer';
 import {createHash,createCipheriv,createDecipheriv} from 'node:crypto';
 import {crc32,deflateRawSync} from 'node:zlib';
-import {captureDocument,readDocument,readDocumentAttachment,uploadDocument} from '../assets/documents.mjs';
+import {captureDocument,readDocument,readDocumentAttachment,uploadDocument,documentTypes} from '../assets/documents.mjs';
 
 const pdfMime='application/pdf',docxMime='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const owner='owner',cdn='https://novac2c.cdn.weixin.qq.com/c2c/',url='https://files.oaiusercontent.com/private?fixture';
@@ -96,7 +96,7 @@ try{
     assert.equal(desc(name,pdf),null);
   for(const bad of [{aes_key:null},{aes_key:'bad'},{full_url:'https://other.test/p'},{full_url:resourceUrl+'#evil'}])
     assert.equal(desc('a.pdf',pdf,bad),null);
-  assert.equal(desc('a.docx',{length:3145729}),null);
+  assert.equal(desc('a.docx',{length:10485761}),null);
   assert.equal(captureDocument({type:2,file_item:{}}),null);
   await fail(readDocument({...pdfRef,url:'https://other.test/p'}),'document_unavailable');
   await fail(readDocument(pdfRef,0),'document_unavailable');
@@ -114,7 +114,7 @@ try{
     assert.equal(decodeURIComponent(output.resource.uri.split('/').at(-1)),name);
     await fail(readDocument({...ref,size:data.length+1}),'document_unavailable');
   }
-  await fail(readDocument(pdfRef,Infinity,'text'),'document_unavailable');
+  inbound(pdf);assert.match((await readDocument(pdfRef,Infinity,'text')).text,/hello/);
   pass('PDF and DOCX resource round trips, both key encodings, size mismatch');
 
   for(const opts of [{},{stored:true},{descriptor:true}]){
@@ -127,7 +127,7 @@ try{
   const large=zip(parts(para('中'.repeat(13500))));
   inbound(large);
   const result=await readDocument(desc('long.docx',large),Infinity,'text');
-  assert.equal(result.text,'中'.repeat(12000)+'\n[正文已截断]');
+  assert.equal(result.text,'中'.repeat(12000)+'\n[正文已截断，下一页 offset=12000]');
   pass('stored/deflated OOXML, data descriptors, inert Unicode text and output bound');
 
   let tickets=0;
@@ -199,7 +199,7 @@ try{
   assert.equal(calls,before);
   mock=()=>new Response(null,{status:302,headers:{Location:'https://other.test'}});
   await fail(readDocumentAttachment(file),'document_attachment_failed');
-  mock=()=>new Response(null,{headers:{'content-length':'3145730'}});
+  mock=()=>new Response(null,{headers:{'content-length':'10485761'}});
   await fail(readDocumentAttachment(file),'document_attachment_failed');
   mock=()=>new Response(pdf);
   assert.deepEqual(await readDocumentAttachment(file),metadata('document.pdf',pdf,pdfMime));
@@ -214,4 +214,123 @@ try{
   inbound(makePdf('/Launch'));
   await fail(readDocument({...pdfRef,size:null}),'document_unavailable');
   pass('reject failed downloads, malformed or plaintext files and active content without leaking diagnostics');
+
+  const limit=10*1024*1024;
+  const docRead=async(name,b,mode='auto',offset=0)=>{
+    inbound(b);
+    return readDocument(desc(name,b),Infinity,mode,offset);
+  };
+  const stage=(p,at)=>assert.rejects(p,e=>e.safe==='document_unavailable'&&e.stage===at);
+  const direct=async(name,b,mime)=>{
+    mock=t=>{assert.equal(t,url);return new Response(b)};
+    return readDocumentAttachment({...file,file_name:name,mime_type:mime},Infinity,true);
+  };
+  const dispatch=async(parsed,expected)=>{
+    let ticket;
+    mock=(_,opts)=>{
+      const cipher=createDecipheriv('aes-128-ecb',Buffer.from(ticket.aeskey,'hex'),null);
+      const data=Buffer.concat([cipher.update(opts.body),cipher.final()]);
+      assert.equal(data.equals(expected),true);
+      return new Response(null,{headers:{'x-encrypted-param':'new-content'}});
+    };
+    const sent=await uploadDocument({...parsed,owner,wx:async(p,t)=>{ticket=t;return {upload_param:'upload'}}});
+    assert.equal(sent.file_item.file_name,parsed.fileName);
+    assert.equal(sent.file_item.len,String(expected.length));
+  };
+  const formats={txt:'确认 & <html>',md:'# 一页 Markdown',log:'2026-01-01 app is running',
+    csv:'姓名,数量\n甲,3',tsv:'名称\t金额\n测试\t-7.1',json:'{"x":[false,1.2e-3,{},true,null,"\\u2605"]}'};
+  for(const [ext,text] of Object.entries(formats)){
+    const name='test.'+ext,raw=bytes('\ufeff'+text);
+    const copy=await docRead(name,raw);
+    assert.equal(copy.type,'text');assert.equal(copy.text,text);
+    const res=await docRead(name,raw,'resource');assert.equal(res.resource.blob,base64(raw));
+    const attachment=await direct(name,raw,documentTypes[ext]+'; charset=UTF-8');
+    assert.equal(attachment.data.equals(raw),true);
+    await dispatch(attachment,raw);
+  }
+  for(const bad of ['','true,','none','{"a":1,}', '[,]', '[1,]', '[1.5x]', '["\\y"]','[01]', '1e-','{"inner":[2]','{"__proto__":}', '{]','[1}\n', '['.repeat(1000)+']'.repeat(1000)]){
+    await invalid('invalid.json',bytes(bad),documentTypes.json);
+  }
+  for(const ext of ['exe','xlsxm','xlsb','zip','svg','php','docm','pptm','html','js','py','sh','mp4'])
+    assert.equal(desc('oops.'+ext,bytes('bad')),null);
+  await invalid('raw.txt',Buffer.from([0xff,0xfe,0x41,0]),documentTypes.txt);
+  await invalid('wrong.txt',bytes('A\0B'),documentTypes.txt);
+  await invalid('test.csv',bytes('=WEBSERVICE("https://example.test")'),documentTypes.csv);
+  await invalid('test.tsv',bytes('=item|test!x'),documentTypes.tsv);
+  await fail(direct('doc.csv',bytes('x,y'),'application/pdf'),'document_attachment_failed');
+  assert.equal(tickets,0);
+  pass('UTF-8 + BOM, JSON syntax and depth, extension and MIME checks, delimited file guard');
+  const office=(main,mime,xml,items)=>zip([
+    ['[Content_Types].xml',types.replace('word/document.xml',main).replace(docxMime,mime)],
+    ['_rels/.rels',rels.replace('word/document.xml',main)],[main,xml],...items
+  ]);
+  const link=(id,type,target)=>'<Relationship Id="'+id+'" Type="'+ns+'officeDocument/2006/relationships/'+type+'" Target="'+target+'"/>';
+  const sheet=(xml,extra=[])=>office('xl/workbook.xml',documentTypes.xlsx,
+    '<workbook><sheets><sheet r:id="sheet1" name="月报 &amp; 计划"/><sheet state="hidden" name="Secret" r:id="other"/></sheets></workbook>',[
+    ['xl/_rels/workbook.xml.rels','<Relationships>'+link('sheet1','worksheet','/xl/worksheets/sheet2.xml')+link('other','worksheet','worksheets/sheet1.xml')+'</Relationships>'],
+    ['xl/sharedStrings.xml','<sst><si><t>收入</t></si><si><r><t>季度</t></r><r><t>1</t></r></si></sst>'],
+    ['xl/worksheets/sheet1.xml','<worksheet><row><c><v>secret</v></c></row></worksheet>'],
+    ['xl/worksheets/sheet2.xml','<worksheet><cols><col min="3" max="3" hidden="1"/></cols><sheetData>'+xml+'</sheetData></worksheet>'],...extra]);
+  const xlsx=sheet('<row><c r="A1" t="s"><v>1</v></c><c r="B1" t="s"><v>0</v></c><c r="C1"><v>secret</v></c></row>'+
+    '<row hidden="true"><c><v>secret</v></c></row><row><c r="B3" t="inlineStr"><is><t>上海</t></is></c>'+
+    '<c r="D3"><v>130</v></c><c r="E3"><f>D3+1</f><v>131</v></c><c r="F3" t="b"><v>1</v></c></row>');
+  const sheetPreview=await docRead('matrix.xlsx',xlsx);
+  assert.equal(sheetPreview.text,'[工作表 月报 & 计划]\nA1=季度1\tB1=收入\nB3=上海\tD3=130\tE3=[公式已略过]\tF3=TRUE');
+  await dispatch(await direct('matrix.xlsx',xlsx,documentTypes.xlsx),xlsx);
+  await stage(docRead('broken.xlsx',sheet('<row><c t="s"><v>12</v></c></row>')),'text');
+  await invalid('bad.xlsx',sheet('<row><c><f>WEBSERVICE("https://host")</f></c></row>'),documentTypes.xlsx);
+  for(const path of ['xl/externalLinks/externalLink1.xml','xl/queryTables/queryTable1.xml','xl/vbaProject.bin']){
+    await invalid('bad.xlsx',sheet('',[[path,'bad']]),documentTypes.xlsx);
+  }
+  await invalid('wrong.docx',xlsx,docxMime);
+  pass('XLSX worksheet order, shared and inline strings, no hidden rows, sheets, columns or formula execution');
+
+  const slide=(title,flag='')=>'<p:sld '+flag+'><a:p><a:r><a:t>'+title+'</a:t></a:r></a:p></p:sld>';
+  const slides=(path='slides/slide2.xml')=>office('ppt/presentation.xml',documentTypes.pptx,
+    '<p:presentation><p:sldIdLst><p:sldId id="255" r:id="A"/><p:sldId id="256" r:id="B"/><p:sldId id="257" r:id="C"/></p:sldIdLst></p:presentation>',[
+    ['ppt/_rels/presentation.xml.rels','<Relationships>'+link('A','slide',path)+link('B','slide','slides/slide1.xml')+link('C','slide','slides/slide3.xml')+'</Relationships>'],
+    ['ppt/notesSlides/notesSlide1.xml',slide('secret-note')],['ppt/slides/slide1.xml',slide('second')],
+    ['ppt/slides/slide2.xml',slide('封面 &amp; 介绍')],['ppt/slides/slide3.xml',slide('hidden','show="0"')],
+    ['ppt/printerSettings/printerSettings1.bin','printer']]);
+  const deck=slides();
+  assert.equal((await docRead('demo.pptx',deck)).text,'[幻灯片 1]\n封面 & 介绍\n\n[幻灯片 2]\nsecond');
+  await dispatch(await direct('demo.pptx',deck,documentTypes.pptx),deck);
+  await invalid('broken.pptx',slides('slides/slide99.xml'),documentTypes.pptx);
+  await invalid('broken.pptx',slides('https://other.test/a.xml'),documentTypes.pptx);
+  await invalid('broken.pptx',slides('../word/document.xml'),documentTypes.pptx);
+  pass('PPTX presentation order, no speaker notes or hidden slides, tightly scoped relationships');
+
+  const exact=zip(parts(para('a'.repeat(12000))));
+  assert.equal((await docRead('exact.docx',exact)).text,'a'.repeat(12000));
+  const pages=bytes('x'.repeat(11999)+'😀'+'y'.repeat(11999)+'z');
+  const p1=await docRead('pages.txt',pages);
+  assert.equal(p1.text,'x'.repeat(11999)+'\n[正文已截断，下一页 offset=11999]');
+  const p2=await docRead('pages.txt',pages,'text',11999);
+  assert.equal(p2.text,'😀'+'y'.repeat(11998)+'\n[正文已截断，下一页 offset=23999]');
+  assert.equal((await docRead('pages.txt',pages,'text',23999)).text,'yz');
+  for(const n of [-1,1.5,'4',12000,20000000])await stage(docRead('pages.txt',pages,'text',n),'offset');
+  assert.equal((await docRead('long.docx',large,'auto',12000)).text,'中'.repeat(1500));
+  assert.equal((await docRead('small.pdf',pdf)).type,'resource');
+  await stage(docRead('unknown.pdf',pdf.subarray(0,150),'text'),'format');
+  const unsupportedFont=bytes(pdf.toString('latin1').replace('Helvetica','OtherFont'));
+  await stage(docRead('unsupported.pdf',unsupportedFont,'text'),'pdf_text');
+  const bigPdf=makePdf('/Padding ('+'x'.repeat(3*1024*1024)+')');
+  const fallback=await docRead('large.pdf',bigPdf,'auto');
+  assert.equal(fallback.type,'text');assert.match(fallback.text,/PDF.*\nhello/);
+  await stage(docRead('large.pdf',bigPdf,'resource'),'use_text');
+  pass('bounded UTF-16 paging, no split surrogate pairs and conservative PDF text fallback');
+
+  const max=Buffer.alloc(limit,65);
+  assert.equal(desc('limit.txt',max).size,limit);
+  assert.equal(desc('larger.txt',{length:limit+1}),null);
+  const maxRef=await direct('limit.txt',max,'text/plain');
+  assert.equal(maxRef.data.length,limit);
+  await dispatch(maxRef,max);
+  const atEnd=await docRead('limit.txt',max,'auto',limit-33);
+  assert.equal(atEnd.text,'A'.repeat(33));
+  await stage(docRead('limit.txt',max,'resource'),'use_text');
+  await fail(direct('no.txt',Buffer.alloc(limit+1,66),'text/plain'),'document_attachment_failed');
+  await fail(uploadDocument({data:{type:'Buffer',data:[65]},mimeType:'text/plain',fileName:'f.txt',owner,wx:noTicket}),'invalid_document');
+  assert.equal(tickets,0);
+  pass('10 MiB direct file boundary, encrypted upload, preview and oversized file rejection');
 } finally {globalThis.fetch=original}

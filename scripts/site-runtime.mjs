@@ -23,10 +23,11 @@ try {
       if(!(await call('resources/read',{uri})).contents[0].text.includes('ui/initialize'))throw Error('card');
       const r=new Request(root,{redirect:'error'});
       if(r.redirect!=='error'||!qrImage(root).startsWith('data:image/svg'))throw Error('request or QR');
-      for(const format of ['pdf','docx']){
+      for(const [format,code] of Object.entries({pdf:null,docx:'6351',xlsx:'2743',pptx:'9175'})){
         const f=testDocument(format);
         const xml=docValidate(Buffer.from(f.data,'base64'),f.mimeType);
-        if(!f.fileName.endsWith(format)||(xml&&!docText(xml).includes('6351')))throw Error('documents');
+        const value=format==='docx'?docText(xml):xml?docWindow(xml):'';
+        if(!f.fileName.endsWith(format)||(code&&!value.includes(code)))throw Error('documents '+format);
       }
       if(!createHash('md5').update('test').digest('hex'))throw Error('media digest');
       const bytes=Buffer.alloc(16);

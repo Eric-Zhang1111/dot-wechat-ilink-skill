@@ -19,11 +19,26 @@
   <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#cloud">Cloud receiver</a> · <a href="#muse">Muse comparison</a> · <a href="#verification">Verification</a> · <a href="references/deploy.md">Deployment</a> · <a href="SECURITY.md">Security</a>
 </p>
 
-**[v1.2.0 stable release](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0)** · [Features and upgrades](#features) · [Main branch](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main) · [Live checks](#verification)
+**[1.3.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0)** · [v1.2.0 stable release](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0) · [Upgrade in place](#features) · [Live checks](#verification)
 
-**Version 1.2 adds caption grouping, receiver diagnostics, optional WeChat voice transcripts, PDF and DOCX exchange, an idempotent installer and owner-authorized attachment reminders.** New permissions default to off. Test the [new features](docs/verification.md#v12) with non-sensitive messages. Keep the existing task and its scope unless the owner explicitly requests a change.
+## What to try in this preview
 
-On one live v1.1 account, Dot read an original photo and grouped consecutive messages. The owner confirmed receiving a reminder and opening an image reply in WeChat. Overnight delivery is pending. In-chat sign-in and image replies remain experimental.
+Send ClawBot a spreadsheet and ask which item costs the most. Quote a message to ask a follow-up, or let WeChat show a typing indicator while a reply is pending.
+
+| Feature | What to expect |
+| --- | --- |
+| Larger images | Up to 8 MiB each. Dot can request a thumbnail first. Incoming images can be JPEG, PNG or supported static WebP and GIF files. Replies use JPEG or PNG. |
+| Longer documents | PDF and DOCX up to 10 MiB. Read text in pages of up to 12,000 characters. Larger PDFs need a simple text layer. Scans require another format. |
+| More formats | Enable both documents and extended formats for XLSX, PPTX and UTF-8 TXT, MD, LOG, CSV, TSV or JSON. Previews may omit content. The bridge runs no formulas or macros. |
+| Quoted text | Use up to 500 characters supplied with a new private message. The bridge never retrieves chat history or follows links. |
+| Typing indicator | The Site requests it after the task endpoint accepts an event while the message is still pending. Visibility depends on WeChat. Receipt of a reply still needs confirmation. |
+
+If a recognized, authorized document declares a size over 10 MiB, Dot can ask you to split it. The Site skips the download and does not store its name. For larger sends, use a ChatGPT file attachment. Inline base64 and complete document resources are limited to 3 MiB of file data. WeChat and host limits may be lower. See [file limits and pagination](references/deploy.md#file-limits-and-text-pages).
+
+> [!IMPORTANT]
+> The prompts below install the preview. Extended formats, quotes and typing start disabled. Preserve the existing subscription and settings. Authorize broader task access explicitly in ChatGPT. For stable instructions, see [main at v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main).
+
+The new capabilities still need [real-device checks](docs/verification.md#v13). Earlier results are listed under [Verification](#verification).
 
 ## Choose how to receive messages
 
@@ -43,8 +58,8 @@ You need WeChat ClawBot and a ChatGPT account with private Sites, plugins and MC
 ## Basic setup
 
 ```text
-Connect my WeChat to you with private text replies using dot-wechat-ilink-skill 1.2.0.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0
+Connect my WeChat to you with private text replies using dot-wechat-ilink-skill 1.3.0-preview.1.
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0
 Follow the repository instructions, deploy or reuse my private Site, subscribe to messages and give me a private sign-in link if needed.
 ```
 
@@ -60,8 +75,8 @@ Closing the page or putting the device to sleep can interrupt reception. Ask Dot
 Use this prompt for a new connection or to upgrade an existing installation. An active binding can be reused.
 
 ```text
-Install or upgrade to dot-wechat-ilink-skill 1.2.0 for private WeChat text replies with the page closed.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0
+Install or upgrade to dot-wechat-ilink-skill 1.3.0-preview.1 for private WeChat text replies with the page closed.
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0
 Follow the advanced setup to deploy my private Site and a cloud receiver in my Cloudflare account. Reuse existing resources. Ask me for authorization or QR sign-in as needed, then verify background reception and a real reply.
 ```
 
@@ -88,29 +103,29 @@ Use the v1.1.0 receiver or a reviewed update from main. The v1.0.0 archive preda
 
 ## Features and upgrades
 
-Ask your original Dot to [upgrade the existing private Site](references/deploy.md#existing-installations) to 1.2.0. Keep the same binding, key, database, subscription and cloud receiver. Verify the new tools. Images, text merging and reminders are off until the owner selects **进阶功能** on the private page.
+Ask your original Dot to [upgrade the existing private Site](references/deploy.md#existing-installations) to [1.3.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0). Keep the same binding, key, database, subscription and cloud receiver. Verify the new tools. Images, text merging and reminders are off until the owner selects **进阶功能** on the private page.
 
 | Feature | Behavior and limits |
 | --- | --- |
 | Sign-in card · experimental | In a compatible MCP Apps private chat, click to request a temporary QR. Basic reception still needs an open Site. |
-| Incoming images | Dot can request up to three new JPEG or PNG images per message, each at most 3 MiB. Client vision support varies. |
-| Image replies · experimental | The owner can request a single image response to a pending DM. An image or a text consumes that reply. [Test image replies](docs/verification.md#outbound). |
+| Incoming images | Dot can request up to three new images per message, each at most 8 MiB. Client vision support varies. |
+| Image replies · experimental | The owner can request a single image response to a pending DM. Choose a single text, image or document response. [Test image replies](docs/verification.md#outbound). |
 | Merge short messages | Combine up to six consecutive texts and 3,500 characters within three seconds in the same intake. The optional second poll can add two seconds. |
 | Captions | One attachment-bearing message can share a reply with adjacent text over five seconds in one intake. After media, the extra poll can take four seconds. Published refs stay separate. |
 | Voice | Read only WeChat's optional transcript. No recording is downloaded. Ask for text when missing. |
-| PDF and DOCX | Exchange one supported document up to 3 MiB. Default DOCX extraction is limited to 12,000 characters. PDF requires client support for embedded resources. |
+| Documents | Exchange one permitted file up to 10 MiB. The private page offers PDF, DOCX, XLSX and PPTX samples. Use the returned offset to continue reading a long text before replying. |
 | Receiver | After a 130-second gap the open page tries foreground polling. Check the existing receiver using [diagnostics](references/deploy.md#receiver-diagnostics). No separate outage push is scheduled. |
 | Setup | Run [install.mjs](scripts/install.mjs) to inspect a dedicated Site before applying changes. Unknown or customized builds require review. |
 | Attachment reminders | Enable the topic, matching file type and rich reminders, then authorize one specific ChatGPT attachment per occurrence separately. |
 | Owner reminders | Save a topic, send a new DM and authorize the specific task in ChatGPT. The bridge can attempt overnight delivery without a local four-hour cutoff or hourly cap. WeChat can still reject the saved context. |
 
-Read each image before replying, using its own pending ref and index 0 for the first picture. If the original fails, Dot may receive a labeled thumbnail from that same item. Inspect `wechat_status.lastImage` and the safe error stage first. The owner can request `wechat_media_test` with an active binding and image access enabled. It uploads a tiny synthetic PNG to WeChat’s CDN, downloads it and decrypts it. It reads no stored photos and sends no chat message. Even if `wechat_status.mediaTest.uploaded` is true, immediate readback can return HTTP 400. Check image delivery separately.
+Read each image before replying, using its own pending ref and index 0 for the first picture. If the original fails, Dot may receive a labeled thumbnail from that same item. An oversized image with no usable thumbnail returns `image_size`. Inspect `wechat_status.lastImage` and the safe error stage first. The owner can request `wechat_media_test` with an active binding and image access enabled. It uploads a tiny synthetic PNG to WeChat’s CDN, downloads it and decrypts it. It reads no stored photos and sends no chat message. Even if `wechat_status.mediaTest.uploaded` is true, immediate readback can return HTTP 400. Check image delivery separately.
 
 The reminder tool has no scheduler. The cloud receiver only polls WeChat. Scheduled reminders need a separate authorized task. Ordinary replies have no built-in two-per-hour limit. Merging can reduce event count. Platform limits still apply.
 
 ## Verification
 
-On one account, captions, voice transcripts and document reads worked. Document replies and proactive attachments still need phone confirmation. In an earlier live test the owner received and opened an image reply in WeChat. The send counter increased by one. A separate test that immediately fetches an uploaded image may still return HTTP 400. Overnight reminder delivery and in-chat sign-in still need confirmation.
+On one account, Dot read an original image, grouped captions, used voice transcripts and read documents. The owner confirmed receiving a text reminder. The owner received and opened a document reply in WeChat. Proactive attachments still need phone confirmation. In an earlier live test the owner received and opened an image reply in WeChat. The send counter increased by one. A separate test that immediately fetches an uploaded image may still return HTTP 400. Overnight reminder delivery and in-chat sign-in still need confirmation.
 
 Check `wechat_status.outbound` for the latest text, image, document, reminder and attachment reminder attempts. **Accepted** records the upstream response. Confirm receipt in WeChat. Never retry an uncertain result.
 
@@ -127,7 +142,7 @@ For background operation, close all binding pages. Look for two post-close `time
 
 ## Privacy
 
-Only the bound owner's direct messages to ClawBot are processed. Text is the default. Only eligible photos, documents and voice transcripts sent after opt-in can be accessed. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
+Only the bound owner's direct messages to ClawBot are processed. Text is the default. Only eligible photos, documents, quoted excerpts and voice transcripts sent after opt-in can be accessed. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
 
 When reminders are enabled, the Site retains the most recent eligible DM context separately in encrypted storage. Changing topics, pausing reception or disconnecting clears it. Send one new DM after enabling or changing topics, resuming or upgrading a Site that already discarded its context. No morning check-in is required while that context remains usable. The bridge keeps the latest 4,096 topic/ID digests per binding to discourage duplicate sends.
 
@@ -138,8 +153,9 @@ Never publish the Site, login QR, callback URLs, credentials or private chat log
 Node.js 22.13 or newer. No dependency installation or live credentials required.
 
 ```bash
-git clone --branch v1.2.0 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch preview/v1.3.0 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
+node scripts/doctor.mjs
 node scripts/test.mjs
 ```
 

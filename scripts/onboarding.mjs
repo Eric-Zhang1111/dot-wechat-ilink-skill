@@ -20,8 +20,8 @@ async function open(overrides = {}, active = false, hidden = false) {
     calls.push({path, method:opts.method, body:JSON.parse(opts.body)});
     if (path === '/state') return Response.json(state);
     if (path === '/settings') {
-      const {images,merge,topics}=JSON.parse(opts.body);
-      return Response.json({...state,images,merge,notifications:{enabled:!!topics.length,topics}});
+      const {topics,...prefs}=JSON.parse(opts.body);
+      return Response.json({...state,...prefs,notifications:{enabled:!!topics.length,topics}});
     }
     if (path === '/begin') return active ? Response.json({error:'qr_active'}, {status:400}) : Response.json(qr);
     if (path === '/scan') return Response.json({status:'wait'});
@@ -81,7 +81,7 @@ await setup.nodes.save.onclick();
 assert.deepEqual(setup.paths(), ['/state','/poll']);
 setup.document.cancel=false;
 await setup.nodes.save.onclick();
-assert.deepEqual(setup.calls.at(-1),{path:'/settings',method:'POST',body:{images:true,merge:true,voice:false,documents:false,rich:false,topics:['时间','进度']}});
+assert.deepEqual(setup.calls.at(-1),{path:'/settings',method:'POST',body:{images:true,merge:true,voice:false,documents:false,rich:false,quote:false,typing:false,extended:false,topics:['时间','进度']}});
 assert.match(setup.nodes.saved.textContent,/已保存/);
 console.log('OK: visible owner controls, defaults, cancellation, confirmation and saved settings');
 
@@ -114,7 +114,7 @@ assert.equal(timerPage.paths().filter(p=>p==='/poll').length,1);
 console.log('OK: subscription arriving after page open, stale background yields to one foreground loop');
 
 const extra=await open({bound:true,notifications:{topics:['Demo'],enabled:true,ready:true},images:true});
-for(const key of ['documents','voice','rich'])assert.equal(extra.nodes[key].checked,false);
+for(const key of ['documents','voice','rich','quote','typing','extended'])assert.equal(extra.nodes[key].checked,false);
 extra.nodes.rich.checked=true;extra.nodes.images.checked=false;
 extra.nodes.rich.oninput();
 await extra.nodes.save.onclick();
@@ -122,5 +122,19 @@ assert.match(extra.nodes.saved.textContent,/开启图片或文档/);
 assert.ok(!extra.paths().includes('/settings'));
 extra.nodes.documents.checked=true;extra.nodes.voice.checked=true;
 await extra.nodes.save.onclick();
-assert.deepEqual(extra.calls.at(-1).body,{topics:['Demo'],merge:false,images:false,voice:true,documents:true,rich:true});
+assert.deepEqual(extra.calls.at(-1).body,{topics:['Demo'],merge:false,images:false,voice:true,documents:true,rich:true,quote:false,typing:false,extended:false});
 console.log('OK: attachment switch needs a topic and file permission, voice and document switches are independent');
+
+extra.nodes.extended.checked=true;
+extra.nodes.typing.checked=true;
+extra.nodes.quote.checked=true;
+extra.nodes.extended.oninput();
+await extra.nodes.save.onclick();
+assert.deepEqual(extra.calls.at(-1).body,{topics:['Demo'],merge:false,images:false,voice:true,documents:true,rich:true,quote:true,typing:true,extended:true});
+extra.nodes.documents.checked=false;
+extra.nodes.documents.oninput();
+assert.equal(extra.nodes.extended.checked,false);
+extra.nodes.extended.checked=true;
+await extra.nodes.save.onclick();
+assert.match(extra.nodes.saved.textContent,/扩展格式需要文档权限/);
+console.log('OK: extended formats require document access, quoting and typing start off');

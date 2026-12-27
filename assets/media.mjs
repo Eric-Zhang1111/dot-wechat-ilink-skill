@@ -3,7 +3,10 @@
 import { Buffer } from 'node:buffer';
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
-const MEDIA_LIMIT = 3 * 1024 * 1024;
+// These are project budgets, not promises by the chat host or WeChat.
+const MEDIA_LIMIT = 8 * 1024 * 1024;
+const FILE_LIMIT = 10 * 1024 * 1024;
+const IMAGE_INLINE_LIMIT = 3 * 1024 * 1024;
 const MEDIA_CDN = 'https://novac2c.cdn.weixin.qq.com/c2c/';
 const MEDIA_HEX = /^[0-9a-fA-F]{32}$/;
 
@@ -61,6 +64,12 @@ export function captureImage(item) {
   const image=item.image_item;
   const full=mediaDescriptor(image);
   const thumb=mediaDescriptor({media:image.thumb_media,mid_size:image.thumb_size});
+  // mid_size is the encrypted length. Even at the exact plaintext limit,
+  // PKCS#7 can add a whole block. Never request a known-oversized original.
+  if (Number.isSafeInteger(image.mid_size) && image.mid_size>MEDIA_LIMIT+16){
+    const original=mediaDescriptor({...image,mid_size:null});
+    return thumb && thumb.url!==original?.url ? {...thumb,thumbnail:true,reason:'size'} : {tooLarge:true};
+  }
   if (!full) return thumb ? {...thumb,thumbnail:true} : null;
   // Only the thumbnail of this very same incoming item can serve as fallback.
   if (thumb && thumb.url!==full.url && full.url.length+thumb.url.length<=3072) full.thumb=thumb;
@@ -70,6 +79,98 @@ export function captureImage(item) {
 function mediaDimensions(w, h) {
   if (!(w > 0 && h > 0 && w <= 8192 && h <= 8192 && w * h <= 16777216))
     throw mediaFailure('image_unavailable','dimensions');
+}
+
+// Conservative single-frame subset. Read the coded dimensions as well as the
+// canvas and require consistency. Animation chunks are never forwarded.
+// https://developers.google.com/speed/webp/docs/riff_container
+function mediaWebP(buf){
+  const end=8+buf.readUInt32LE(4);
+  mediaRequire(end>=26 && end<=buf.length && !(end&1));
+  let canvas,frame=false,alpha=false;
+  const seen=new Set();
+  for(let pos=12;pos<end;){
+    mediaRequire(pos+8<=end);
+    const tag=buf.toString('latin1',pos,pos+4), n=buf.readUInt32LE(pos+4), p=pos+8;
+    const next=p+n+(n&1);
+    mediaRequire(n>0 && next<=end && (!(n&1)||buf[p+n]===0) && !seen.has(tag));
+    if(tag==='ANIM'||tag==='ANMF')mediaProblem('animation');
+    if(tag==='VP8X'){
+      mediaRequire(pos===12 && n===10);
+      if(buf[p]&2)mediaProblem('animation');
+      mediaRequire(!(buf[p]&0xc1) && buf.readUIntLE(p+1,3)===0);
+      canvas={flags:buf[p],w:buf.readUIntLE(p+4,3)+1,h:buf.readUIntLE(p+7,3)+1};
+      mediaDimensions(canvas.w,canvas.h);
+    }else if(tag==='VP8 '||tag==='VP8L'){
+      mediaRequire(!frame);
+      let w,h;
+      if(tag==='VP8L'){
+        mediaRequire(!alpha && n>5 && buf[p]===47);
+        const bits=buf.readUInt32LE(p+1);
+        mediaRequire((bits>>>29)===0);
+        w=(bits&16383)+1;h=((bits>>>14)&16383)+1;
+      }else{
+        mediaRequire(n>10 && buf.readUIntBE(p+3,3)===0x9d012a);
+        const header=buf.readUIntLE(p,3), partition=header>>>5;
+        mediaRequire((header&0x19)===0x10 && partition>0 && partition<=n-10);
+        w=buf.readUInt16LE(p+6)&16383;h=buf.readUInt16LE(p+8)&16383;
+      }
+      mediaDimensions(w,h);
+      mediaRequire(!canvas||(canvas.w===w && canvas.h===h));
+      frame=true;
+    }else if(tag==='ALPH'){
+      mediaRequire(!frame && (canvas?.flags&16) && n>1 && !(buf[p]&0xe2));
+      alpha=true;
+    }else{
+      const flag={'ICCP':32,'EXIF':8,'XMP ':4}[tag];
+      mediaRequire((canvas?.flags&flag) && (tag==='ICCP'?!frame&&!alpha:frame));
+    }
+    seen.add(tag);pos=next;
+  }
+  mediaRequire(frame);
+  return end;
+}
+
+// One raster, one trailer, bounded sub-block count. No application extensions,
+// loop control, additional frames or plain-text rendering instructions.
+function mediaGIF(buf){
+  const w=buf.readUInt16LE(6),h=buf.readUInt16LE(8);
+  mediaDimensions(w,h);
+  const table=flags=>(flags&128)?3*(2<<(flags&7)):0;
+  const global=table(buf[10]);
+  let p=13+global,blocks=0,frame=false,control=false;
+  function skip(){
+    let bytes=0;
+    while(p<buf.length && ++blocks<=65536){
+      const n=buf[p++];
+      if(!n)return bytes;
+      mediaRequire(p+n<=buf.length);bytes+=n;p+=n;
+    }
+    throw Error('invalid_gif');
+  }
+  while(p<buf.length && ++blocks<=65536){
+    const tag=buf[p++];
+    if(tag===0x3b){mediaRequire(frame);return p}
+    if(tag===0x21){
+      const label=buf[p++];
+      if(label===0xfe){skip();continue}
+      if(label===0xff)mediaProblem('animation');
+      mediaRequire(!frame && !control && label===0xf9 && p+6<=buf.length &&
+        buf[p]===4 && !(buf[p+1]&0xe0) && buf[p+5]===0);
+      p+=6;control=true;continue;
+    }
+    if(tag===0x2c && frame)mediaProblem('animation');
+    mediaRequire(tag===0x2c && p+9<=buf.length);
+    const width=buf.readUInt16LE(p+4),height=buf.readUInt16LE(p+6);
+    mediaDimensions(width,height);
+    mediaRequire(buf.readUInt16LE(p)+width<=w && buf.readUInt16LE(p+2)+height<=h);
+    const local=table(buf[p+8]);
+    mediaRequire((local||global) && !(buf[p+8]&24));
+    p+=9+local;
+    mediaRequire(buf[p]>=2 && buf[p]<=8);
+    p++;mediaRequire(skip()>0);frame=true;
+  }
+  throw Error('invalid_gif');
 }
 
 // Bound container structure and dimensions before sending bytes to an image decoder.
@@ -83,7 +184,11 @@ function mediaMime(buf, incoming=null) {
     else mediaRequire(pos===buf.length);
     return type;
   }
-  mediaRequire(buf.length >= 32 && buf.length <= MEDIA_LIMIT);
+  mediaRequire(buf.length >= 13 && buf.length <= MEDIA_LIMIT);
+  // The ChatGPT input path can return these formats. Outgoing WeChat pictures
+  // remain JPEG/PNG until the receiver's rendering is verified.
+  if(incoming?.step==='webp')return finish(mediaWebP(buf),'image/webp');
+  if(incoming?.step==='gif')return finish(mediaGIF(buf),'image/gif');
   if (buf.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') {
     mediaRequire(buf.readUInt32BE(8) === 13 && buf.toString('latin1', 12, 16) === 'IHDR');
     mediaDimensions(buf.readUInt32BE(16), buf.readUInt32BE(20));
@@ -95,7 +200,8 @@ function mediaMime(buf, incoming=null) {
       const size = buf.readUInt32BE(pos);
       const tag = buf.toString('latin1', pos + 4, pos + 8);
       pos += size + 12;
-      mediaRequire(pos <= buf.length && !['acTL', 'fcTL', 'fdAT', 'IHDR'].includes(tag));
+      mediaRequire(pos <= buf.length && tag!=='IHDR');
+      if(['acTL','fcTL','fdAT'].includes(tag))mediaProblem('animation');
       if (tag === 'IDAT') data += size;
       if (tag === 'IEND') {
         mediaRequire(data > 0 && size === 0);
@@ -167,10 +273,11 @@ function mediaAlternative(url) {
   } catch {return null}
 }
 async function mediaDownload(url, limit, diagnostic=false, deadline=Infinity) {
+  if(Date.now()>=deadline)mediaProblem('timeout');
   const wechat=url.startsWith(MEDIA_CDN);
   const signal=AbortSignal.timeout(Math.max(1,Math.min(20000,deadline-Date.now())));
   const get=target=>fetch(target,{method:'GET',redirect:'error',signal,cache:'no-store',
-    headers:wechat?{'Accept':'*/*','Accept-Encoding':'identity','User-Agent':'DotWeChat/1.1'}:{}});
+    headers:wechat?{'Accept':'*/*','Accept-Encoding':'identity','User-Agent':'DotWeChat/1.3'}:{}});
   let response=await get(url);
   const alternative=wechat&&response.status===400&&mediaAlternative(url);
   if(alternative){
@@ -202,12 +309,20 @@ async function mediaDownload(url, limit, diagnostic=false, deadline=Infinity) {
   if (!reader) mediaProblem('empty');
   try {
     if(Number(response.headers.get('content-length')) > limit) mediaProblem('size');
-    const out = Buffer.alloc(limit);
+    // A tiny thumbnail or a lexically small document must not reserve the full
+    // attachment budget. The streamed count is authoritative even if a server
+    // omits Content-Length or advertises a shorter response.
+    const sizeHint=Number(response.headers.get('content-length'));
+    let out=Buffer.alloc(Number.isSafeInteger(sizeHint)&&sizeHint>0?sizeHint:0);
     let size = 0;
     for (;;) {
       const { value, done } = await reader.read();
       if (done) return out.subarray(0, size);
       if(size + value.byteLength > limit) mediaProblem('size');
+      if(size+value.byteLength>out.length){
+        const next=Buffer.alloc(Math.min(limit,Math.max(65536,out.length*2,size+value.byteLength)));
+        next.set(out.subarray(0,size));out=next;
+      }
       out.set(value, size);
       size += value.byteLength;
     }
@@ -220,20 +335,36 @@ function incomingImage(data) {
   if (!data.length) mediaProblem('empty');
   if (data.length>MEDIA_LIMIT) mediaProblem('size');
   const jpg=data[0]===255 && data[1]===216;
-  if (!jpg && data.subarray(0,8).toString('hex')!=='89504e470d0a1a0a') mediaProblem('format');
-  const parts={step:jpg?'jpeg_header':'png'};
+  const webp=data.toString('latin1',0,4)==='RIFF' && data.toString('latin1',8,12)==='WEBP';
+  const gif=/^GIF8[79]a$/.test(data.toString('latin1',0,6));
+  const png=data.subarray(0,8).toString('hex')==='89504e470d0a1a0a';
+  if(!jpg && !png && !webp && !gif)mediaProblem('format');
+  const parts={step:jpg?'jpeg_header':png?'png':webp?'webp':'gif'};
   let mimeType;
   try {mimeType=mediaMime(data,parts)}
   catch (error) {
-    if(error.stage==='dimensions')throw error;
+    if(error.stage==='dimensions'||error.stage==='animation')throw error;
     mediaProblem(parts.step);
   }
   return {type:'image',mimeType,data:data.subarray(0,parts.end).toString('base64')};
 }
 
+// Keep one output buffer and a bounded temporary cipher block. Concatenating
+// a full update() and final() would transiently allocate another entire file.
+function mediaTransform(input,cipher,encrypt){
+  const out = Buffer.alloc(encrypt ? input.length + 16 - input.length%16 : input.length);
+  let written=0;
+  const put=part=>{out.set(part,written);written+=part.length};
+  for(let i=0;i<input.length;i+=131072)put(cipher.update(input.subarray(i,i+131072)));
+  put(cipher.final());
+  mediaRequire(encrypt ? written===out.length : written<out.length);
+  return out.subarray(0,written);
+}
+
 export async function readImage(descriptor,diagnostic=false) {
   let stage='descriptor';
   try {
+    if(descriptor?.tooLarge)mediaProblem('size');
     const { url, key } = descriptor;
     mediaRequire(key === null || (typeof key === 'string' && MEDIA_HEX.test(key)));
     const target=mediaURL('download',url);
@@ -247,15 +378,18 @@ export async function readImage(descriptor,diagnostic=false) {
       // when it independently passes the complete same image validation.
       try {
         const decoder=createDecipheriv('aes-128-ecb',Buffer.from(key,'hex'),null);
-        data=Buffer.concat([decoder.update(content),decoder.final()]);
+        data=mediaTransform(content,decoder,false);
       } catch {
-        try { return incomingImage(content); } catch { mediaProblem('decrypt'); }
+        try { return incomingImage(content); } catch (e) {
+          if(['size','dimensions','animation'].includes(e.stage))throw e;
+          mediaProblem('decrypt');
+        }
       }
     }
     stage='container';
     return incomingImage(data);
   } catch (e) {
-    const known=/^(?:empty|size|dimensions|format|decrypt|png|jpeg_(?:header|frame|segment|marker|scan|data)|http_[1-5][0-9]{2}|http_400_(?:length|header|parameter|expired|missing|policy|proxy|generic|other|empty))$/;
+    const known=/^(?:empty|size|dimensions|format|decrypt|png|gif|webp|animation|jpeg_(?:header|frame|segment|marker|scan|data)|http_[1-5][0-9]{2}|http_400_(?:length|header|parameter|expired|missing|policy|proxy|generic|other|empty))$/;
     if (e?.name==='TimeoutError'||e?.name==='AbortError') stage='timeout';
     else if(typeof e?.stage==='string' && known.test(e.stage))stage=e.stage;
     throw mediaFailure('image_unavailable',stage);
@@ -266,10 +400,19 @@ export async function uploadImage({ data, mimeType, owner, wx, deadline=Infinity
   let raw;
   try {
     mediaRequire(typeof owner === 'string' && owner.length > 0 && typeof wx === 'function');
-    mediaRequire(typeof data === 'string' && data.length <= 4 * MEDIA_LIMIT / 3);
-    raw = Buffer.from(data, 'base64');
-    mediaRequire(raw.toString('base64') === data && mediaMime(raw) === mimeType);
-  } catch { throw mediaFailure('invalid_image'); }
+    // Only the checked file loader supplies a Buffer. Direct tool data stays
+    // on the original 3 MiB JSON budget to limit base64 copies.
+    if(Buffer.isBuffer(data)){
+      raw=data;
+      if(raw.length>MEDIA_LIMIT)mediaProblem('size');
+    }else{
+      mediaRequire(typeof data==='string');
+      if(data.length>4*IMAGE_INLINE_LIMIT/3)mediaProblem('inline_size');
+      raw=Buffer.from(data,'base64');
+      mediaRequire(raw.toString('base64')===data);
+    }
+    mediaRequire(mediaMime(raw)===mimeType);
+  } catch(e) { throw mediaFailure('invalid_image',e.stage); }
   const {media, encryptedSize}=await mediaUpload(raw,owner,wx,deadline,1);
   return {type:2,image_item:{media,mid_size:encryptedSize}};
 }
@@ -280,7 +423,7 @@ async function mediaUpload(raw,owner,wx,deadline,mediaType) {
     // iLink requires this checksum and cipher for CDN interoperability.
     const key = randomBytes(16);
     const encoder = createCipheriv('aes-128-ecb', key, null);
-    const encrypted = Buffer.concat([encoder.update(raw), encoder.final()]);
+    const encrypted = mediaTransform(raw,encoder,true);
     const filekey = randomBytes(16).toString('hex');
     stage='ticket';
     const ticket = await wx('getuploadurl', {
@@ -312,18 +455,18 @@ async function mediaUpload(raw,owner,wx,deadline,mediaType) {
 }
 
 // Download a transient ChatGPT file input. Do not persist the link or forward it to iLink.
-export async function readAttachment(file,deadline=Infinity) {
+export async function readAttachment(file,deadline=Infinity,raw=false) {
   try {
     const mime=file.mime_type;
     mediaRequire(mime === undefined || mime === 'image/png' || mime === 'image/jpeg');
-    const bytes=await mediaAttachment(file,deadline);
+    const bytes=await mediaAttachment(file,deadline,MEDIA_LIMIT);
     const mimeType = mediaMime(bytes);
     mediaRequire(mime === undefined || mimeType === mime);
-    return { data: bytes.toString('base64'), mimeType };
-  } catch { throw mediaFailure('image_attachment_failed'); }
+    return {data:raw?bytes:bytes.toString('base64'),mimeType};
+  } catch(e) { throw mediaFailure('image_attachment_failed',e.stage); }
 }
 
-async function mediaAttachment(file,deadline) {
+async function mediaAttachment(file,deadline,limit) {
   const { download_url: url, file_id: fileId } = file;
   mediaRequire(typeof fileId === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(fileId));
   // Validate the original authority before URL parsing can normalize a port or userinfo.
@@ -331,27 +474,29 @@ async function mediaAttachment(file,deadline) {
     /^https:\/\/(?:files|sdmntpr[a-z0-9-]*)\.oaiusercontent\.com\//.test(url) && !/[#\\]/.test(url));
   const target = new URL(url);
   mediaRequire(target.pathname !== '/' && target.hostname.split('.')[0].length <= 63);
-  return mediaDownload(url, MEDIA_LIMIT,false,deadline);
+  return mediaDownload(url, limit,false,deadline);
 }
 
 // Shared only inside the Site. Never expose the returned URL, key, or CDN ticket.
 // Unlike pictures, iLink files must always carry an AES key.
 export const mediaTransport = {
-  limit:MEDIA_LIMIT,
+  limit:FILE_LIMIT,
+  imageLimit:MEDIA_LIMIT,
   capture(media) {
     const descriptor=mediaDescriptor({media});
     return descriptor?.key ? descriptor : null;
   },
   async read({url,key},deadline) {
     mediaRequire(typeof key==='string' && MEDIA_HEX.test(key) && Date.now()<deadline);
-    const raw=await mediaDownload(mediaURL('download',url),MEDIA_LIMIT+16,false,deadline);
+    const raw=await mediaDownload(mediaURL('download',url),FILE_LIMIT+16,false,deadline);
     const decoder=createDecipheriv('aes-128-ecb',Buffer.from(key,'hex'),null);
-    const plain=Buffer.concat([decoder.update(raw),decoder.final()]);
-    mediaRequire(plain.length>0 && plain.length<=MEDIA_LIMIT);
+    const plain=mediaTransform(raw,decoder,false);
+    mediaRequire(plain.length>0 && plain.length<=FILE_LIMIT);
     return plain;
   },
-  attachment:mediaAttachment,
+  attachment:(file,deadline)=>mediaAttachment(file,deadline,FILE_LIMIT),
   async upload(raw,owner,wx,deadline) {
+    mediaRequire(Buffer.isBuffer(raw) && raw.length>0 && raw.length<=FILE_LIMIT);
     const uploaded=await mediaUpload(raw,owner,wx,deadline,3);
     return uploaded.media;
   }

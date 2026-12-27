@@ -8,7 +8,7 @@ const asset = name => readFileSync(new URL('../assets/'+name, import.meta.url),'
 export function bundle() {
   let bridge = asset('bridge.mjs');
   const sources = [];
-  for (const name of ['inline','media','notify','documents','health','samples']) {
+  for (const name of ['inline','media','notify','documents','health','samples','typing']) {
     let src = asset(name+'.mjs');
     if(name==='documents')src=src.replace("import {mediaTransport} from './media.mjs';",'');
     const symbols = [...src.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map(m => m[1]);

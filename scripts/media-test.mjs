@@ -2,12 +2,21 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { createHash, createCipheriv, createDecipheriv } from 'node:crypto';
-import { captureImage, readImage, uploadImage, readAttachment } from '../assets/media.mjs';
+import {crc32} from 'node:zlib';
+import { captureImage, readImage, uploadImage, readAttachment, mediaTransport } from '../assets/media.mjs';
 
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVQI12OsY2BiYAAAAogAgvUbKvUAAAAASUVORK5CYII=';
 const jpeg = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAACAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AJ//Z';
 const progressive = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wgALCAACAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAv/aAAgBAQAAAAEf/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oACAEBAAAAEP8A/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxB//9k=';
 const sample = Buffer.from(png, 'base64');
+const imageLimit=8*1024*1024;
+const gif='R0lGODdhAgACAIEAAAB/JQAAAAAAAAAAACwAAAAAAgACAAAIBgABCAQQEAA7';
+const webps=[
+  'UklGRjgAAABXRUJQVlA4ICwAAACQAQCdASoCAAIAAUAmJaACdLoAA5gA/vIiX+LaR0KZD/6nH/xpH/GkfQoAAA==',
+  'UklGRhwAAABXRUJQVlA4TBAAAAAvAUAAEAfQv2hJxwIR0f8A',
+  'UklGRlgAAABXRUJQVlA4WAoAAAAQAAAAAQAAAQAAQUxQSAUAAAAAY2NjYwBWUDggLAAAAJABAJ0BKgIAAgABQCYloAJ0ugADmAD+8iJf4tpHQpkP/qcf/Gkf8aR9CgAA',
+  'UklGRlgAAABXRUJQVlA4WAoAAAAIAAAAAQAAAQAAVlA4ICwAAACQAQCdASoCAAIAAUAmJaACdLoAA5gA/vIiX+LaR0KZD/6nH/xpH/GkfQoAAEVYSUYFAAAAaGVsbG8A'
+];
 const key = Buffer.alloc(16, 5);
 const cdn = 'https://novac2c.cdn.weixin.qq.com/c2c/';
 const param = 'fixture+/=&?';
@@ -37,7 +46,19 @@ try {
   assert.equal(captureImage(input({encrypt_query_param:'x'.repeat(3000)})), null);
   assert.equal(captureImage(input({full_url:download, aes_key:'bad'})), null);
   assert.equal(captureImage(input({full_url:download}, {aeskey:'oops'})), null);
-  assert.equal(captureImage(input({full_url:download}, {mid_size:4000000})), null);
+  assert.equal(mediaTransport.imageLimit,imageLimit);
+  assert.equal(mediaTransport.limit,10*1024*1024);
+  assert.deepEqual(captureImage(input({full_url:download}, {mid_size:4000000})),descriptor);
+  assert.deepEqual(captureImage(input({full_url:download}, {mid_size:imageLimit+16})),descriptor);
+  const oversized=captureImage(input({full_url:download}, {mid_size:imageLimit+17}));
+  assert.deepEqual(oversized,{tooLarge:true});
+  await assert.rejects(readImage(oversized),e=>e.stage==='size');
+  const tiny=captureImage(input({encrypt_query_param:'too-big'}, {
+    mid_size:imageLimit*3,thumb_media:{full_url:download},thumb_size:sample.length}));
+  assert.deepEqual(tiny,{...descriptor,thumbnail:true,reason:'size'});
+  assert.deepEqual(captureImage(input({full_url:download},{mid_size:imageLimit+17,
+    thumb_media:{full_url:download}})),{tooLarge:true});
+  assert.equal(captureImage(input({full_url:download},{mid_size:-1})),null);
   const bad = [
     'http://novac2c.cdn.weixin.qq.com/c2c/download?x',
     'https://novac2c.cdn.weixin.qq.com.example.org/c2c/download?x',
@@ -58,6 +79,7 @@ try {
     return new Response(sample);
   };
   assert.deepEqual(await readImage(JSON.parse(JSON.stringify(descriptor))), block());
+  assert.deepEqual(await readImage(tiny),block());
   const encoder = createCipheriv('aes-128-ecb', key, null);
   const payload = Buffer.concat([encoder.update(sample), encoder.final()]);
   network = url => {
@@ -75,12 +97,12 @@ try {
 
   let cancelled = false;
   network = () => new Response(new ReadableStream({
-    start(ctrl) { ctrl.enqueue(new Uint8Array(3*1024*1024)); ctrl.enqueue(Uint8Array.of(1)); },
+    start(ctrl) { ctrl.enqueue(new Uint8Array(imageLimit)); ctrl.enqueue(Uint8Array.of(1)); },
     cancel() { cancelled = true; }
   }));
   await noMedia(readImage(descriptor));
   assert.equal(cancelled, true);
-  network = () => new Response(sample, {headers:{'content-length':'5000000'}});
+  network = () => new Response(sample, {headers:{'content-length':String(imageLimit+1)}});
   await noMedia(readImage(descriptor));
   network = () => new Response('private-fixture', {status:302, headers:{location:'https://elsewhere.test/'}});
   await noMedia(readImage(descriptor));
@@ -238,12 +260,89 @@ try {
   assert.equal(requests, beforeFiles);
   network = () => new Response(null,{status:302, headers:{location:'https://elsewhere.test/'}});
   await rejectFile(file);
-  network = () => new Response(sample,{headers:{'content-length':String(3*1024*1024+1)}});
+  network = () => new Response(sample,{headers:{'content-length':String(imageLimit+1)}});
   await rejectFile(file);
   network = () => { throw Error('private-fixture'); };
   await rejectFile(file);
   assert.equal(requests, beforeFiles + 3);
   pass('reject unauthorized file domains, credentials, ports, missing IDs, redirects and oversized files');
+
+  for(const encoded of [gif,...webps]){
+    const bytes=Buffer.from(encoded,'base64');
+    const mimeType=encoded===gif?'image/gif':'image/webp';
+    network=()=>new Response(Buffer.concat([bytes,Buffer.from('unused trailer')]));
+    assert.deepEqual(await readImage(descriptor),block(encoded,mimeType));
+    await expectFailure(uploadImage({owner:'owner',wx,data:encoded,mimeType}),'invalid_image');
+    network=()=>new Response(bytes);
+    await rejectFile(file);
+  }
+  const badFormat=async(bytes,stage)=>{
+    network=()=>new Response(bytes);
+    await assert.rejects(readImage(descriptor),e=>e.stage===stage);
+  };
+  await badFormat(animated,'animation');
+  const one=Buffer.from(gif,'base64');
+  await badFormat(Buffer.concat([one.subarray(0,-1),one.subarray(25)]),'animation');
+  await badFormat(one.subarray(0,-1),'gif');
+  const invalidFrame=Buffer.from(one);invalidFrame.writeUInt16LE(3,30);
+  await badFormat(invalidFrame,'gif');
+  const animatedWebp=Buffer.from(webps[2],'base64');animatedWebp[20]|=2;
+  await badFormat(animatedWebp,'animation');
+  const over=Buffer.from(webps[1],'base64');over.writeUInt32LE(0x0fffffff,21);
+  await badFormat(over,'dimensions');
+  const inconsistent=Buffer.from(webps[2],'base64');inconsistent[24]++;
+  await badFormat(inconsistent,'webp');
+  const badWebp=Buffer.from(webps[0],'base64');badWebp.writeUInt32LE(0xffffffff,16);
+  await badFormat(badWebp,'webp');
+  pass('inbound static GIF, lossy/lossless/alpha WebP, metadata and animation rejection');
+
+  const expires=requests;
+  await rejectFile({...file,file_id:'file-invalid!'});
+  await expectFailure(readAttachment(file,Date.now()-1,true),'image_attachment_failed');
+  assert.equal(requests,expires);
+  const chunked=(contents,reported)=>new Response(new ReadableStream({
+    start(ctrl) {
+      for(let pos=0;pos<contents.length;pos+=49151)ctrl.enqueue(contents.subarray(pos,pos+49151));
+      ctrl.close();
+    }
+  }),{headers:{'content-length':String(reported)}});
+  const extra=Buffer.alloc(300000,42);
+  network=()=>chunked(extra,13);
+  assert.deepEqual(await mediaTransport.attachment(file,Infinity),extra);
+  network=()=>new Response(sample,{headers:{'content-length':String(mediaTransport.limit+1)}});
+  await assert.rejects(mediaTransport.attachment(file,Infinity),e=>e.stage==='size');
+  pass('deadlines, adaptive buffer growth and independent document ceiling');
+
+  // A valid PNG at the exact budget, with an ancillary private chunk.
+  const big=Buffer.alloc(imageLimit);
+  sample.copy(big,0,0,33);
+  const offset=33, chunkLen=imageLimit-sample.length-12;
+  big.writeUInt32BE(chunkLen,offset);big.write('teSt',offset+4);
+  const end=offset+8+chunkLen;
+  big.writeUInt32BE(crc32(big.subarray(offset+4,end)),end);
+  sample.copy(big,end+4,33);
+  const rawHash=createHash('sha256').update(big).digest('hex');
+  network=()=>chunked(big,64);
+  const inputFile=await readAttachment(file,Infinity,true);
+  assert.ok(Buffer.isBuffer(inputFile.data));
+  assert.equal(inputFile.mimeType,'image/png');
+  assert.equal(inputFile.data.length,imageLimit);
+  assert.equal(createHash('sha256').update(inputFile.data).digest('hex'),rawHash);
+  await assert.rejects(uploadImage({data:'A'.repeat(4194308),owner:'owner',wx,mimeType:'image/png'}),
+    e=>e.safe==='invalid_image'&&e.stage==='inline_size');
+  await assert.rejects(uploadImage({data:Buffer.alloc(imageLimit+1),owner:'owner',wx,mimeType:'image/png'}),
+    e=>e.safe==='invalid_image'&&e.stage==='size');
+  let transferred;
+  network=(url,opts)=>{
+    transferred=opts.body;
+    assert.equal(transferred.length,imageLimit+16);
+    return new Response(null,{headers:{'x-encrypted-param':'large'}});
+  };
+  const sent=await uploadImage({...inputFile,owner:'owner',wx:ticket});
+  network=()=>chunked(transferred,transferred.length);
+  const incoming=await readImage(captureImage(sent));
+  assert.equal(createHash('sha256').update(incoming.data,'base64').digest('hex'),rawHash);
+  pass('8 MiB exact image round-trip without intermediate file base64, 3 MiB inline budget retained');
 } finally {
   globalThis.fetch = originalFetch;
 }
