@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Eric-Zhang1111/dot-wechat-ilink-skill?style=flat-square&amp;label=Stars"></a>
-  <a href="#verification"><img alt="v0.1.0 experimental" src="https://img.shields.io/badge/v0.1.0-experimental-996515?style=flat-square"></a>
+  <a href="#verification"><img alt="v0.1.1 experimental" src="https://img.shields.io/badge/v0.1.1-experimental-996515?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-13795b?style=flat-square"></a>
 </p>
 
@@ -36,7 +36,7 @@ Ask me when you need my authorization.
 3. Keep the page open and send a unique test such as “Reply with blueberry 739” to ClawBot. Check that exactly one reply arrives in the same chat.
 
 > [!IMPORTANT]
-> Experimental. The first live event subscription attempt failed. Automatic replies and hands-free background operation still need end-to-end testing. Use non-sensitive text for testing.
+> Experimental. QR binding and manual messaging have been exercised. Automatic replies and unattended background operation still need end-to-end testing. Use non-sensitive text for testing.
 
 ## Receiving messages
 
@@ -50,7 +50,7 @@ You need a WeChat account with ClawBot and a ChatGPT environment with private Si
 
 ## Verification
 
-Private Site deployment, live QR retrieval and rendering, plugin discovery and `wechat_status` have been tested. The offline suite passed 26 checks with simulated network responses. The cause of the live subscription failure is unknown.
+Private Site deployment, live QR retrieval and rendering, plugin discovery and `wechat_status` have been tested. The offline suite passed 40 checks with simulated network responses. Version 0.1.1 adds the exact connector callback hostname, preserves existing bindings and leaves older messages for manual review. Check the timestamp, stage and reason in `subscriptionCheck` after a failed attempt. No fresh record means the bridge did not record that attempt.
 
 If you see **等待订阅** (waiting for subscription), check the saved tasks and `wechat_status` before retrying. Do not repeat the login unless the binding has expired. If delivery is uncertain, inspect the original chat before sending anything else.
 

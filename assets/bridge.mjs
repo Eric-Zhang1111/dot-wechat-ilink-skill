@@ -1,5 +1,5 @@
 // dot-wechat-ilink-skill • private, single-owner Site. Never log request bodies.
-const ILINK='https://ilinkai.weixin.qq.com', EVENT='wechat.message.received', VER='0.1.0';
+const ILINK='https://ilinkai.weixin.qq.com', EVENT='wechat.message.received', VER='0.1.1';
 const base_info={channel_version:'2.4.10',bot_agent:'DotWeChat/'+VER};
 const enc=new TextEncoder(),id=()=>crypto.randomUUID(), now=()=>Date.now();
 function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s)}
@@ -86,7 +86,7 @@ async function scan(e,{nonce,code}){
  return {status:['wait','scaned','scanned','code','confirmed','expired','canceled'].includes(status)?status:'manual'}
 }
 function view(s){
- return {bound:!!s.login,paused:!!s.paused,subscribed:!!s.sub,received:s.last||0,poll:s.poll||0,ack:s.ack||0,
+ return {version:VER,subscriptionCheck:s.subcheck||null,bound:!!s.login,paused:!!s.paused,subscribed:!!s.sub,received:s.last||0,poll:s.poll||0,ack:s.ack||0,
  pending:s.inbox.filter(m=>m.state==='pending').length,uncertain:s.inbox.filter(m=>m.state!=='pending').length,sent:s.sent,error:s.error||null,delivery:s.delivery||null,timer:s.timer||0}
 }
 function accept(s,d){
@@ -100,7 +100,8 @@ function accept(s,d){
   ok(s.inbox.length<50,'full');
   s.seen.push(mid);s.seen=s.seen.slice(-512);
   s.last=now();
-  s.inbox.push({ref:id(),ts:s.last,context:m.context_token,body:text.slice(0,3500),truncated:text.length>3500,state:'pending',tries:0})
+  // Auto-delivery applies only to new messages accepted during this subscription.
+  s.inbox.push({ref:id(),stream:s.sub?.stream||null,ts:s.last,context:m.context_token,body:text.slice(0,3500),truncated:text.length>3500,state:'pending',tries:0})
  }
  s.login.cursor=d.get_updates_buf||s.login.cursor;s.poll=now();delete s.error
 }
@@ -149,13 +150,16 @@ const tools=[
 ].map(([name,description,props,readOnlyHint])=>({name,description,inputSchema:schema(props),annotations:{readOnlyHint,destructiveHint:false,openWorldHint:!readOnlyHint}}));
 tools.find(t=>t.name==='wechat_inbox').inputSchema.properties.ref={type:'string',description:'只读取该 ref 的消息。收到事件时请传入。'};
 const event={name:EVENT,description:'本人给已绑定微信 ClawBot 发送新的私聊文字。使用 wechat_inbox 读取来信，按 ref 回复。',delivery:['webhook'],inputSchema:schema({}),payloadSchema:schema({ref:str})};
-const cbHosts=['chatgpt.com','api.openai.com','chat.openai.com','api.chatgpt.com','mcp-events.openai.com','mcp-events.chatgpt.com'];
+const cbHosts=['connectors.api.openai.com','chatgpt.com','api.openai.com','chat.openai.com','api.chatgpt.com','mcp-events.openai.com','mcp-events.chatgpt.com'];
 function target(raw){
- const u=new URL(raw); ok(u.protocol==='https:'&&cbHosts.includes(u.hostname)&&!u.port&&!u.username&&!u.password&&!u.hash&&u.pathname!=='/','callback');return u.href
+ let u;try{u=new URL(raw)}catch{fail('callback_url')}
+ ok(u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&!u.hash&&u.pathname!=='/','callback_url');
+ ok(cbHosts.includes(u.hostname),'callback_host');
+ return u.href
 }
 async function sign(secret,content){
  ok(/^whsec_[a-zA-Z0-9+/]+=*$/.test(secret),'secret');
- const raw=bytes(secret.slice(6));ok(raw.length>=24&&raw.length<=64,'secret');
+ let raw;try{raw=bytes(secret.slice(6))}catch{fail('secret')}ok(raw.length>=24&&raw.length<=64,'secret');
  const key=await crypto.subtle.importKey('raw',raw,{name:'HMAC',hash:'SHA-256'},false,['sign']);
  return 'v1,'+b64(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(content))))
 }
@@ -164,34 +168,78 @@ async function post(sub,body){
  const content=wid+'.'+t+'.'+data;
  let sig=await sign(sub.secret,content);
  if(sub.old&&sub.oldUntil>now())sig+=' '+await sign(sub.old,content);
- return fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','webhook-id':wid,'webhook-timestamp':t,'webhook-signature':sig,'X-MCP-Subscription-Id':sub.id},body:data})
+ try{
+  return await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','webhook-id':wid,'webhook-timestamp':t,'webhook-signature':sig,'X-MCP-Subscription-Id':sub.id},body:data})
+ }catch(err){fail(err.name==='TimeoutError'?'callback_timeout':'callback_network')}
 }
 function equal(a,b){
  if(typeof b!=='string'||a.length!==b.length)return false;
  let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0
 }
+// Do not retain callback paths, query strings, request/response bodies or secrets in diagnostics.
+function endpointLabel(raw){
+ try{
+  const host=new URL(raw).hostname;
+  return cbHosts.includes(host)?host:'unlisted'
+ }catch{return 'invalid'}
+}
 async function subscription(e,p,remove,who){
- ok(p.name===EVENT&&Object.keys(p.arguments??{}).length===0&&p.delivery?.mode==='webhook');
- const url=target(p.delivery.url);
- if(remove)return change(e,s=>{if(s.sub?.url===url)delete s.sub;return {}});
- const secret=p.delivery.secret;ok(typeof secret==='string');
- const prev=(await read(e)).s.sub;ok(!prev||prev.url===url,'subscription_exists');
- const sub={url,secret,id:'sub_'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(JSON.stringify([who,url,EVENT,{}])))),x=>x.toString(16).padStart(2,'0')).join('')};
- if(prev&&prev.secret!==secret){sub.old=prev.secret;sub.oldUntil=now()+120000}
- if(prev?.secret===secret&&prev.checked>now()-300000)sub.checked=prev.checked;
- else{
-  const challenge=id()+id();
-  try{const r=await post(sub,{type:'verification',challenge});ok(r.ok&&equal(challenge,(await r.json()).challenge),'challenge_failed')}catch{fail('challenge_failed')}
-  sub.checked=now()
+ const info={at:now(),stage:'request',endpoint:endpointLabel(p?.delivery?.url)};
+ try{
+  ok(p?.name===EVENT&&Object.keys(p.arguments??{}).length===0&&p.delivery?.mode==='webhook','event_params');
+  info.stage='endpoint';
+  const url=target(p.delivery.url);
+  if(remove)return change(e,s=>{
+   ok(!s.who||s.who===who,'identity');
+   if(s.sub?.url===url){delete s.sub;s.subcheck={at:now(),stage:'unsubscribed'}}
+   return {}
+  });
+  info.stage='signature';
+  const secret=p.delivery.secret;ok(typeof secret==='string','secret');
+  const before=(await read(e)).s,prev=before.sub;
+  ok(!before.who||before.who===who,'identity');
+  ok(!prev||prev.url===url,'subscription_exists');
+  const digest=await crypto.subtle.digest('SHA-256',enc.encode(JSON.stringify([who,url,EVENT,{}])));
+  const stable='sub_'+b64(new Uint8Array(digest)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+  const sub={url,secret,id:prev?.id||stable,stream:prev?.stream||id()};
+  if(prev&&prev.secret!==secret){sub.old=prev.secret;sub.oldUntil=now()+120000}
+  else if(prev?.old&&prev.oldUntil>now()){sub.old=prev.old;sub.oldUntil=prev.oldUntil}
+  if(prev?.secret===secret&&prev.checked>now()-300000)sub.checked=prev.checked;
+  else{
+   info.stage='verification';
+   const challenge=id();
+   const r=await post(sub,{type:'verification',challenge});
+   info.http=r.status;
+   ok(r.ok,'callback_http');
+   let answer;try{answer=await r.json()}catch{fail('callback_json')}
+   ok(equal(challenge,answer?.challenge),'challenge_failed');
+   sub.checked=now()
+  }
+  sub.until=now()+Math.max(60000,Math.min(Number(p.ttlMs??86400000),86400000));
+  ok(Number.isFinite(sub.until),'ttl');
+  info.stage='storage';
+  await change(e,s=>{
+   ok(!s.who||s.who===who,'identity');
+   ok(s.login?.generation===before.login?.generation,'binding_changed');
+   ok(!s.sub||s.sub.url===url,'subscription_exists');
+   if(prev)ok(s.sub?.id===prev.id&&s.sub?.secret===prev.secret,'subscription_changed');
+   if(s.sub?.stream)sub.stream=s.sub.stream;
+   if(!s.sub){delete s.delivery;delete s.ack}
+   s.who=who;s.sub=sub;s.subcheck={...info,at:now(),stage:'verified'}
+  });
+  return {id:sub.id,cursor:null,refreshBefore:new Date(sub.until).toISOString(),truncated:false}
+ }catch(err){
+  if(!remove&&err.safe!=='identity'){
+   const reason=err.safe||'internal';
+   if(reason==='secret')info.stage='signature';
+   try{await change(e,s=>{if((!s.who||s.who===who)&&!(s.subcheck?.at>info.at))s.subcheck={...info,reason}})}catch{}
+  }
+  throw err
  }
- sub.until=now()+Math.max(60000,Math.min(Number(p.ttlMs??86400000),86400000));
- ok(Number.isFinite(sub.until));
- await change(e,s=>{ok(!s.who||s.who===who,'identity');ok(!s.sub||s.sub.url===url,'subscription_exists');s.who=who;s.sub=sub});
- return {id:sub.id,cursor:null,refreshBefore:new Date(sub.until).toISOString(),truncated:false}
 }
 async function deliver(e){
  for(let i=0;i<5;i++){
-  const ready=s=>s.sub&&!s.paused&&s.inbox.find(m=>m.state==='pending'&&!m.ack&&m.tries<5&&(!m.next||m.next<now()));
+  const ready=s=>s.sub?.stream&&!s.paused&&s.inbox.find(m=>m.stream===s.sub.stream&&m.state==='pending'&&!m.ack&&m.tries<5&&(!m.next||m.next<now()));
   if(!ready((await read(e)).s))return;
   const job=await change(e,s=>{
    const m=ready(s);if(!m)return null;m.tries++;m.next=now()+15000*2**m.tries;
@@ -201,11 +249,11 @@ async function deliver(e){
   let code=0;
   try{code=(await post(job.sub,{eventId:job.ref,name:EVENT,timestamp:new Date(job.ts).toISOString(),data:{ref:job.ref},cursor:null})).status}catch{}
   await change(e,s=>{
-   if(s.sub?.id!==job.sub.id)return;
+   if(s.sub?.stream!==job.sub.stream||s.sub?.id!==job.sub.id)return;
    const m=s.inbox.find(m=>m.ref===job.ref);
    s.delivery=code||'network';
    if(code>=200&&code<300){s.ack=now();if(m)m.ack=true}
-   if(code===410)delete s.sub;
+   if(code===410){delete s.sub;s.subcheck={at:now(),stage:'delivery',reason:'expired',http:410}}
    if(code===413&&m)m.tries=5
   });
   if(!code||code>=300)return
@@ -236,7 +284,10 @@ async function rpc(e,b,who){
   else return error(-32602,'Unknown tool');
   return response({content:[{type:'text',text:JSON.stringify(out)}]})
  }catch(err){
-  if(err.safe==='challenge_failed')return error(-32015,'CallbackEndpointError',{reason:err.safe});
+  if(err.safe==='challenge_failed'||err.safe?.startsWith('callback_')){
+   const reason=err.safe==='callback_timeout'?'timeout':'challenge_failed';
+   return error(-32015,'CallbackEndpointError',{reason})
+  }
   if(method==='tools/call')return response({isError:true,content:[{type:'text',text:err.safe||'unavailable'}]});
   return error(-32602,err.safe||'invalid')
  }

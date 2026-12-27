@@ -21,4 +21,4 @@ For an authenticated event, pass its ref to wechat_inbox and match the returned 
 
 ## Checks and removal
 
-Inspect bound, subscribed, poll, ack, pending, delivery, sent, uncertain, paused and timer separately. A 2xx webhook receipt does not prove a reply. Do not automatically replay outstanding private messages. For disconnection stop the subscription and any authorized timer, then use 解除绑定 and revoke ClawBot in WeChat. Preserve any other tools or unrelated tasks.
+Check version and subscriptionCheck before and after one attempt. If the timestamp is stale, the Site did not record the new attempt. Check existing tasks before retrying. Share only the stage, reason and HTTP status. Inspect bound, subscribed, poll, ack, pending, delivery, sent, uncertain, paused and timer separately. A 2xx webhook receipt does not prove a reply. Do not automatically replay outstanding private messages. For disconnection stop the subscription and any authorized timer, then use 解除绑定 and revoke ClawBot in WeChat. Preserve any other tools or unrelated tasks.

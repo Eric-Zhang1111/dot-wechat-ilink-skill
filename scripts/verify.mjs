@@ -81,6 +81,59 @@ await call('/resume');await rpc('events/unsubscribe',sub);
 check(!(await call('/state')).subscribed,'Unsubscribe');
 await call('/disconnect');check(!(await call('/state')).bound,'Erase binding');
 
+// Replicate an existing account with two messages queued before the first subscription.
+const callback='https://connectors.api.openai.com/events/simulated?token=never-echo-this';
+const nextSub={...sub,delivery:{...sub.delivery,url:callback}};
+const mainFetch=globalThis.fetch;
+let behavior='ok',verifications=0,notices=0,sequence=0;
+globalThis.fetch=async (url,opts)=>{
+ if(url===callback){
+  assert.equal(opts.redirect,'error');
+  const body=JSON.parse(opts.body);
+  if(body.challenge){
+   verifications++;
+   if(behavior==='denied')return new Response('never-echo-this',{status:403});
+   if(behavior==='timeout')throw Object.assign(new Error('never-echo-this'),{name:'TimeoutError'});
+   if(behavior==='malformed')return new Response('invalid');
+  }else notices++;
+  return mainFetch('https://chatgpt.com/test',opts)
+ }
+ if(sequence&&url.includes('getupdates'))return Response.json({msgs:[{...msg,message_id:'recent-'+sequence}]});
+ return mainFetch(url,opts)
+};
+const fresh=await call('/begin');await call('/scan',{nonce:fresh.nonce});await call('/poll');
+check((await call('/state')).pending===2,'Existing private inbox restored before subscribing');
+const denied=await rpc('events/subscribe',{...nextSub,delivery:{...nextSub.delivery,url:'https://connectors.api.openai.com.example.org/never-echo-this'}});
+const rejectState=await call('/state');
+check(denied.error.code===-32015&&rejectState.subscriptionCheck.reason==='callback_host'&&verifications===0,'Deceptive suffix rejected before any request');
+check(!JSON.stringify(rejectState).includes('example.org'),'No arbitrary hostname in diagnostics');
+for(const [mode,reason] of [['denied','callback_http'],['timeout','callback_timeout'],['malformed','callback_json']]){
+ behavior=mode;
+ const failure=await rpc('events/subscribe',nextSub),status=await call('/state');
+ check(!status.subscribed&&failure.error.code===-32015&&status.subscriptionCheck.reason===reason,'Verification diagnostics for '+mode);
+ assert.equal(status.subscriptionCheck.http,mode==='denied'?403:mode==='malformed'?200:undefined);
+ assert.ok(!JSON.stringify([failure,status]).includes('never-echo-this'));
+}
+behavior='ok';
+const usable=await rpc('events/subscribe',nextSub),reg=await call('/state');
+check(!!usable.result?.id&&reg.subscribed&&reg.subscriptionCheck.stage==='verified'&&reg.subscriptionCheck.endpoint==='connectors.api.openai.com','Connector-signed handshake on the exact callback host');
+check(!JSON.stringify(reg).includes(nextSub.delivery.secret)&&!JSON.stringify(reg).includes('never-echo-this'),'Callback path, query, and secret absent from status');
+await call('/poll');
+check(notices===0&&(await call('/state')).pending===2,'No retroactive delivery of the two old messages');
+const current=await rpc('events/subscribe',nextSub);
+check(current.result.id===usable.result.id&&verifications===4,'Retry is idempotent and reuses fresh challenge verification');
+sequence=1;await call('/poll');await call('/poll');
+check(notices===1&&!!(await call('/state')).ack,'New messages get one event after subscription');
+await rpc('events/unsubscribe',nextSub);
+sequence=2;await call('/poll');
+await rpc('events/subscribe',nextSub);
+await call('/poll');
+check(notices===1,'Do not replay items from a subscription gap');
+sequence=3;await call('/poll');
+check(notices===2,'Fresh post-reconnect message delivered');
+await call('/disconnect');
+check(!(await call('/state')).subscriptionCheck,'Disconnect clears verification metadata');
+
 const {tick}=await import('../assets/timer.mjs');
 const conf={SITE_ORIGIN:'https://demo.example.chatgpt.site',SITE_SERVICE:'fake-service'};
 let tickCount=0;

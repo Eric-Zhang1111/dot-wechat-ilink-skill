@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Eric-Zhang1111/dot-wechat-ilink-skill?style=flat-square&amp;label=Stars"></a>
-  <a href="docs/verification.md"><img alt="v0.1.0 experimental" src="https://img.shields.io/badge/v0.1.0-experimental-996515?style=flat-square"></a>
+  <a href="docs/verification.md"><img alt="v0.1.1 experimental" src="https://img.shields.io/badge/v0.1.1-experimental-996515?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-13795b?style=flat-square"></a>
 </p>
 
@@ -35,7 +35,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill
 3. **试着聊一句**　先别关页面。在微信 ClawBot 里发「请只回复：蓝莓 739」，看看是否恰好收到一次对应回复。
 
 > [!IMPORTANT]
-> 目前是实验版。已经验证云端取码和插件状态查询，首次真实事件订阅未成功，微信自动回复还需要实测。遇到「等待订阅」时，先看[排查步骤](docs/verification.md)，不用反复扫码。
+> 目前是实验版。扫码绑定和手动收发已有实测记录，自动回复仍待端到端验证。已绑定但显示「等待订阅」时，先看[订阅诊断](docs/verification.md#subscription)，无需重新扫码。
 
 ## 关掉网页，还能收到消息吗？
 
