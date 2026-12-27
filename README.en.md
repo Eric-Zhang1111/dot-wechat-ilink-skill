@@ -96,7 +96,7 @@ Ask your original Dot to [upgrade the existing private Site](references/deploy.m
 | --- | --- |
 | Sign-in card · experimental | In a compatible MCP Apps private chat, click to request a temporary QR. Basic reception still needs an open Site. |
 | Incoming images | Dot can request up to three new JPEG or PNG images per message, each at most 3 MiB. Client vision support varies. |
-| Image replies · experimental | The owner can request a single image response to a pending DM. An image or a text consumes that reply. [Test image replies](docs/verification.md#outbound). |
+| Image replies · experimental | The owner can request a single image response to a pending DM. Text, images and documents share one reply opportunity. [Test image replies](docs/verification.md#outbound). |
 | Merge short messages | Combine up to six consecutive texts and 3,500 characters within three seconds in the same intake. The optional second poll can add two seconds. |
 | Captions | One attachment-bearing message can share a reply with adjacent text over five seconds in one intake. After media, the extra poll can take four seconds. Published refs stay separate. |
 | Voice | Read only WeChat's optional transcript. No recording is downloaded. Ask for text when missing. |
