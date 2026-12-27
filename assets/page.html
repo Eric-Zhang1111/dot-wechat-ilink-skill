@@ -16,7 +16,7 @@ button,input{font:inherit;min-height:46px;padding:10px 22px;border-radius:14px;b
 #alert{color:#963620;margin-top:14px}.line{flex-wrap:wrap;justify-content:center}#clear{color:#983624}
 details{margin:16px 0;padding:16px 20px;border:1px solid #dbe6e0;border-radius:16px;background:#ffffff99}summary{cursor:pointer;font-weight:600}details p{margin:10px 0;max-width:none}footer{padding:0 5px}.mono{font-variant-numeric:tabular-nums}
 @media(max-width:520px){main{padding:23px 14px}header{margin-bottom:19px}.hero{padding:25px 14px}.status{padding:17px 19px}.panel{border-radius:20px}.row b{max-width:65%}}
-</style></head><body><main><header><strong>Dot 微信助手</strong><small>个人私聊 · 0.1.1</small></header>
+</style></head><body><main><header><strong>Dot 微信助手</strong><small>个人私聊 · 1.0.0</small></header>
 <section class="panel"><div class="hero">
 <svg width="124" height="58" viewBox="0 0 124 58" aria-hidden="true"><rect x="0" y="3" rx="18" width="52" height="52" fill="#103c31"/><circle cx="26" cy="29" r="10" fill="#aff6ce"/><path d="M56 29h12" stroke="#558674" stroke-width="3" stroke-dasharray="3 3"/><rect x="72" y="3" rx="18" width="52" height="52" fill="#19b970"/><path d="M87 18h22a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-12l-8 5v-5h-2a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4" fill="white"/><path d="M91 26h14M91 31h9" stroke="#19a66c" stroke-width="2.5" stroke-linecap="round"/></svg>
 <h1 id="title">连接你的微信</h1><p id="hint" aria-live="polite">正在检查绑定状态…</p>
@@ -31,14 +31,14 @@ details{margin:16px 0;padding:16px 20px;border:1px solid #dbe6e0;border-radius:1
 <div class="row"><span>收信方式</span><b id="mode">页面保持打开</b></div>
 <div class="row"><span>上次收信检查</span><b id="time" class="mono">尚未检查</b></div>
 <div class="row"><span>消息记录</span><b id="stats" class="mono">暂无</b></div></div></section>
-<details open><summary>如何让 Dot 自动回复？</summary><p>在你常用的 Dot 对话中连接「Dot 微信助手」，发送下面这段话。出现订阅确认时，请核对权限。</p><p id="prompt">请先检查「Dot 微信助手」的订阅和已保存的任务。若没有对应任务，请订阅一次 wechat.message.received 事件，并核对 wechat_status 的 subscribed 和 subscriptionCheck。不要补发旧消息。每次把事件的 ref 传给 wechat_inbox，只读对应的私聊文字，按原消息用 wechat_reply 回复一次。只进行普通文字问答。涉及私密资料、授权或对外操作时，请我回 ChatGPT 确认。</p><button id="copy">复制订阅指令</button></details>
+<details open><summary>如何让 Dot 自动回复？</summary><p>已经收到自动回复就无需再操作。如果还在等待订阅，请在你常用的 Dot 对话中连接「Dot 微信助手」，发送下面这段话。出现订阅确认时，请核对权限。</p><p id="prompt">请先检查「Dot 微信助手」的订阅和已保存的任务。若没有对应任务，请订阅一次 wechat.message.received 事件，并核对 wechat_status 的 subscribed 和 subscriptionCheck。不要补发旧消息。每次把事件的 ref 传给 wechat_inbox，只读对应的私聊文字，按原消息用 wechat_reply 回复一次。只进行普通文字问答。涉及私密资料、授权或对外操作时，请我回 ChatGPT 确认。</p><button id="copy">复制订阅指令</button></details>
 <details><summary>隐私与使用限制</summary><p>仅处理你发给 ClawBot 的私聊文字。登录凭据与待回复内容加密存放在私有站点中。收到发送确认后删除正文，未回复内容在 24 小时后不再可读，下次写入时清理。解除绑定会清除桥接数据，请同时在微信和 ChatGPT 撤销授权。</p><p>关闭页面或手机休眠可能中断收信。没有后台定时服务时，可在 Dot 里要求手动查收。若有其他程序在使用同一 ClawBot，请先停止它。</p></details>
 <footer>个人项目，与微信和 OpenAI 无隶属关系。请勿转发二维码或公开本站。</footer>
 </main>
 <script>
 const $=x=>document.getElementById(x),delay=n=>new Promise(r=>setTimeout(r,n));
 let generation=0,nonce='',polling=false,live=false;
-const errors={expired:'微信登录已过期，请解除绑定后重新扫码。',stale:'二维码已过期，请重新生成。',busy:'上一项操作还在进行，稍后再试。',host:'微信要求更换登录地址，安全检查未通过。',network:'暂时无法连接微信，请稍后重试。',qr:'微信没有返回可用二维码，请重试。',wechat_rejected:'微信未接受请求，请检查 ClawBot 可用性。',missing_owner:'微信没有返回本人身份，已停止绑定。',identity:'请使用原来的 ChatGPT 账号。',full:'待回复消息已满，请先让 Dot 查收。',timeout:'微信响应超时，请稍后重试。'};
+const errors={expired:'微信登录已过期，请解除绑定后重新扫码。',stale:'二维码已过期，请重新生成。',busy:'上一项操作还在进行，稍后再试。',host:'微信要求更换登录地址，安全检查未通过。',network:'暂时无法连接微信，请稍后重试。',qr:'微信没有返回可用二维码，请重试。',wechat_rejected:'微信未接受请求，请检查 ClawBot 可用性。',missing_owner:'微信没有返回本人身份，已停止绑定。',identity:'请使用原来的 ChatGPT 账号。',full:'待处理消息过多，请先核对并处理已有消息，或等它们在 24 小时后过期。',timeout:'微信响应超时，请稍后重试。'};
 function warn(e){$('alert').textContent=e?(errors[e]||'暂时无法完成操作，请稍后重试。错误代码 '+e):''}
 async function api(path,data={}){
  const r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Dot-UI':'1'},body:JSON.stringify(data)});
@@ -60,7 +60,7 @@ function show(s){
  $('time').textContent=s.poll?new Date(s.poll).toLocaleTimeString('zh-CN',{hour12:false}):'尚未检查';
  $('stats').textContent='待回复 '+s.pending+' · 已发送 '+s.sent+(s.uncertain?' · 待核对 '+s.uncertain:'');
  $('start').hidden=s.bound;$('pause').hidden=$('clear').hidden=!s.bound;$('pause').textContent=s.paused?'继续收信':'暂停收信';
- if(s.bound){hideQR();$('title').textContent=s.paused?'已暂停收信':'微信已绑定';$('hint').textContent=s.paused?'恢复后才会继续查收。':s.subscribed?(s.timer&&s.poll&&Date.now()-s.timer<130000?'后台最近已完成收信检查。请在微信 ClawBot 里发一句「你好」。':'保持此页打开，在微信 ClawBot 里发一句「你好」。'):'请在下方复制订阅指令，发给自己的 Dot。'}
+ if(s.bound){hideQR();$('title').textContent=s.paused?'已暂停收信':'微信已绑定';$('hint').textContent=s.paused?'恢复后才会继续查收。':s.subscribed?(s.timer&&s.poll&&Date.now()-s.timer<130000?'后台最近已完成收信检查。请在微信 ClawBot 里发一句「你好」。':'保持此页打开，在微信 ClawBot 里发一句「你好」。'):'保持本页打开，先让 Dot 核对已有任务。需要时再复制下方订阅指令。'}
  else{$('title').textContent='连接你的微信';$('hint').textContent='用微信扫一扫绑定 ClawBot，和你已有的 Dot 聊天。'}
  warn(s.error||(s.delivery&&!(s.delivery>=200&&s.delivery<300)?'回调 '+s.delivery:null));
  if(live&&!polling)loop()

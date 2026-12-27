@@ -11,12 +11,12 @@
 
 <p align="center">
   <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Eric-Zhang1111/dot-wechat-ilink-skill?style=flat-square&amp;label=Stars"></a>
-  <a href="#verification"><img alt="v0.1.1 experimental" src="https://img.shields.io/badge/v0.1.1-experimental-996515?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.0.0"><img alt="Release v1.0.0" src="https://img.shields.io/badge/release-v1.0.0-0969da?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-13795b?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="references/deploy.md">Deployment</a> · <a href="SECURITY.md">Security</a>
+  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#verification">Verification</a> · <a href="references/deploy.md">Deployment</a> · <a href="SECURITY.md">Security</a>
 </p>
 
 ## Quick start
@@ -26,8 +26,8 @@ Paste this into the **Dot conversation you want to use**.
 ```text
 Connect my WeChat to you using dot-wechat-ilink-skill.
 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill
-Follow AGENTS.md and SKILL.md. Reuse my private Site if it exists,
-subscribe to incoming messages, and send me the private QR sign-in page.
+Follow AGENTS.md and SKILL.md. Reuse my private Site and subscription if present.
+Set up incoming messages and send me the private QR sign-in page.
 Ask me when you need my authorization.
 ```
 
@@ -35,8 +35,8 @@ Ask me when you need my authorization.
 2. Check for **已绑定** (bound) and **事件已订阅** (subscribed). ChatGPT may ask you to approve the plugin.
 3. Keep the page open and send a unique test such as “Reply with blueberry 739” to ClawBot. Check that exactly one reply arrives in the same chat.
 
-> [!IMPORTANT]
-> Experimental. QR binding and manual messaging have been exercised. Automatic replies and unattended background operation still need end-to-end testing. Use non-sensitive text for testing.
+> [!TIP]
+> **Foreground replies have been verified in a real WeChat chat.** Keep the private page open and the device awake. If your 0.1.1 setup works, you can keep using it.
 
 ## Receiving messages
 
@@ -44,13 +44,13 @@ Ask me when you need my authorization.
 | --- | --- |
 | Foreground | The open page polls WeChat. Closing it or putting the device to sleep can stop polling. |
 | On demand | Ask Dot to run `wechat_check` once. This also works when the page is closed. |
-| Background | An [optional Cloudflare Worker](references/deploy.md#optional-unattended-delivery) initiates one check per minute. It requires your own account and may introduce delays. |
+| Background (experimental) | An [optional Cloudflare Worker](references/deploy.md#optional-unattended-delivery) initiates one check per minute. It requires your own account and may introduce delays. |
 
 You need a WeChat account with ClawBot and a ChatGPT environment with private Sites and plugins. Automatic replies also require a working MCP Events subscription. ChatGPT usage and infrastructure limits or charges may apply.
 
 ## Verification
 
-Private Site deployment, live QR retrieval and rendering, plugin discovery and `wechat_status` have been tested. The offline suite passed 40 checks with simulated network responses. Version 0.1.1 adds the exact connector callback hostname, preserves existing bindings and leaves older messages for manual review. Check the timestamp, stage and reason in `subscriptionCheck` after a failed attempt. No fresh record means the bridge did not record that attempt.
+One private 0.1.1 installation completed QR sign-in, manual messaging, MCP event subscription and an automatic reply in the original WeChat conversation. Version 1.0.0 retains this flow and prevents an empty message reference from listing unrelated pending messages. Its offline tests cover 41 checks and seven lifecycle scenarios, including restarts, retries and renewal. A clean build and an upgrade from 0.1.1 were also simulated. Independent accounts, long-running sessions and live scheduled delivery still need testing.
 
 If you see **等待订阅** (waiting for subscription), check the saved tasks and `wechat_status` before retrying. Do not repeat the login unless the binding has expired. If delivery is uncertain, inspect the original chat before sending anything else.
 
@@ -70,6 +70,7 @@ Node.js 22.13 or newer. No dependency installation or live credentials required.
 git clone https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/verify.mjs
+node scripts/lifecycle.mjs
 ```
 
 [Agent instructions](AGENTS.md) · [Skill](SKILL.md) · [Bridge](assets/bridge.mjs) · [Security](SECURITY.md) · [Issues](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)

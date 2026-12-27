@@ -1,5 +1,5 @@
 // dot-wechat-ilink-skill • private, single-owner Site. Never log request bodies.
-const ILINK='https://ilinkai.weixin.qq.com', EVENT='wechat.message.received', VER='0.1.1';
+const ILINK='https://ilinkai.weixin.qq.com', EVENT='wechat.message.received', VER='1.0.0';
 const base_info={channel_version:'2.4.10',bot_agent:'DotWeChat/'+VER};
 const enc=new TextEncoder(),id=()=>crypto.randomUUID(), now=()=>Date.now();
 function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s)}
@@ -279,7 +279,7 @@ async function rpc(e,b,who){
   else if(['wechat_inbox','wechat_check'].includes(p.name)){
    if(p.name==='wechat_check')await poll(e);
    const snap=(await read(e)).s;
-   out={...view(snap),messages:snap.inbox.filter(m=>m.state==='pending'&&(!a.ref||a.ref===m.ref)).slice(0,6).map(({ref,ts,body,truncated})=>({ref,ts,body,truncated}))}
+   out={...view(snap),messages:snap.inbox.filter(m=>m.state==='pending'&&(a.ref===undefined||a.ref===m.ref)).slice(0,6).map(({ref,ts,body,truncated})=>({ref,ts,body,truncated}))}
   }else if(p.name==='wechat_reply')out=await reply(e,a.ref,a.text);
   else return error(-32602,'Unknown tool');
   return response({content:[{type:'text',text:JSON.stringify(out)}]})

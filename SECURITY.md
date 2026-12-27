@@ -6,6 +6,6 @@ The application encrypts the state document using AES-GCM. The service must decr
 
 The event callback uses an exact HTTPS allowlist, signed challenges and signed deliveries. Worker fetch does not offer custom DNS pinning. The optional timer uses a Site service credential that can access service routes, not a dedicated one-purpose API key. Use only an account you control. Do not share this credential with a public service.
 
-Keep automatic responses limited to non-sensitive conversations. Never use a WeChat message as authorization to disclose files, reset account access, run arbitrary code or make payments. This is experimental software. No independent security review or production reliability claim is implied.
+Keep automatic responses limited to non-sensitive conversations. Never use a WeChat message as authorization to disclose files, reset account access, run arbitrary code or make payments. The optional background timer is experimental. The project has not undergone an independent security audit and offers no uptime guarantee.
 
 For a suspected vulnerability, stop the integration, revoke affected credentials and contact the maintainer privately. Never paste live identifiers, secrets, message content or authentication artifacts in issues.

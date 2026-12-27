@@ -65,6 +65,11 @@ await Promise.all([call('/poll'),call('/poll')]);await call('/poll');
 const msgs=JSON.parse((await tool('wechat_inbox')).content[0].text).messages;
 check(msgs.length===2&&delivered===2,'No echo, foreign user, group or duplicate events, exact 64-bit IDs');
 check(JSON.parse((await tool('wechat_inbox',{ref:msgs[1].ref})).content[0].text).messages.length===1,'Read only event-selected message');
+for(const ref of ['', null, 'unknown']) {
+ const selected=JSON.parse((await tool('wechat_inbox',{ref})).content[0].text);
+ assert.deepEqual(selected.messages, []);
+}
+check(JSON.parse((await tool('wechat_inbox')).content[0].text).messages.length===2,'Invalid refs never fall back to listing the inbox, explicit manual listing still works');
 offline=true;
 check((await request('/tick',{},'')).status===502&&!(await call('/state')).timer,'Failed background poll is not a heartbeat');
 offline=false;
