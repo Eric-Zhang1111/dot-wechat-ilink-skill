@@ -44,13 +44,13 @@ Ask me when you need my authorization.
 | --- | --- |
 | Foreground | The open page polls WeChat. Closing it or putting the device to sleep can stop polling. |
 | On demand | Ask Dot to run `wechat_check` once. This also works when the page is closed. |
-| Background (experimental) | An [optional Cloudflare Worker](references/deploy.md#optional-unattended-delivery) initiates one check per minute. It requires your own account and may introduce delays. |
+| Background (experimental) | An [optional Cloudflare Worker](references/deploy.md#optional-unattended-delivery) starts a round of sequential long polls every minute. It requires your own account and may introduce delays. |
 
 You need a WeChat account with ClawBot and a ChatGPT environment with private Sites and plugins. Automatic replies also require a working MCP Events subscription. ChatGPT usage and infrastructure limits or charges may apply.
 
 ## Verification
 
-One private 0.1.1 installation completed QR sign-in, manual messaging, MCP event subscription and an automatic reply in the original WeChat conversation. Version 1.0.0 retains this flow and prevents an empty message reference from listing unrelated pending messages. Its offline tests cover 41 checks and seven lifecycle scenarios, including restarts, retries and renewal. A clean build and an upgrade from 0.1.1 were also simulated. Independent accounts, long-running sessions and live scheduled delivery still need testing.
+One private 0.1.1 installation completed QR sign-in, manual messaging, MCP event subscription and an automatic reply in the original WeChat conversation. Version 1.0.0 retains this flow and prevents an empty message reference from listing unrelated pending messages. Its offline tests cover 41 checks and seven lifecycle scenarios, including restarts, retries and renewal. A clean build and an upgrade from 0.1.1 were also simulated. The updated optional receiver on main has since recorded live background polls, event acknowledgment and a successful send. Use the current timer configuration when upgrading from the v1.0.0 archive. Independent accounts and long-running sessions still need testing.
 
 If you see **等待订阅** (waiting for subscription), check the saved tasks and `wechat_status` before retrying. Do not repeat the login unless the binding has expired. If delivery is uncertain, inspect the original chat before sending anything else.
 
@@ -58,7 +58,7 @@ For background operation, close all binding pages. Verify that both `timer` and 
 
 ## Privacy
 
-Only the bound owner's direct text messages to ClawBot are processed. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
+Only the bound owner's direct text messages to ClawBot are processed. Images are skipped and proactive messaging is disabled. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
 
 Never publish the Site, login QR, callback URLs, credentials or private chat logs. To disconnect, pause polling, stop the ChatGPT subscription and any timer, select **解除绑定** on the private page, and revoke ClawBot in WeChat.
 
@@ -71,6 +71,7 @@ git clone https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/verify.mjs
 node scripts/lifecycle.mjs
+node scripts/timer-pump.mjs
 ```
 
 [Agent instructions](AGENTS.md) · [Skill](SKILL.md) · [Bridge](assets/bridge.mjs) · [Security](SECURITY.md) · [Issues](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)

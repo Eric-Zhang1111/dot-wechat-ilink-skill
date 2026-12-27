@@ -2,6 +2,12 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## 主分支 · 可选后台收信更新
+
+- 独立 Cloudflare Worker 每分钟启动一轮连续查收，兼容已有的 0.1.1 和 1.0.0 站点。
+- 修复旧版定时器的 Workers 兼容日期，保留拒绝重定向的检查。已按旧配置部署的用户请[更新后台程序](references/deploy.md#runtime-compatibility)。
+- 安装与来信订阅在同一次请求中处理。自动出码页面单独在 [v1.1 预览分支](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-setup) 测试。
+
 ## [v1.0.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.0.0) · 2026-12-27
 
 首个正式版支持本人给微信 ClawBot 发文字，由已有的 ChatGPT Dot 在原私聊回复。默认保持私有页面打开。手动查收也可用，关页后的定时收信仍属实验功能。
