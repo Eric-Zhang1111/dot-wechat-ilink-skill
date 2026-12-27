@@ -1,5 +1,5 @@
 // dot-wechat-ilink-skill • private, single-owner Site. Never log request bodies.
-const ILINK='https://ilinkai.weixin.qq.com', EVENT='wechat.message.received', VER='1.0.0';
+const ILINK='https://ilinkai.weixin.qq.com', EVENT='wechat.message.received', VER='1.1.0-preview.1';
 const base_info={channel_version:'2.4.10',bot_agent:'DotWeChat/'+VER};
 const enc=new TextEncoder(),id=()=>crypto.randomUUID(), now=()=>Date.now();
 function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s)}
@@ -59,14 +59,25 @@ async function getQR(){
  ok(typeof d.qrcode==='string'&&typeof d.qrcode_img_content==='string','qr');
  return d
 }
-async function begin(e,who){
- let nonce=id();
- await change(e,s=>{ok(!s.login,'bound');ok(!s.qr||s.qr.start<now()-5000,'busy');ok(!s.who||s.who===who,'identity');s.who=who;s.qr={nonce,start:now(),until:now()+180000}});
- const d=await getQR(), value=d.qrcode_img_content;
- ok(/^https?:\/\/[\x21-\x7e]{1,950}$/.test(value)||/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/=]+$/.test(value),'qr');
- const img=value.startsWith('data:')?value:qrImage(value);
- await change(e,s=>{ok(s.qr?.nonce===nonce,'stale');s.qr.code=d.qrcode});
- return {img,nonce}
+async function begin(e,who,auto=false){
+ const nonce=id();
+ await change(e,s=>{
+  ok(!s.login,'bound');ok(!s.who||s.who===who,'identity');
+  // A second tab must never invalidate a code the owner is already scanning.
+  if(auto){ok(s.sub&&!s.paused,'subscription_required');ok(!s.qr,'qr_active')}
+  ok(!s.qr||s.qr.start<now()-5000,'busy');
+  s.who=who;s.qr={nonce,start:now(),until:now()+180000}
+ });
+ try{
+  const d=await getQR(), value=d.qrcode_img_content;
+  ok(/^https?:\/\/[\x21-\x7e]{1,950}$/.test(value)||/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/=]+$/.test(value),'qr');
+  const img=value.startsWith('data:')?value:qrImage(value);
+  await change(e,s=>{ok(s.qr?.nonce===nonce,'stale');s.qr.code=d.qrcode});
+  return {img,nonce}
+ }catch(err){
+  await change(e,s=>{if(s.qr?.nonce===nonce)delete s.qr});
+  throw err
+ }
 }
 async function scan(e,{nonce,code}){
  const {s}=await read(e);ok(nonce&&s.qr?.nonce===nonce&&s.qr.code,'stale');
@@ -106,10 +117,13 @@ function accept(s,d){
  s.login.cursor=d.get_updates_buf||s.login.cursor;s.poll=now();delete s.error
 }
 async function poll(e,background=false){
+ // The UI and the scheduler can wake together. Idle checks should not rewrite state.
+ const busy=s=>!s.login||s.paused||s.lease?.until>now();
+ const snapshot=(await read(e)).s;
+ if(busy(snapshot))return {idle:true,...view(snapshot)};
  const nonce=id();
  const login=await change(e,s=>{
-  
-  if(!s.login||s.paused||s.lease?.until>now())return null;
+  if(busy(s))return null;
   s.lease={nonce,until:now()+48000};return s.login
  });
  if(!login)return {idle:true,...view((await read(e)).s)};
@@ -319,7 +333,7 @@ export default {async fetch(req,e){
   if(!who||req.headers.get('X-Dot-UI')!=='1'||req.headers.get('Origin')!==u.origin)return json({},403);
   const s=(await read(e)).s;ok(!s.who||s.who===who,'identity');
   if(path==='/state')return json(view(s));
-  if(path==='/begin')return json(await begin(e,who));
+  if(path==='/begin')return json(await begin(e,who,(await req.json()).auto===true));
   if(path==='/scan')return json(await scan(e,await req.json()));
   if(path==='/poll')return json(await poll(e));
   if(path==='/pause'||path==='/resume')return json(await change(e,a=>{a.paused=path==='/pause';delete a.lease;return view(a)}));

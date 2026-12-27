@@ -21,21 +21,20 @@
 
 ## 快速开始
 
-把下面这段话发给你常用的 **Dot**。它会检查已有连接，按需部署私有站点，再把扫码入口发给你。
+这个分支是 **v1.1 预览版**，包含自动出码和独立云端收信程序。[v1.0.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.0.0) 仍可用。
+
+把这句话发给想接入的 **Dot**。
 
 ```text
-帮我安装 dot-wechat-ilink-skill，把你接进我的微信。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill
-请按 AGENTS.md 和 SKILL.md 自行部署并订阅微信来信，复用已有的私有站点和订阅。
-准备好后把扫码入口发给我，需要本人授权时再叫我。
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-setup 的 AGENTS.md 和 SKILL.md 把你接进我的微信，开启文字自动回复和云端收信。复用已有连接，需要我授权或扫码时再叫我。
 ```
 
-1. **扫码**　用电脑打开 Dot 发来的私有页面，点击「生成微信二维码」，用本人微信扫码确认。首次连接可能需要你在 ChatGPT 确认插件权限。
-2. **检查状态**　看到「已绑定」和「事件已订阅」后，保持页面打开。若显示「等待订阅」，请先看[订阅诊断](docs/verification.md#subscription)，无需重新扫码。
-3. **发一句话**　在微信 ClawBot 私聊里发「请只回复蓝莓 739」。确认只收到一条「蓝莓 739」，就接好了。
+1. **授权**　Dot 检查已有连接并办理订阅。按需确认插件权限。关页收信还需要你授权自己的 Cloudflare 账号，允许专用 Worker 保存私有站点服务凭据。
+2. **扫码**　用电脑打开私有入口。新版站点已订阅且未绑定时，会自动显示二维码。用本人微信扫码并确认。已绑定的账号可以跳过这一步。
+3. **试一句**　在微信 ClawBot 私聊里发一句新文字。确认回复来自原会话，且只到达一次。
 
-> [!TIP]
-> **默认需要保持绑定页打开。** 前台文字自动回复已在 0.1.1 真实账号上验证，v1.0.0 沿用这套收发流程。[查看验证范围](docs/verification.md#tested)
+> [!IMPORTANT]
+> **先验证后台收信，再放心关页。** 首次验证时，关闭所有绑定页，让 Dot 核对连续两分钟的后台记录，再从微信发一句新文字。没有配置后台程序时，请保持页面打开。[查看验证步骤](docs/verification.md#background)
 
 ## 关掉页面后怎么收信？
 
@@ -43,13 +42,13 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill
 | --- | --- | --- |
 | 页面收信 | 绑定页打开时持续查收 | 保持页面运行，设备休眠可能中断 |
 | 手动查收 | 你让 Dot 查收时 | 对 Dot 说「用微信助手帮我查一次新消息」 |
-| 后台收信（实验性） | 定时器计划每分钟发起一次检查 | 另行配置[自有 Cloudflare 定时器](references/deploy.md#optional-unattended-delivery)，可能有延迟 |
+| 后台收信（实验性） | 每分钟启动一轮，轮内连续查收 | 另行配置[自有 Cloudflare 定时器](references/deploy.md#optional-unattended-delivery)，可能有延迟 |
 
 微信账号需要支持 ClawBot。ChatGPT 需要提供私有 Sites 和插件功能，自动回复还需要 Dot 能订阅 MCP Events。消息处理会使用你的 ChatGPT 额度，托管和定时器也可能产生费用。
 
 ## 哪些消息会交给 Dot？
 
-只处理**你本人发给 ClawBot 的私聊文字**。项目不读取微信里的其他会话、群聊、通讯录或朋友圈，也不支持主动群发。
+只处理**你本人发给 ClawBot 的私聊文字**。纯图片会跳过，图文混合只取文字。Dot 只对待回复的消息作答，不主动发送提醒。项目不读取微信里的其他会话、群聊、通讯录或朋友圈，也不支持主动群发。
 
 私有站点通过微信 iLink 收信，核对发信人后，将消息编号交给 Dot。Dot 凭编号读取相应文字，回复原会话。每个人使用自己的站点，项目作者不代管登录凭据。
 
@@ -62,10 +61,12 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill
 使用 Node.js 22.13 或更新版本。离线测试无需安装依赖，也不需要登录微信。
 
 ```bash
-git clone https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch preview/one-step-setup https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/verify.mjs
 node scripts/lifecycle.mjs
+node scripts/onboarding.mjs
+node scripts/timer-pump.mjs
 ```
 
 [安装流程](AGENTS.md) · [Skill 定义](SKILL.md) · [微信与 MCP 实现](assets/bridge.mjs) · [安全说明](SECURITY.md) · [反馈问题](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)

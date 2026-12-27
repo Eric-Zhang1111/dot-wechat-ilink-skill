@@ -2,6 +2,13 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## 1.1.0-preview.1 · 云端收信预览
+
+- 在同一次安装中检查并订阅来信。首次打开已订阅的私有页面时自动出码。已有二维码或绑定时跳过自动申请。
+- 独立的 Cloudflare Worker 每分钟唤起一轮连续查收，兼容原有 0.1.1 和 1.0.0 站点。新增后台收信不需要重新扫码。
+- [页面测试](scripts/onboarding.mjs)覆盖自动出码、已绑定、暂停、手动出码、已有二维码和后台标签页。[收信测试](scripts/timer-pump.mjs)覆盖连续查收、忙碌退避、超时和失败处理。
+- 本预览仍只支持本人私聊文字。登录二维码留在私有页面内，聊天中只展示入口。
+
 ## [v1.0.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.0.0) · 2026-12-27
 
 首个正式版支持本人给微信 ClawBot 发文字，由已有的 ChatGPT Dot 在原私聊回复。默认保持私有页面打开。手动查收也可用，关页后的定时收信仍属实验功能。

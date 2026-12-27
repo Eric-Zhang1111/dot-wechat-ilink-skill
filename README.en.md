@@ -21,22 +21,17 @@
 
 ## Quick start
 
-Paste this into the **Dot conversation you want to use**.
+**v1.1 preview** · This branch adds automatic QR generation and an optional cloud receiver. [v1.0.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.0.0) remains the stable release.
+
+Paste this in the **Dot conversation you want to use**.
 
 ```text
-Connect my WeChat to you using dot-wechat-ilink-skill.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill
-Follow AGENTS.md and SKILL.md. Reuse my private Site and subscription if present.
-Set up incoming messages and send me the private QR sign-in page.
-Ask me when you need my authorization.
+Follow AGENTS.md and SKILL.md at https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-setup to connect my WeChat, enable private text replies and set up cloud reception. Reuse my existing connection and ask me only for authorization or QR sign-in.
 ```
 
-1. Open the private page on a second screen. Select **生成微信二维码** and scan the code with your own WeChat account.
-2. Check for **已绑定** (bound) and **事件已订阅** (subscribed). ChatGPT may ask you to approve the plugin.
-3. Keep the page open and send a unique test such as “Reply with blueberry 739” to ClawBot. Check that exactly one reply arrives in the same chat.
-
-> [!TIP]
-> **Foreground replies have been verified in a real WeChat chat.** Keep the private page open and the device awake. If your 0.1.1 setup works, you can keep using it.
+1. Approve the private plugin as needed. Background polling also needs your own Cloudflare account and permission for a dedicated Worker to store the private Site service credential.
+2. Open the private link on another screen. Once subscribed, a fresh preview Site generates a QR automatically. Scan it in WeChat. Skip this step if already bound.
+3. Verify one real private text reply. To test background delivery, close all binding pages and verify two background polls in separate minutes before sending another test.
 
 ## Receiving messages
 
@@ -44,7 +39,7 @@ Ask me when you need my authorization.
 | --- | --- |
 | Foreground | The open page polls WeChat. Closing it or putting the device to sleep can stop polling. |
 | On demand | Ask Dot to run `wechat_check` once. This also works when the page is closed. |
-| Background (experimental) | An [optional Cloudflare Worker](references/deploy.md#optional-unattended-delivery) initiates one check per minute. It requires your own account and may introduce delays. |
+| Background (experimental) | An [optional Cloudflare Worker](references/deploy.md#optional-unattended-delivery) starts a round of sequential long polls every minute. It requires your own account and may introduce delays. |
 
 You need a WeChat account with ClawBot and a ChatGPT environment with private Sites and plugins. Automatic replies also require a working MCP Events subscription. ChatGPT usage and infrastructure limits or charges may apply.
 
@@ -58,7 +53,7 @@ For background operation, close all binding pages. Verify that both `timer` and 
 
 ## Privacy
 
-Only the bound owner's direct text messages to ClawBot are processed. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
+Only the bound owner's direct text messages to ClawBot are processed. Images are skipped and proactive messages are disabled. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
 
 Never publish the Site, login QR, callback URLs, credentials or private chat logs. To disconnect, pause polling, stop the ChatGPT subscription and any timer, select **解除绑定** on the private page, and revoke ClawBot in WeChat.
 
@@ -67,10 +62,12 @@ Never publish the Site, login QR, callback URLs, credentials or private chat log
 Node.js 22.13 or newer. No dependency installation or live credentials required.
 
 ```bash
-git clone https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch preview/one-step-setup https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/verify.mjs
 node scripts/lifecycle.mjs
+node scripts/onboarding.mjs
+node scripts/timer-pump.mjs
 ```
 
 [Agent instructions](AGENTS.md) · [Skill](SKILL.md) · [Bridge](assets/bridge.mjs) · [Security](SECURITY.md) · [Issues](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
