@@ -19,6 +19,8 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#cloud">云端收信</a> · <a href="#muse">与 Muse 的区别</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="docs/verification.md">测试与排障</a> · <a href="references/deploy.md">部署指南</a>
 </p>
 
+> **[试用 v1.1 预览版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview)**　对话内扫码、图片收发、连发合并、主动提醒已通过离线测试，仍需[真机验收](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/28d2bb9f15477ae99eba0072a41e2103373522ad/docs/verification.md#preview)。下方安装指令使用主分支。
+
 ## 选一种接入方式
 
 两种方式都由你常用的 **ChatGPT Dot** 回复。先试用选基础接入，想在关掉页面后继续聊天就选进阶版。
@@ -82,18 +84,20 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill
 
 「已订阅」说明站点已接受订阅，无法单独证明它正在查收微信。云端收信器补上了关页后持续查收的能力。空轮询无需唤醒模型，查收次数也不等于 Dot 可回复的次数。
 
+**每小时只能回复两次吗？** 本项目没有给普通回复设置每小时两次的上限。遇到延迟时，请分别检查[后台查收、事件投递和 Dot 任务记录](docs/verification.md#background)。预览版可以把连续短句合并为一个事件，平台的任务限制仍然适用。
+
 <details>
 <summary>已有版本怎么选？</summary>
 
 - 已经能收发的 0.1.1 和 1.0.0 站点可以直接加装云端收信器，绑定仍有效时无需重扫。
 - 进阶安装使用当前主分支。v1.0.0 发布压缩包早于后台兼容性修复。
-- [v1.1 预览分支](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-setup) 另含自动出码，已订阅且未绑定时打开私有页面即可扫码。
+- [v1.1.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview) 包含自动出码和扫码卡片。图片、合并和提醒默认关闭，需升级私有站点后在「进阶功能」中启用。已有绑定和收信器可以保留。
 
 </details>
 
 ## 哪些消息会交给 Dot？
 
-只处理**你本人发给 ClawBot 的私聊文字**。纯图片会跳过，图文混合只取文字。Dot 只对待回复的消息作答，不主动发送提醒。项目不读取微信里的其他会话、群聊、通讯录或朋友圈，也不支持主动群发。
+主分支只处理**你本人发给 ClawBot 的私聊文字**。纯图片会跳过，图文混合只取文字。Dot 只对待回复的消息作答，不主动发送提醒。项目不读取微信里的其他会话、群聊、通讯录或朋友圈，也不支持主动群发。
 
 - 登录凭据和待回复正文加密存放在自己的私有站点。发送成功后移除正文，未回复内容在 24 小时后过期，下次写入时清理。
 - 不要公开绑定页、二维码、验证码或令牌。涉及私人资料和对外操作，请回 ChatGPT 确认。

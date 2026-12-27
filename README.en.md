@@ -19,6 +19,8 @@
   <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#cloud">Cloud receiver</a> · <a href="#muse">Muse comparison</a> · <a href="#verification">Verification</a> · <a href="references/deploy.md">Deployment</a> · <a href="SECURITY.md">Security</a>
 </p>
 
+> **[Try the v1.1 preview](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview)** for in-chat QR sign-in, image messages, text grouping and opt-in reminders. Offline tests passed. [Live checks](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/28d2bb9f15477ae99eba0072a41e2103373522ad/docs/verification.md#preview) are pending. The setup below uses main.
+
 ## Choose how to receive messages
 
 Both options use your existing **ChatGPT Dot**. Choose one prompt and paste it into the Dot you want to connect.
@@ -74,9 +76,9 @@ Follow the advanced setup to deploy my private Site and a cloud receiver in my C
 
 WeChat iLink expects a client to keep requesting new messages. The [Muse integration](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill/blob/369a9061897c60ad459dc9deecf831251b1ea07c/SKILL.md#L74-L82) uses a background hook in its runtime about every five seconds. That interval describes scheduling. Reply latency varies.
 
-Here, the private Site polls WeChat when prompted by the open page or by your cloud receiver. The receiver starts a round of sequential checks every minute. Once the Site receives a message, it uses [MCP Events](https://developers.openai.com/plugins/build/mcp-events) to notify Dot. Dot reads only the matching text and replies in the original chat. Empty polls require no model calls. Polling frequency and task quotas are independent.
+Here, the private Site polls WeChat when prompted by the open page or by your cloud receiver. The receiver starts a round of sequential checks every minute. Once the Site receives a message, it uses [MCP Events](https://developers.openai.com/plugins/build/mcp-events) to notify Dot. Dot reads only the matching text and replies in the original chat. Empty polls require no model calls. Polling frequency and task quotas are independent. This project places no two-per-hour cap on ordinary replies. Grouping messages in the preview can reduce event count. Platform limits still apply.
 
-Use the current branch for the receiver. The v1.0.0 archive predates the runtime compatibility fix. The [v1.1 preview](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-setup) also generates a QR on opening a subscribed, unbound private page.
+Use the current branch for the receiver. The v1.0.0 archive predates the runtime compatibility fix. [v1.1.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview) retains automatic QR generation on a subscribed, unbound private page. Images, text grouping and reminders are disabled until the owner turns them on after upgrading the Site.
 
 ## Verification
 
@@ -88,7 +90,7 @@ For background operation, close all binding pages. Look for two post-close `time
 
 ## Privacy
 
-Only the bound owner's direct text messages to ClawBot are processed. Images are skipped and proactive messaging is disabled. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
+On main, only the bound owner's direct text messages to ClawBot are processed. Images are skipped and proactive messaging is disabled. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
 
 Never publish the Site, login QR, callback URLs, credentials or private chat logs. To disconnect, pause polling, stop the ChatGPT subscription and any timer, select **解除绑定** on the private page, and revoke ClawBot in WeChat.
 

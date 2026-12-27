@@ -2,6 +2,12 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## [1.1.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview) · 独立预览分支
+
+- 新增对话内扫码卡片，私有页面可继续用于绑定和额外验证。
+- 可选开启私聊图片、连续短句合并和本人指定主题的提醒。已有用户可在原站点升级，保留微信绑定和云端收信器。
+- 通过 11 组离线集成测试、本地 Worker 测试与旧版升级模拟。尚待[真机验证](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/28d2bb9f15477ae99eba0072a41e2103373522ad/docs/verification.md#preview)。主分支的文字收发逻辑保持不变。
+
 ## 主分支 · 基础与进阶安装
 
 - 首页分别提供基础接入和进阶云端收信指令，并说明 Muse 后台任务与 Dot 事件订阅各负责什么。
