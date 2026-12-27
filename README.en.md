@@ -23,9 +23,9 @@
 
 **Version 1.2 adds caption grouping, receiver diagnostics, optional WeChat voice transcripts, PDF and DOCX exchange, an idempotent installer and owner-authorized attachment reminders.** New permissions default to off. Test the [new features](docs/verification.md#v12) with non-sensitive messages. Keep the existing task and its scope unless the owner explicitly requests a change.
 
-On one live v1.1 account, Dot read an original photo and grouped consecutive messages. The owner confirmed receiving a reminder and opening an image reply in WeChat. Overnight delivery is pending. In-chat sign-in and image replies remain experimental.
+Live testing on one account covered grouped captions, original images, voice transcripts, document reading and replies. The owner opened an image and a document reply and received a text reminder. Proactive attachments still need a live delivery check.
 
-> Try the [v1.3.0 preview](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0) for 8 MiB images, 10 MiB documents, spreadsheet and slide previews, text pagination, quoted excerpts and a typing indicator. Additional permissions start disabled.
+> All instructions below install **v1.2.0 stable**. The [v1.3.0 development preview](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0) is available separately.
 
 ## Choose how to receive messages
 
@@ -84,7 +84,7 @@ WeChat iLink expects a client to keep requesting new messages. The [Muse integra
 
 Here, the private Site polls WeChat when prompted by the open page or by your cloud receiver. The receiver starts a round of sequential checks every minute. Once the Site receives a message, it uses [MCP Events](https://developers.openai.com/plugins/build/mcp-events) to notify Dot. Dot reads the matching text or authorized image and replies in the original chat. Empty polls require no model calls. Polling frequency and task quotas are independent.
 
-Use the v1.1.0 receiver or a reviewed update from main. The v1.0.0 archive predates the runtime compatibility fix. Already bound accounts skip QR generation.
+Use the installation helper and receiver included in v1.2.0 for a new setup. Reuse an existing healthy receiver. Already bound accounts skip QR generation.
 
 <a id="features"></a>
 

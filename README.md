@@ -19,11 +19,13 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#cloud">云端收信</a> · <a href="#muse">与 Muse 的区别</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="docs/verification.md">测试与排障</a> · <a href="references/deploy.md">部署指南</a>
 </p>
 
-**[v1.2.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0)** · [新功能](#features) · [真机验证范围](docs/verification.md#v12) · [原地升级](references/deploy.md#existing-installations)
+**[v1.2.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0)** · [新功能](#v12) · [真机验证范围](docs/verification.md#v12) · [原地升级](references/deploy.md#existing-installations)
 
 已在一个真实账号上验证图片读取、图文合并、语音转写和文档读取。图片回复和文字提醒曾实测送达。微信端已收到并打开一份文档回复。主动附件已通过模拟测试，仍需微信端确认。
 
-> [v1.3.0 预览版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0) 开放测试，支持 8 MiB 图片、10 MiB 文档、表格和幻灯片、分页阅读、引用文字和输入提示。新增权限默认关闭。[查看版本差异和验收步骤](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0#features)。
+> 当前稳定版为 **v1.2.0**，下方的安装和升级指令均指向这个版本。想试用新功能，请单独查看 [v1.3.0 开发预览](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0)。
+
+<a id="v12"></a>
 
 ## v1.2.0 有什么变化？
 
@@ -108,7 +110,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0
 <summary>已有版本怎么选？</summary>
 
 - 已经能收发的 0.1.1 和 1.0.0 站点可以直接加装云端收信器，绑定仍有效时无需重扫。
-- v1.1.0 已包含进阶安装助手。v1.0.0 发布压缩包早于后台兼容性修复。
+- 新安装请使用 v1.2.0 自带的进阶安装助手和收信器。已有云端收信器工作正常时请直接复用。
 - 已经绑定的账号不会重新申请二维码。
 
 </details>
@@ -155,7 +157,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0
 
 </details>
 
-[逐项验收与排障](docs/verification.md#features) · [原地升级](references/deploy.md#existing-installations) · [图片与凭据处理](SECURITY.md)
+[逐项验收与排障](docs/verification.md#v12) · [原地升级](references/deploy.md#existing-installations) · [图片与凭据处理](SECURITY.md)
 
 ## 哪些消息会交给 Dot？
 

@@ -9,6 +9,8 @@
 只告诉我哪一步需要处理。先不要重新部署、重复订阅或补发消息。
 ```
 
+<a id="preview"></a>
+<a id="features"></a>
 <a id="v12"></a>
 
 ## 1.2.0 真机测试
@@ -49,12 +51,9 @@
 
 [收信诊断与恢复建议](../references/deploy.md#receiver-diagnostics) · [安装与升级](../references/deploy.md#installation-helper)
 
-<a id="preview"></a>
-<a id="features"></a>
+## v1.2.0 图片、合并和提醒验收
 
-## v1.1.0 验收
-
-[正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.1.0)已纳入[主分支](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main)。真实私聊中已成功读取原图、完成一次连续消息合并，收件人也确认收到一次主动提醒。一次真实回图测试中，原有发送计数增加 1，收件人确认图片已收到且可以正常打开。上传后立即回读仍可能返回 HTTP 400。对话内扫码卡片和微信回图仍属实验功能，隔夜提醒尚待验证。
+[v1.2.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0) 延续以下功能。此前在真实私聊中已成功读取原图、完成一次连续消息合并，收件人也确认收到一次主动提醒。一次真实回图测试中，原有发送计数增加 1，收件人确认图片已收到且可以正常打开。上传后立即回读仍可能返回 HTTP 400。对话内扫码卡片和微信回图仍属实验功能，隔夜提醒尚待验证。
 
 先用 `wechat_status` 核对站点版本。只更新 GitHub 仓库或本地 Skill 不会升级已部署的站点。需要升级时，请[在原项目中更新 Worker](../references/deploy.md#existing-installations)。
 
