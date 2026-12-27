@@ -561,7 +561,7 @@ export const mediaTransport = {
     mediaRequire(plain.length>0 && plain.length<=limit);
     return plain;
   },
-  attachment:(file,deadline)=>mediaAttachment(file,deadline,FILE_LIMIT),
+  attachment:(file,deadline,limit=FILE_LIMIT)=>mediaAttachment(file,deadline,Number.isSafeInteger(limit)&&limit>0?Math.min(limit,FILE_LIMIT):0),
   async upload(raw,owner,wx,deadline) {
     mediaRequire(Buffer.isBuffer(raw) && raw.length>0 && raw.length<=FILE_LIMIT);
     const uploaded=await mediaUpload(raw,owner,wx,deadline,3);

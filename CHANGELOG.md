@@ -2,6 +2,16 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## [1.4.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0) · 预览版
+
+- 私有页面把绑定和收信状态放在首屏。进阶功能、收发记录、测试工具、连接管理与帮助分开显示。授权说明仅根据已保存的选项生成。
+- 按需开启连续对话记忆，同一私聊加密保留最多 6 轮新纯文字问答，每条 500 字符以内，最长 24 小时，可清空。
+- 多图合并支持同一轮 5 秒内最多 3 张照片和提问，按顺序读取，共用一次回复。
+- 新增 [语音文件回复](references/voice-reply.md)。仅在明确要求时尝试发送当前任务合成的 MP3 或 PCM16 WAV。支持 [WAV/PCM 发声段与停顿测量](references/audio.md)。
+- 修复[引用只携带编号时被当成非文字](references/quotes.md)的问题。多处引用冲突或选段无法验证时保留缺失说明。
+- 记录平台续订次数、刷新时间与到期时间。部分临时验证失败重试一次。修复取消或解绑时迟到的回调影响新订阅的问题。
+- 新增的三项权限默认关闭。[本版验收](docs/verification.md#v14)覆盖 19 套自动化测试。真实收发与平台跨期续订需另行核验。
+
 ## [1.3.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0) · 预览版
 
 - 改进[引用文字](docs/verification.md#quotes)处理，区分原文、摘要、选段和缺失原因。微信只提供编号时，可用短期匹配功能查询同一私聊里的新文字。最多 32 条，每条 500 字符，24 小时过期，关闭时清除。
@@ -9,7 +19,7 @@
 - 新增[生成图片回复](docs/verification.md#generated)。当来信任务能生成图片并提供本轮实际文件时，可向原消息回复一张 PNG 或 JPEG。需同时开启图片权限。
 - 新增[原声读取](docs/verification.md#audio)，支持部分 WAV、MP3 和格式参数明确的 PCM。音频限 3 MiB 和 60 秒。SILK 仅作为资源提供给另行授权的[本地转换流程](references/audio.md)。
 - 设置页按已保存的新功能生成可复制的任务说明。支持在本机生成随机敲击声 WAV 盲测。18 套测试通过，含 43 个模拟收发场景。
-- 短期匹配、原声和生成回图默认关闭。原有设置与订阅保留。引用改进、Dot 实际听音及生成图片送达仍需真机验证。[正式版仍为 v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0)。
+- 短期匹配、原声和生成回图默认关闭。原有设置与订阅保留。后续一个账号确认收到了生成图片，引用仍失败，任务未能直接听音。[正式版仍为 v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0)。
 
 ## [1.3.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/4efce0ffdbdd484dcdd9949472d2d0016a0c7ef5) · 上一版预览
 

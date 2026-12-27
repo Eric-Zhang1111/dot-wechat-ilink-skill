@@ -6,6 +6,10 @@ import { setImmediate as settle } from 'node:timers/promises';
 
 const html = readFileSync(new URL('../assets/page.html', import.meta.url), 'utf8');
 const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const ids = [...html.matchAll(/<[^>]+\bid="([^"]+)"[^>]*>/g)].map(([,id]) => id);
+assert.equal(new Set(ids).size,ids.length,'every page control must have its own identifier');
+assert.doesNotMatch(html, /<details[^>]+\bopen\b/);
+assert.equal((html.match(/<details class="group" name="preferences">/g)||[]).length,5);
 const qr = {nonce:'offline', img:'data:image/png;base64,AA=='};
 
 async function open(overrides = {}, active = false, hidden = false) {
@@ -19,6 +23,8 @@ async function open(overrides = {}, active = false, hidden = false) {
   async function fetch(path, opts) {
     calls.push({path, method:opts.method, body:JSON.parse(opts.body)});
     if (path === '/state') return Response.json(state);
+    if (path === '/memory/clear') return Response.json({...state,memoryCount:0});
+    if (path === '/pause'||path === '/resume') return Response.json({...state,paused:path==='/pause',memoryCount:0});
     if (path === '/settings') {
       const {topics,...prefs}=JSON.parse(opts.body);
       return Response.json({...state,...prefs,notifications:{enabled:!!topics.length,topics}});
@@ -81,7 +87,7 @@ await setup.nodes.save.onclick();
 assert.deepEqual(setup.paths(), ['/state','/poll']);
 setup.document.cancel=false;
 await setup.nodes.save.onclick();
-assert.deepEqual(setup.calls.at(-1),{path:'/settings',method:'POST',body:{images:true,merge:true,voice:false,documents:false,rich:false,quote:false,typing:false,extended:false,generated:false,audio:false,quoteCache:false,topics:['时间','进度']}});
+assert.deepEqual(setup.calls.at(-1),{path:'/settings',method:'POST',body:{images:true,merge:true,voice:false,documents:false,rich:false,quote:false,typing:false,extended:false,generated:false,audio:false,quoteCache:false,memory:false,gallery:false,voiceReply:false,topics:['时间','进度']}});
 assert.match(setup.nodes.saved.textContent,/已保存/);
 console.log('OK: visible owner controls, defaults, cancellation, confirmation and saved settings');
 
@@ -114,7 +120,7 @@ assert.equal(timerPage.paths().filter(p=>p==='/poll').length,1);
 console.log('OK: subscription arriving after page open, stale background yields to one foreground loop');
 
 const extra=await open({bound:true,notifications:{topics:['Demo'],enabled:true,ready:true},images:true});
-for(const key of ['documents','voice','rich','quote','typing','extended','quoteCache','generated','audio'])assert.equal(extra.nodes[key].checked,false);
+for(const key of ['documents','voice','rich','quote','typing','extended','quoteCache','generated','audio','memory','gallery','voiceReply'])assert.equal(extra.nodes[key].checked,false);
 extra.nodes.rich.checked=true;extra.nodes.images.checked=false;
 extra.nodes.rich.oninput();
 await extra.nodes.save.onclick();
@@ -122,7 +128,7 @@ assert.match(extra.nodes.saved.textContent,/开启图片或文档/);
 assert.ok(!extra.paths().includes('/settings'));
 extra.nodes.documents.checked=true;extra.nodes.voice.checked=true;
 await extra.nodes.save.onclick();
-assert.deepEqual(extra.calls.at(-1).body,{topics:['Demo'],merge:false,images:false,voice:true,documents:true,rich:true,quote:false,typing:false,extended:false,generated:false,audio:false,quoteCache:false});
+assert.deepEqual(extra.calls.at(-1).body,{topics:['Demo'],merge:false,images:false,voice:true,documents:true,rich:true,quote:false,typing:false,extended:false,generated:false,audio:false,quoteCache:false,memory:false,gallery:false,voiceReply:false});
 console.log('OK: attachment switch needs a topic and file permission, voice and document switches are independent');
 
 extra.nodes.extended.checked=true;
@@ -130,7 +136,7 @@ extra.nodes.typing.checked=true;
 extra.nodes.quote.checked=true;
 extra.nodes.extended.oninput();
 await extra.nodes.save.onclick();
-assert.deepEqual(extra.calls.at(-1).body,{topics:['Demo'],merge:false,images:false,voice:true,documents:true,rich:true,quote:true,typing:true,extended:true,generated:false,audio:false,quoteCache:false});
+assert.deepEqual(extra.calls.at(-1).body,{topics:['Demo'],merge:false,images:false,voice:true,documents:true,rich:true,quote:true,typing:true,extended:true,generated:false,audio:false,quoteCache:false,memory:false,gallery:false,voiceReply:false});
 extra.nodes.documents.checked=false;
 extra.nodes.documents.oninput();
 assert.equal(extra.nodes.extended.checked,false);
@@ -181,3 +187,101 @@ await partial.nodes.copyPrompt.onclick();
 assert.ok(partial.document.copied.includes('quoteStage'));
 assert.ok(!/generated_image|wechat_audio|sample-private/.test(partial.document.copied));
 console.log('OK: per-feature setup prompt copies only saved scopes, blind test uses local randomized audio');
+
+const context=await open({bound:true,memory:true,memoryCount:8,notifications:{topics:['private-topic']},
+  receiver:{state:'recent',background:'recent'},sent:4,poll:Date.now()});
+assert.equal(context.nodes.overview.hidden,false);
+assert.equal(context.nodes.health.hidden,true);
+assert.equal(context.nodes.mode.textContent,'云端');
+assert.equal(context.nodes.title.textContent,'微信已绑定');
+assert.match(context.nodes.memoryCheck.textContent,/8 条/);
+assert.equal(context.nodes.forget.hidden,false);
+await context.nodes.copyPrompt.onclick();
+assert.match(context.document.copied,/history/);
+assert.doesNotMatch(context.document.copied,/wechat_audio|private-topic|wechat_reply_voice|wechat_image/);
+context.nodes.voiceReply.checked=true;
+context.nodes.voiceReply.oninput();
+assert.equal(context.nodes.instructions.value,'');
+assert.equal(context.nodes.handoff.hidden,true);
+context.timers.shift()();
+await settle();
+assert.equal(context.nodes.voiceReply.checked,true);
+assert.equal(context.nodes.activeCount.textContent,'尚未保存');
+assert.ok(context.paths().every(p=>p==='/state'));
+context.document.cancel=true;
+await context.nodes.forget.onclick();
+assert.ok(context.paths().every(p=>p==='/state'));
+context.document.cancel=false;
+await context.nodes.forget.onclick();
+assert.equal(context.nodes.forget.hidden,true);
+assert.equal(context.nodes.memory.checked,true);
+assert.equal(context.nodes.voiceReply.checked,true);
+assert.match(context.nodes.memoryCheck.textContent,/已清空/);
+assert.deepEqual(context.calls.at(-1),{path:'/memory/clear',method:'POST',body:{}});
+await context.nodes.save.onclick();
+assert.equal(context.calls.at(-1).body.memory,true);
+assert.equal(context.calls.at(-1).body.voiceReply,true);
+assert.equal(context.calls.at(-1).body.audio,false);
+await context.nodes.copyPrompt.onclick();
+assert.match(context.document.copied,/wechat_reply_voice/);
+assert.doesNotMatch(context.document.copied,/wechat_audio|private-topic/);
+console.log('OK: permission changes survive refresh, memory clear needs confirmation and never saves unrelated changes');
+
+for(const key of ['merge','images']){
+ const gallery=await open({bound:true,gallery:false,images:key!=='images',merge:key!=='merge'});
+ gallery.nodes.gallery.checked=true;
+ gallery.nodes.gallery.oninput();
+ await gallery.nodes.save.onclick();
+ assert.match(gallery.nodes.saved.textContent,/多图需要/);
+ assert.ok(!gallery.paths().includes('/settings'));
+ gallery.nodes[key].checked=true;
+ gallery.nodes[key].oninput();
+ await gallery.nodes.save.onclick();
+ assert.equal(gallery.calls.at(-1).body.gallery,true);
+ await gallery.nodes.copyPrompt.onclick();
+ assert.match(gallery.document.copied,/wechat_image.*index/);
+ assert.doesNotMatch(gallery.document.copied,/history|wechat_reply_voice|wechat_audio|wechat_reply_generated_image/);
+ gallery.nodes[key].checked=false;
+ gallery.nodes[key].oninput();
+ assert.equal(gallery.nodes.gallery.checked,false);
+ assert.equal(gallery.nodes.handoff.hidden,true);
+}
+console.log('OK: a gallery requires both prerequisites, disabling either one revokes the dependent option');
+
+const voiceOnly=await open({bound:true,voiceReply:true,
+  outbound:{voice:{at:Date.now(),stage:'uncertain'}},
+  lastQuote:{stage:'ambiguous'},lastQuoteReply:{stage:'collision'}});
+assert.match(voiceOnly.nodes.sentVoice.textContent,/勿重发/);
+assert.match(voiceOnly.nodes.quoteCheck.textContent,/多条引用/);
+assert.match(voiceOnly.nodes.quoteReplyCheck.textContent,/编号重复/);
+await voiceOnly.nodes.copyPrompt.onclick();
+assert.match(voiceOnly.document.copied,/voiceReplyEligible.*wechat_reply_voice/);
+assert.doesNotMatch(voiceOnly.document.copied,/wechat_audio|wechat_image|history|语音转写/);
+const waveOnly=await open({bound:true,audio:true,lastAudio:{stage:'analysis'}});
+await waveOnly.nodes.copyPrompt.onclick();
+assert.match(waveOnly.document.copied,/wechat_audio.*analysis/);
+assert.doesNotMatch(waveOnly.document.copied,/wechat_reply_voice/);
+assert.match(waveOnly.nodes.audioCheck.textContent,/波形分析/);
+console.log('OK: voice file replies, wave analysis and transcripts are independent, ambiguous quotes shown');
+
+for(const [state,match] of [['active',/有效/],['due',/等待/],['retry',/重试/],['expired',/到期/],['inactive',/尚未/]]){
+ const sub=await open({bound:true,renewal:{state,refreshes:2,lastRefresh:Date.now(),until:Date.now()+60000}});
+ assert.equal(sub.nodes.renewRow.hidden,false);
+ assert.equal(sub.nodes.untilRow.hidden,false);
+ assert.equal(sub.nodes.refreshRow.hidden,false);
+ assert.match(sub.nodes.renewal.textContent,match);
+ assert.match(sub.nodes.renewal.textContent,/2 次/);
+ assert.deepEqual(sub.paths(),['/state','/poll']);
+}
+await voiceOnly.nodes.pause.onclick();
+assert.equal(voiceOnly.nodes.resume.hidden,false);
+assert.equal(voiceOnly.nodes.primaryActions.hidden,false);
+assert.equal(voiceOnly.nodes.handoff.hidden,true);
+assert.equal(voiceOnly.nodes.save.disabled,true);
+assert.equal(voiceOnly.nodes.health.hidden,false);
+await voiceOnly.nodes.resume.onclick();
+assert.equal(voiceOnly.nodes.resume.hidden,true);
+assert.equal(voiceOnly.nodes.handoff.hidden,false);
+assert.equal(voiceOnly.nodes.save.disabled,false);
+assert.deepEqual(voiceOnly.paths(),['/state','/poll','/pause','/resume']);
+console.log('OK: renewal status is read-only, pausing hides task grants and keeps resume on the main screen');

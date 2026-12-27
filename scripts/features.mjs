@@ -381,7 +381,7 @@ assert.equal(report.uploaded,true);
 assert.equal((await status()).outbound.image.stage,'image_timeout');
 assert.ok(!JSON.stringify(await status()).includes('private-fixture'));
 await post('/disconnect');
-assert.deepEqual((await status()).outbound,{generated:null,document:null,image:null,text:null,reminder:null,mediaReminder:null});
+assert.deepEqual((await status()).outbound,{voice:null,generated:null,document:null,image:null,text:null,reminder:null,mediaReminder:null});
 passed('image deadline, separate upload/readback reports and removal of private receipts');
 
 await rpc('events/subscribe',sub);
@@ -389,7 +389,7 @@ globalThis.fetch=originalFetch;
 const card=await tool('wechat_bind_begin');
 await tool('wechat_bind_scan',{nonce:card._meta.nonce});
 assert.deepEqual(tools.filter(t=>t._meta?.['openai/fileParams']).map(t=>t.name).sort(),
- ['wechat_notify_media','wechat_reply_document','wechat_reply_generated_image','wechat_reply_image']);
+ ['wechat_notify_media','wechat_reply_document','wechat_reply_generated_image','wechat_reply_image','wechat_reply_voice']);
 const v12={...opts,voice:true,documents:true,rich:true};
 const off=await status();
 assert.ok(!off.voice&&!off.documents&&!off.rich&&!off.merge);
@@ -874,14 +874,18 @@ const soundBlock=(await tool('wechat_audio',{ref:soundRef})).content[0];
 assert.equal(soundBlock.type,'audio');assert.equal(soundBlock.mimeType,'audio/wav');
 assert.equal(Buffer.from(soundBlock.data,'base64').length,3244);
 assert.equal((await status()).lastAudio.stage,'ok');
+const analysis14=await result('wechat_audio',{ref:soundRef,mode:'analysis'});
+assert.equal(analysis14.durationMs,100);
+assert.equal(analysis14.activityCount,0);
+assert.equal((await status()).lastAudio.stage,'analysis');
 await result('wechat_reply',{ref:soundRef,text:'test'});
 await denied('wechat_audio',{ref:soundRef},'audio_ref');
-assert.equal(voiceGets,1);
+assert.equal(voiceGets,2);
 passed('on-demand audio reads a fresh recording, leaves no sound in status and cannot read a replied message');
 await batch([rawVoice('silk-recording',6)]);
 const silkRef=events.at(-1).data.ref;
 await denied('wechat_audio',{ref:silkRef},'audio_silk');
-assert.equal(voiceGets,1);
+assert.equal(voiceGets,2);
 assert.equal((await inbox(silkRef))[0].body,'fallback');
 await result('wechat_reply',{ref:silkRef,text:'transcript'});
 await batch([rawVoice('revoked-recording')]);
@@ -921,6 +925,174 @@ await result('wechat_reply',{ref:ownId,text:'ok'});
 await result('wechat_reply',{ref:botId,text:'ok'});
 passed('ID-only quote matches exact owner and acknowledged server IDs, then purges pending matches');
 
+
+{
+const v14={...advanced,memory:true,gallery:true,voiceReply:true};
+const latestRef=()=>events.at(-1).data.ref;
+const one=async id=>(await inbox(id))[0];
+const replyOnce=(ref,text='ack')=>result('wechat_reply',{ref,text});
+const prior14=await fresh();
+const defaults=await status();
+assert.equal(defaults.memory||defaults.gallery||defaults.voiceReply,false);
+for(const scope of ['memory','gallery','voiceReply'])assert.equal((await post('/settings',{...v14,[scope]:'on'})).error,'settings');
+assert.equal((await post('/settings',{...v14,merge:false})).gallery,false);
+assert.equal((await post('/settings',{...v14,images:false})).gallery,false);
+assert.ok((await post('/settings',v14)).gallery);
+await denied('wechat_reply_voice',{ref:prior14,file},'voice_reply_disabled');
+assert.equal((await one(prior14)).history,undefined);
+await replyOnce(prior14);
+assert.equal((await status()).memoryCount,0);
+clock+=8000;
+await batch([dm('turn1','paper kite'),dm('turn2','over a lake')]);
+const joined=latestRef();
+assert.deepEqual((await one(joined)).history,[]);
+await replyOnce(joined,'wind');
+assert.equal((await status()).memoryCount,2);
+assert.equal((await status()).outbound.voice,null);
+assert.ok(!JSON.stringify([events,await status(),db.prepare('SELECT * FROM bridge').get()]).includes('paper kite'));
+clock+=500;
+await batch([dm('turn3','where?')]);
+const dialog=latestRef();
+assert.deepEqual((await one(dialog)).history,[{role:'user',text:'paper kite\nover a lake'},{role:'assistant',text:'wind'}]);
+assert.ok((await inbox()).every(m=>!m.history));
+assert.ok((await result('wechat_check',{ref:dialog})).messages.every(m=>!m.history));
+await denied('wechat_inbox',{ref:dialog},'identity','other');
+clock+=300;
+await batch([dm('different','which?',0,{session_id:'isolated'})]);
+assert.deepEqual((await one(latestRef())).history,[]);
+await replyOnce(latestRef(),'different session');
+assert.equal((await one(dialog)).history.length,2);
+await replyOnce(dialog,'lake');
+passed('fresh encrypted memory on one exact pending ref, merged turns, other sessions and older permissions excluded');
+
+clock+=500;
+await batch([dm('out-of-order','late',-600),quoted('quoted-no-history',{message_item:{type:0,msg_id:'turn1'}})]);
+const [earlier,quote14]=events.slice(-2).map(e=>e.data.ref);
+assert.equal((await one(earlier)).history.length,2);
+assert.equal((await one(quote14)).quote,'paper kite');
+assert.equal((await one(quote14)).history,undefined);
+assert.equal((await status()).lastQuote.detail,'placeholder');
+await replyOnce(quote14,'quote-only');
+const beforeFailed=(await status()).memoryCount;
+sendFail=true;await denied('wechat_reply',{ref:earlier,text:'not-confirmed'},'uncertain');sendFail=false;
+assert.equal((await status()).memoryCount,beforeFailed);
+const dropped=await fresh();
+assert.equal((await post('/memory/clear',{},'other')).error,'identity');
+assert.equal((await post('/memory/clear')).memoryCount,0);
+assert.equal((await one(dropped)).history,undefined);
+await replyOnce(dropped);
+assert.equal((await status()).memoryCount,0);
+for(let i=0;i<7;i++)await replyOnce(await fresh(),i===6?'Y'.repeat(499)+'🙂':'memory-'+i);
+const bounded=await fresh();
+const history=(await one(bounded)).history;
+assert.equal(history.length,12);
+assert.equal(history[1].text,'memory-1');
+assert.equal(history.at(-1).text,'Y'.repeat(499));
+assert.equal((await post('/settings',{...v14,memory:false})).memoryCount,0);
+await post('/settings',v14);
+await replyOnce(bounded,'cannot revive');
+assert.equal((await status()).memoryCount,0);
+passed('no future turns, unavailable sends, quoted messages or replay after clear and opt-out, six bounded turns');
+
+clock+=8000;
+const pic14=(id,delta=0,extra={})=>slide(id,delta,{item_list:[{type:2,image_item:{media:{encrypt_query_param:id}}}],...extra});
+const startGallery=events.length;
+await batch([pic14('view-a',-5000)],[pic14('view-b',-3300)],[pic14('view-c',-800)],[dm('images-together','compare')]);
+assert.equal(events.length,startGallery+1);
+const galleryRef=latestRef(),album=await one(galleryRef);
+assert.equal(album.imageCount,3);assert.equal(album.parts,4);assert.equal(album.body,'compare');
+assert.equal(album.history,undefined);
+const requested14=[];
+globalThis.fetch=async(url,init)=>{
+ if(url.includes('/c2c/download?'))requested14.push(new URL(url).searchParams.get('encrypted_query_param'));
+ return oldFetch(url,init)
+};
+for(const index of [0,1,2])assert.equal((await tool('wechat_image',{ref:galleryRef,index})).content[0].type,'image');
+assert.deepEqual(requested14,['view-a','view-b','view-c']);
+globalThis.fetch=oldFetch;
+await denied('wechat_image',{ref:galleryRef,index:3},'image_index');
+await replyOnce(galleryRef,'combined');
+assert.equal(sent.at(-1).context_token,'ctx-images-together');
+await denied('wechat_reply',{ref:galleryRef,text:'extra'},'not_pending');
+assert.equal((await status()).memoryCount,0);
+passed('one ordered gallery across four reads at 5s, three indexed images and one reply to the newest context');
+
+clock+=8000;
+const startOverflow=events.length;
+await batch([pic14('v1'),pic14('v2'),pic14('v3'),pic14('v4'),pic14('other-ss',0,{session_id:'separate'})]);
+assert.equal(events.length,startOverflow+3);
+for(const [i,e] of events.slice(startOverflow).entries()){
+ assert.equal((await one(e.data.ref)).imageCount,i===0?3:1);
+ await replyOnce(e.data.ref)
+}
+clock+=8000;
+await batch([pic14('too-far',-5001),pic14('later-1'),pic14('later-2'),dm('last-caption','caption')]);
+const [isolatedId,lateGroup]=events.slice(-2).map(e=>e.data.ref);
+assert.equal((await one(isolatedId)).imageCount,1);
+assert.equal((await one(lateGroup)).imageCount,2);
+await post('/settings',{...v14,gallery:false});
+assert.equal((await one(lateGroup)).imageCount,0);
+await post('/settings',v14);
+await denied('wechat_image',{ref:lateGroup},'image_ref');
+await replyOnce(lateGroup);await replyOnce(isolatedId);
+assert.equal((await status()).memoryCount,0);
+passed('new refs at fourth photo, session or timing boundary, no gallery revival on opt-in');
+
+const soundTool=tools.find(t=>t.name==='wechat_reply_voice');
+assert.deepEqual(soundTool.inputSchema.required,['ref','file']);
+assert.deepEqual(Object.keys(soundTool.inputSchema.properties),['ref','file']);
+const speak=await fresh();
+assert.equal((await one(speak)).voiceReplyEligible,true);
+await denied('wechat_reply_voice',{ref:speak,file},'identity','other');
+await denied('wechat_reply_voice',{ref:speak,data:png},'invalid_voice');
+await denied('wechat_reply_voice',{ref:speak,file},'invalid_voice');
+const wav14=Buffer.from(soundBlock.data,'base64');
+let downloads14=0;
+globalThis.fetch=async(url,init)=>{
+ if(url===file.download_url){downloads14++;return new Response(wav14)}
+ return oldFetch(url,init)
+};
+const beforeSpoken=sent.length;
+const dual=await Promise.all([1,2].map(()=>tool('wechat_reply_voice',{ref:speak,file})));
+assert.equal(dual.filter(x=>!x.isError).length,1);
+assert.equal(downloads14,1);assert.equal(sent.length,beforeSpoken+1);
+const voiceFile=sent.at(-1).item_list[0];
+assert.equal(voiceFile.type,4);assert.equal(voiceFile.file_item.file_name,'voice.wav');
+assert.equal(Number(voiceFile.file_item.len),wav14.length);
+assert.equal((await status()).outbound.voice.stage,'accepted');
+assert.equal((await status()).memoryCount,0);
+await denied('wechat_reply',{ref:speak,text:'extra'},'not_pending');
+const uncertain14=await fresh();
+sendFail=true;await denied('wechat_reply_voice',{ref:uncertain14,file},'uncertain');sendFail=false;
+assert.equal((await status()).outbound.voice.stage,'uncertain');
+await denied('wechat_reply_voice',{ref:uncertain14,file},'not_pending');
+passed('voice uses one validated WAV file as a document, consumes one reply slot and never retries uncertain sends');
+const withdrawnVoice=await fresh(),sentBeforeRevoke=sent.length;
+intercept=()=>post('/settings',{...v14,voiceReply:false});
+await denied('wechat_reply_voice',{ref:withdrawnVoice,file},'not_pending');intercept=null;
+assert.equal(sent.length,sentBeforeRevoke);
+assert.equal((await status()).outbound.voice,null);
+await post('/settings',v14);
+await denied('wechat_reply_voice',{ref:withdrawnVoice,file},'voice_reply_disabled');
+await replyOnce(withdrawnVoice,'fallback');
+globalThis.fetch=oldFetch;
+assert.equal((await status()).memoryCount,2);
+await post('/pause');await post('/resume');
+assert.equal((await status()).memoryCount,0);
+passed('revoked voice permission cancels an in-flight upload before send, pause clears all text context');
+
+clock+=6000;
+const atExpiry=await fresh();await replyOnce(atExpiry,'private');
+assert.equal((await status()).memoryCount,2);
+for(let i=0;i<3;i++){
+ clock+=8*3600000+5;assert.ok((await rpc('events/subscribe',sub)).result.id);
+ if(i<2)assert.equal((await status()).memoryCount,2)
+}
+assert.equal((await status()).memoryCount,0);
+assert.deepEqual((await one(await fresh())).history,[]);
+passed('conversation context survives authenticated renewals and expires at 24 hours');
+
+}
 await post('/settings',v13);
 let expireHook=false;
 const expiryCalls=[];

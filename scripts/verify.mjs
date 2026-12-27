@@ -50,7 +50,7 @@ globalThis.fetch=async(url,init)=>{
 check((await request('/begin',{},'')).status===403,'No anonymous QR');
 check((await request('/begin',{},'me','https://evil.test')).status===403,'Reject cross-origin');
 check((await rpc('server/discover')).result.capabilities.events,'MCP discovery');
-check((await rpc('tools/list')).result.tools.length===16,'Sixteen tools including two card-only actions');
+check((await rpc('tools/list')).result.tools.length===17,'Seventeen tools including two card-only actions');
 check((await rpc('events/list')).result.events[0].name===sub.name,'Event discovery');
 check((await rpc('events/subscribe',{...sub,delivery:{...sub.delivery,url:'https://chatgpt.com.example.org/x'}})).error,'Callback allowlist');
 check((await rpc('events/subscribe',sub)).error.code===-32015,'Invalid challenge');

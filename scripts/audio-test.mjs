@@ -102,6 +102,93 @@ try{
   await reject(voice(undefined),Buffer.from('private-AUDIO'),'codec');
   console.log('OK: MP3 frame validation and tag removal without mislabeling');
 
+  const before=requests;
+  for(const desc of [voice(6),attachment('silk')])await reject(desc,synth,'silk','analysis');
+  for(const desc of [voice(7),attachment('mp3')])await reject(desc,mp3,'codec','analysis');
+  assert.equal(requests,before);
+  await reject(voice(undefined),mp3,'codec','analysis');
+  await reject(voice(undefined),synth,'silk','analysis');
+  await reject(attachment('wav'),compressed,'codec','analysis');
+  await reject(attachment('wav'),wav.subarray(0,-1),'format','analysis');
+  const analyze=async(desc,input)=>{
+    const block=await read(desc,input,'analysis');
+    assert.deepEqual(Object.keys(block).sort(),['text','type']);
+    assert.equal(block.type,'text');assert.ok(block.text.length<4000);
+    const result=JSON.parse(block.text);
+    assert.equal(result.kind,'signal_activity');
+    assert.match(result.note,/不能据此识别/);
+    return result;
+  };
+  const silent=await analyze(voice(1,pcmInputs),pcm);
+  assert.equal(silent.durationMs,100);
+  assert.equal(silent.activityCount,0);
+  assert.equal(silent.longestPause,null);
+  assert.deepEqual(silent.segments,[]);
+  assert.deepEqual(await analyze(attachment('wav'),tagged),silent);
+  assert.deepEqual(await analyze(voice(undefined),wav),silent);
+
+  // Deterministic versions of page.html randomKnocks. The duration, filename
+  // and encoded length are constant. Cover every possible count / gap pair.
+  function knocks(count,gap){
+    const rate=16000,signal=Buffer.alloc(rate*6*2);
+    let start=rate/2,seed=count*173+gap;
+    function random(){
+      seed=Math.imul(seed,1664525)+1013904223>>>0;
+      return seed/2**32;
+    }
+    for(let i=1;i<=count;i++){
+      let sample=0;
+      for(let j=0;j<1800;j++){
+        sample=sample*.68+(random()-.5)*.64;
+        signal.writeInt16LE(Math.round(24000*sample*Math.exp(-j/540)),2*(start+j));
+      }
+      start+=i===gap?2*rate:rate/2;
+    }
+    return signal;
+  }
+  const makeWav=(signal,channels=1,rate=16000)=>{
+    const data=Buffer.concat([wav.subarray(0,44),signal]);
+    data.writeUInt32LE(data.length-8,4);data.writeUInt16LE(channels,22);
+    data.writeUInt32LE(rate,24);data.writeUInt32LE(rate*channels*2,28);
+    data.writeUInt16LE(channels*2,32);data.writeUInt32LE(signal.length,40);
+    return data;
+  };
+  const pcm6=voice(1,{...pcmInputs,playtime:6000});
+  for(let count=3;count<=6;count++)for(let gap=1;gap<count;gap++){
+    const signal=knocks(count,gap),result=await analyze(attachment('wav'),makeWav(signal));
+    assert.deepEqual(await analyze(pcm6,signal),result);
+    assert.equal(result.durationMs,6000);
+    assert.equal(result.sampleRateHz,16000);assert.equal(result.channels,1);
+    assert.equal(result.activityCount,count);
+    assert.equal(result.segments.length,count);assert.equal(result.truncated,false);
+    assert.equal(result.longestPause.afterSegment,gap);
+    assert.equal(result.longestPause.beforeSegment,gap+1);
+    assert.equal(result.longestPause.startMs,result.segments[gap-1].endMs);
+    assert.equal(result.longestPause.endMs,result.segments[gap].startMs);
+    assert.ok(result.longestPause.durationMs>=1850&&result.longestPause.durationMs<2000);
+    for(const [index,{startMs,endMs}] of result.segments.entries()){
+      assert.equal(startMs,500*(1+index)+(index>=gap?1500:0));
+      assert.ok(endMs>startMs+40&&endMs<=startMs+120);
+    }
+  }
+
+  // Opposite phases cancel in a naive mono downmix, but both channels are active.
+  const mono=knocks(4,2),stereo=Buffer.alloc(mono.length*2);
+  for(let i=0;i<mono.length;i+=2){
+    stereo.writeInt16LE(mono.readInt16LE(i),2*i);
+    stereo.writeInt16LE(-mono.readInt16LE(i),2*i+2);
+  }
+  assert.deepEqual(await analyze(attachment('wav'),makeWav(stereo,2)),{...await analyze(pcm6,mono),channels:2});
+  const flat=Buffer.alloc(22050*2,42);
+  assert.equal((await analyze(attachment('wav'),makeWav(flat,1,22050))).activityCount,0);
+  const single=await analyze(pcm6,knocks(1,1));
+  assert.equal(single.activityCount,1);assert.equal(single.longestPause,null);
+  const dense=Buffer.alloc(16000*20);
+  for(let i=0;i<100;i++)mono.copy(dense,i*3200,16000,16960);
+  const many=await analyze(attachment('wav'),makeWav(dense));
+  assert.equal(many.activityCount,100);assert.equal(many.segments.length,64);assert.equal(many.truncated,true);
+  console.log('OK: bounded PCM/WAV activity estimates, all 14 random-knock patterns, pauses, silence, stereo, no known MP3/SILK download');
+
   const resource=await read(voice(6),synth,'resource');
   assert.equal(resource.type,'resource');
   assert.equal(resource.resource.mimeType,'application/octet-stream');

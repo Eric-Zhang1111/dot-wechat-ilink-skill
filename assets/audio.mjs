@@ -64,7 +64,7 @@ function audioWav(pcm,rate,channels){
   out.writeUInt32LE(pcm.length,40);out.set(pcm,44);
   return out;
 }
-function audioParseWav(bytes){
+export function audioParseWav(bytes){
   audioAssert(bytes.length>=44&&bytes.toString('latin1',0,4)==='RIFF'&&
     bytes.readUInt32LE(4)===bytes.length-8&&bytes.toString('latin1',8,12)==='WAVE');
   let pcm,channels,rate,count=0;
@@ -90,7 +90,7 @@ function audioParseWav(bytes){
 
 // Check the entire Layer III frame chain, including VBR streams. This is
 // structural validation, not a decoder. Discard leading and trailing ID3.
-function audioMp3(bytes){
+export function audioMp3(bytes){
   let p=0,end=bytes.length;
   if(bytes.toString('latin1',0,3)==='ID3'){
     const version=bytes[3],flags=bytes[5];
@@ -141,15 +141,71 @@ function audioSilk(bytes){
   audioAssert(frames>0);
 }
 
+// A bounded, local energy measurement for models without audio input. Use
+// independent channel energies so opposite-phase stereo does not disappear.
+// Only pass in a canonical WAV produced by audioWav / audioParseWav.
+function audioActivity(bytes){
+  const sampleRateHz=bytes.readUInt32LE(24),channels=bytes.readUInt16LE(22);
+  const frames=(bytes.length-44)/(channels*2);
+  const durationMs=Math.round(frames*1000/sampleRateHz);
+  const signal=new DataView(bytes.buffer,bytes.byteOffset+44,bytes.length-44);
+  const energy=new Float64Array(Math.ceil(frames*100/sampleRateHz));
+  let peak=0,from=0;
+  for(let i=0;i<energy.length;i++){
+    // 10 ms windows, including fractional frame boundaries at 22.05 kHz.
+    const to=Math.min(frames,Math.floor((i+1)*sampleRateHz/100)),n=to-from;
+    let sum=0;
+    for(let ch=0;ch<channels;ch++){
+      let squares=0,total=0;
+      for(let j=from*channels+ch;j<to*channels;j+=channels){
+        const x=signal.getInt16(2*j,true);
+        total+=x;squares+=x*x;
+      }
+      sum+=squares/n-(total/n)**2; // Remove DC offset per channel.
+    }
+    energy[i]=sum/channels;
+    peak=Math.max(peak,energy[i]);from=to;
+  }
+
+  // Approximate activity, not event or speech recognition. Suppress the
+  // floor below -50 dBFS and energy more than 26 dB below the peak window.
+  const threshold=Math.max(32768**2*1e-5,peak/400);
+  const segments=[];
+  let first=-1,last=-1,active=0,previousEnd=0,activityCount=0,longestPause=null;
+  const finish=()=>{
+    if(active<2)return;
+    const startMs=first*10,endMs=Math.min(durationMs,(last+1)*10);
+    const gap=startMs-previousEnd;
+    if(activityCount&&gap>(longestPause?.durationMs||0)){
+      longestPause={afterSegment:activityCount,beforeSegment:activityCount+1,
+        startMs:previousEnd,endMs:startMs,durationMs:gap};
+    }
+    if(segments.length<64)segments.push({startMs,endMs});
+    activityCount++;previousEnd=endMs;
+  };
+  for(let i=0;i<energy.length;i++){
+    if(energy[i]<threshold)continue;
+    if(first<0||i-last>7){ // Bridge quiet gaps of at most 60 ms.
+      finish();first=i;active=0;
+    }
+    active++;last=i;
+  }
+  finish();
+  return {type:'text',text:JSON.stringify({kind:'signal_activity',durationMs,sampleRateHz,channels,
+    activityCount,segments,truncated:activityCount>segments.length,longestPause,
+    note:'仅估算音量明显的区段与区段间停顿，序号从 1 开始。弱声或背景噪声可能影响结果。不能据此识别声音来源、语义、音色或情绪。'})};
+}
+
 export async function readAudio(descriptor,deadline=Infinity,mode='audio'){
   let stage='descriptor';
   try{
     if(descriptor?.issue)audioAssert(false,audioStage({stage:descriptor.issue},stage));
-    audioAssert(descriptor&&['audio','resource'].includes(mode)&&
+    audioAssert(descriptor&&['audio','resource','analysis'].includes(mode)&&
       ['wav','pcm','mp3','silk','auto'].includes(descriptor.format),'descriptor');
     let {format}=descriptor;
     // With a known SILK source, only fetch on an explicit resource request.
     if(format==='silk'&&mode!=='resource')audioAssert(false,'silk');
+    if(format==='mp3'&&mode==='analysis')audioAssert(false,'codec');
     stage='download';
     const raw=await mediaTransport.read(descriptor,deadline,audioMax);
     stage='format';
@@ -172,8 +228,10 @@ export async function readAudio(descriptor,deadline=Infinity,mode='audio'){
       audioAssert(Number.isSafeInteger(ms)&&ms>0&&Math.abs(raw.length*500/rate-ms)<=1);
       bytes=audioWav(raw,rate,1);mimeType='audio/wav';format='wav';
     }else if(format==='mp3'){
+      audioAssert(mode!=='analysis','codec');
       bytes=audioMp3(raw);mimeType='audio/mpeg';
     }else audioAssert(false,'codec');
+    if(mode==='analysis')return audioActivity(bytes);
     const data=bytes.toString('base64');
     if(mode==='audio')return {type:'audio',mimeType,data};
     const uri='wechat-audio://private/'+crypto.randomUUID()+'/voice.'+format;

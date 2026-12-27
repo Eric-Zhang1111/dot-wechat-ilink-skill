@@ -19,30 +19,23 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#cloud">云端收信</a> · <a href="#muse">与 Muse 的区别</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="docs/verification.md">测试与排障</a> · <a href="references/deploy.md">部署指南</a>
 </p>
 
-**[1.3.0-preview.2 预览版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0)** · [v1.2.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0) · [原地升级](#features) · [预览版验收](docs/verification.md#v13)
+**[1.4.0-preview.1 预览版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0)** · [v1.2.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0) · [原地升级](#features) · [预览版验收](docs/verification.md#v14)
 
-## 这次预览可以试什么？
+## v1.4 新增了什么？
 
-引用一句话追问，发一份表格请 Dot 查数字，或者请它画一张明信片。先在私有页的「进阶功能」打开需要的选项，再在 ChatGPT 授权原来的 Dot 更新同一条来信任务。
+在微信里聊到一半，可以直接追问「那第二个呢？」。一次发几张照片，也可以让 Dot 放在一起比较。私有设置页把收信状态放在首屏，其他选项按需展开。
 
-| 想做什么 | 使用方法和限制 |
+| 想做什么 | 怎么用 |
 | --- | --- |
-| 接着引用提问 | 开启「理解引用的文字」，读取随消息提供的文字或摘要。微信只给编号时，可另开「短期匹配引用消息」，在同一私聊内匹配新文字。[怎样测试引用](docs/verification.md#quotes) |
-| 请 Dot 画图回微信 · 实验 | 开启图片权限和「允许 Dot 生成图片回复」。来信任务需要能调用图片生成工具，并将本轮生成的 PNG 或 JPEG 作为附件传给微信助手。[测试生成回图](docs/verification.md#generated) |
-| 让 Dot 听原声 · 实验 | 「允许按需读取原声」独立于微信转写。支持部分 WAV、MP3 和已标注格式的 PCM，最多 3 MiB、60 秒。SILK 仅供另行授权的离线处理。Dot 能否听到取决于客户端。[测试原声](docs/verification.md#audio) |
-| 看大图 | 每张最多 **12 MiB**，也可优先看缩略图。接收 JPEG、PNG 和部分静态 WebP、GIF，回图限 JPEG、PNG |
-| 读长文档 | 每份最多 **20 MiB**，正文每页最多 12,000 个字符。基础支持 PDF、DOCX，大 PDF 尝试提取简单文字层。扫描件请改发清晰图片 |
-| 看表格、幻灯片或文本 | 另开扩展文档，支持 XLSX、PPTX 和 UTF-8 编码的 TXT、MD、LOG、CSV、TSV、JSON。不运行公式或宏 |
-| 显示「正在输入」 | 来信任务接收事件后尝试显示。实际效果取决于微信客户端 |
+| 连着聊 | 打开「连续对话记忆」。同一私聊最多保留 6 轮新纯文字问答，每条最多 500 字符，24 小时过期，可随时清空 |
+| 比较几张图 | 打开图片、合并和「多图一起看」。一次选 2–3 张，紧接着提问。同一轮 5 秒内到达的图片可以合答 |
+| [听语音回复](references/voice-reply.md) | 明确要求 Dot 说出来。任务能合成并传递附件时，回复一份可播放的 MP3 或 WAV，最长 60 秒、最大 3 MiB。微信中显示为文件 |
+| 检查自动续订 | 在「收发记录」查看上次续订和到期时间。ChatGPT 发起续订，站点保留原订阅并对部分临时故障重试一次。平台未续订时，到期停止投递 |
 
-大文件请使用 ChatGPT 附件。内联数据和返回给 Dot 的完整文档各限 3 MiB。Office 解压总量限 12 MiB，单个 XML 限 4 MiB。微信和客户端还可能有更低限制。[各路径上限和拆分建议](docs/verification.md#sizes)
+**上一版的实测反馈**　一个账号已收到 Dot 新生成的图片。引用仍失败，来信任务也无法直接听音。本版修复了[微信只提供消息编号的引用](references/quotes.md)被忽略的问题，并提供 [WAV 波形分析](references/audio.md)，能估算有几段声音、哪次停顿最长。声音的含义仍需要任务具备听音能力。[查看真机验收步骤](docs/verification.md#v14)
 
 > [!IMPORTANT]
-> 下方指令安装预览版。升级保留原有设置和订阅，短期引用匹配、原声和生成回图默认关闭。只想使用已发布功能可选 [v1.2.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0)。
-
-**实测进度**　[v1.2.0](docs/verification.md#v12) 已在一个账号上验证图文合并、语音转写和文档收发。上一版预览的测试用户反馈，试过的功能中只有引用文字未成功。本次引用改进、原声、生成回图、主动附件和各格式的大小上限仍待[真机验收](docs/verification.md#v13)。
-
-保存新增选项后，可在设置页点击「复制给 Dot」，检查后发给原来的 Dot 更新任务。开启原声时还可以生成随机敲击声 WAV，测试它听到了哪些细节，无需提供私人录音。
+> 下方指令安装预览版。升级保留旧设置，连续对话、多图合并和语音回复默认关闭。需要时在「进阶功能」里打开，保存后展开「给 Dot 的授权说明」，确认内容再发给原来的 Dot。想用正式版请看 [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0)。
 
 ## 选一种接入方式
 
@@ -62,8 +55,8 @@
 ## 基础接入
 
 ```text
-帮我安装 dot-wechat-ilink-skill 1.3.0-preview.2，把你接进微信并开启私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0
+帮我安装 dot-wechat-ilink-skill 1.4.0-preview.1，把你接进微信并开启私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0
 请按仓库说明部署或复用我的私有站点，订阅来信，未绑定时给我扫码入口。
 ```
 
@@ -79,8 +72,8 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0
 新用户可以直接选这一项。已接入的用户可以用同一段指令升级，**保留原站点、绑定和订阅**。
 
 ```text
-帮我安装或升级到 dot-wechat-ilink-skill 1.3.0-preview.2，开启关页后的微信私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0
+帮我安装或升级到 dot-wechat-ilink-skill 1.4.0-preview.1，开启关页后的微信私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0
 请按进阶流程自动部署我自己的私有站点和 Cloudflare 云端收信器，复用已有连接。
 需要我授权或扫码时再叫我，最后核对关页收信和微信回信。
 ```
@@ -123,8 +116,8 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0
 **绑定仍有效时无需重新扫码。** 升级私有站点后，打开「进阶功能」选择需要的项目。图片、合并和主动提醒默认关闭。用下面这段话可以请原来的 Dot 升级。
 
 ```text
-请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0
-把我的微信助手原地升级到 1.3.0-preview.2。保留绑定、数据库、密钥、原订阅和已有收信器。
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0
+把我的微信助手原地升级到 1.4.0-preview.1。保留绑定、数据库、密钥、原订阅和已有收信器。
 检查新工具是否可用，给我私有设置页。不要另建任务、重扫或补发旧消息。
 ```
 
@@ -132,12 +125,15 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0
 | --- | --- | --- |
 | 对话内扫码 · 实验 | 在支持 MCP Apps 的私聊卡片中点击取码 | 卡片展示取决于客户端。基础模式收信仍需要打开私有页面 |
 | 看图回答 | 开启图片后，给 ClawBot 发一张图片 | 每条最多取 3 张，每张最多 12 MiB。Dot 需要支持图片结果 |
-| 微信回图 · 实验 | 明确要求 Dot 给一条待回复的私聊回图 | 每条消息在文字、图片和文档中选一种，只回一次。[如何验证回图](docs/verification.md#outbound) |
-| 文档收发 | 从私有页面下载 PDF、DOCX、XLSX、PPTX 示例，发给 ClawBot 询问测试代号 | 回复文件需本人授权，超限请拆分后重新发送。[验收步骤](docs/verification.md#v13) |
+| [引用文字](references/quotes.md) | 在「对话与记忆」中开启引用和短期匹配 | 只有原文、摘要或能匹配的编号时才可用 |
+| [生成图片](docs/verification.md#generated) | 开启图片和「生成图片回复」，明确要求 Dot 画图 | 任务需能生成并传递本轮的真实 PNG 或 JPEG |
+| 听音或测节奏 | 另开「按需读取原声」，发短 WAV 文件 | 原声最多 60 秒、3 MiB。任务无法听音时可授权波形分析，SILK 优先使用转写 |
+| 微信回图 · 实验 | 明确要求 Dot 给一条待回复的私聊回图 | 每条消息在文字、图片、语音文件和文档中选一种，只回一次。[如何验证回图](docs/verification.md#outbound) |
+| 文档收发 | 从私有页面下载 PDF、DOCX、XLSX、PPTX 示例，发给 ClawBot 询问测试代号 | 每份最多 20 MiB，扩展格式可读表格、幻灯片和文本。[验收步骤](docs/verification.md#v13) |
 | 语音转写 | 开启「接收语音转写」，发送一段微信语音 | 单开转写时只处理微信提供的文字，不下载录音。没有转写时改发文字 |
-| 收信诊断 | 查看「连接状态」 | 后台超过 130 秒没有成功查收时，打开的页面尝试接手。页面关闭时没有独立故障推送 |
+| 收信诊断 | 查看首屏和「收发记录」 | 后台超过 130 秒没有成功查收时，打开的页面尝试接手。页面关闭时没有独立故障推送 |
 | 附件提醒 | 开启主题、附件提醒和对应文件类型，在 ChatGPT 单独授权任务 | 一次只发一份指定的 ChatGPT 附件，使用扩展格式还需开启对应权限 |
-| 连发合并 | 连续发送几条短句，Dot 一起读、一次回 | 同轮纯文字 3 秒，含附件 5 秒。最多 6 条、共 3500 字符。首批末条为文字时最多多等 2 秒，附件最多多等 4 秒 |
+| 连发合并 | 连续发送几条短句，Dot 一起读、一次回 | 同轮纯文字 3 秒，含附件 5 秒。最多 6 条、共 3500 字符。首批末条为文字时最多多等 2 秒，普通附件最多多等 4 秒，多图共用 5 秒时间窗 |
 | 主动提醒 | 保存「日程」等主题，发一条新微信，再在 ChatGPT 授权具体提醒 | 只发给本人。项目不限制会话时长和每小时次数，微信仍可能拒收 |
 
 **每小时只能回复两次吗？** 项目没有给日常回复设置这样的上限。合并会减少发给 Dot 的事件数，实际唤醒仍取决于订阅、任务额度和客户端。微信和 ChatGPT 各自的限制仍然适用。
@@ -169,6 +165,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0
 默认只处理**你本人发给 ClawBot 的私聊文字**。启用图片、文档、引用、原声或语音转写后，只有对应权限开启后新发且时间有效的内容才可按需读取。事件仅包含消息编号。项目不读取微信里的其他会话、群聊、通讯录或朋友圈，也不支持主动群发。
 
 - 登录凭据、媒体引用和待回复正文加密存放在自己的私有站点。发送成功后移除待回复正文，未回复内容在 24 小时后过期，下次写入时清理。
+- 连续对话只记录当前已绑定私聊中，开启后新收到且已成功回复的纯文字问答。关闭、清空、停止订阅或暂停收信会清除这份记忆。它与引用索引独立，不导入其他聊天。
 - 开启短期引用匹配后，站点另行加密保留同一私聊中新产生的纯文字片段，包括有微信消息编号的 Dot 文字回复。最多 32 条、每条 500 字符，24 小时后过期，关闭匹配时清除。不会导入微信聊天历史。
 - 开启提醒后，站点单独加密保留最近的有效会话凭据。暂停、修改主题列表或解绑会清除凭据。每次绑定保留最近 4096 个提醒编号与主题的组合摘要，用于防止重复发送。
 - 不要公开绑定页、二维码、验证码或令牌。涉及私人资料和对外操作，请回 ChatGPT 确认。
@@ -179,7 +176,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0
 使用 Node.js 22.13 或更新版本。离线测试无需安装依赖，也不需要登录微信。
 
 ```bash
-git clone --branch preview/v1.3.0 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch preview/v1.4.0 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/doctor.mjs
 node scripts/test.mjs

@@ -8,9 +8,10 @@ const asset = name => readFileSync(new URL('../assets/'+name, import.meta.url),'
 export function bundle() {
   let bridge = asset('bridge.mjs');
   const sources = [];
-  for (const name of ['inline','media','notify','documents','health','samples','typing','quotes','audio']) {
+  for (const name of ['inline','media','notify','documents','health','samples','typing','quotes','audio','memory','voice-reply']) {
     let src = asset(name+'.mjs');
-    if(name==='documents'||name==='audio')src=src.replace("import {mediaTransport} from './media.mjs';",'');
+    if(name==='voice-reply')src=src.replace("import {audioParseWav, audioMp3} from './audio.mjs';",'');
+    if(['documents','audio','voice-reply'].includes(name))src=src.replace("import {mediaTransport} from './media.mjs';",'');
     const symbols = [...src.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map(m => m[1]);
     const statement = "import {"+symbols.join(', ')+"} from './"+name+".mjs';";
     if (!symbols.length || !bridge.includes(statement)) throw Error('Check bridge imports for '+name);

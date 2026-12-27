@@ -26,6 +26,7 @@ assert.equal(data.item_list[0].text_item.text,'"svr_id":881');
 assert.equal(data.seq,10);
 assert.equal(incomingMessageId({message_id:{},item_list:data.item_list}),null);
 assert.equal(incomingMessageId({message_id:9007199254740993}),null);
+assert.equal(incomingMessageId({message_id:'0',item_list:[{msg_id:'0'},{msg_id:' item ' }]}),'item');
 assert.throws(()=>parseWeChatResponse('{"svr_id":007}'));
 console.log('OK: exact wire IDs including item fallback, no changes to quoted JSON in user text');
 
@@ -88,13 +89,92 @@ rememberQuoteReply(s,pending,'missing id',undefined,at);
 assert.deepEqual(s.lastQuoteReply,{stage:'no_id',at});
 assert.ok(!JSON.stringify(s.quoteIndex).includes('missing id'));
 rememberQuoteReply(s,pending,'different text','9007199254740992',at);
+assert.deepEqual(s.lastQuoteReply,{at,stage:'collision'});
 assert.equal(cached(s,'9007199254740992').quoteStage,'cache_miss');
+assert.deepEqual(s.lastQuote,{at,stage:'cache_miss',detail:'collision'});
 for(const [key,value] of [['owner','else'],['generation','another'],['bot','otherbot']]){
  const different=structuredClone(s);
  different.login[key]=value;
  assert.equal(cached(different,'9007199254740993').quoteStage,'cache_miss')
 }
 console.log('OK: reply ID only after acceptance, binding and session isolation, exact direction or collision miss');
+
+// Synthetic replay of Tencent/openclaw-weixin#222, comment 5095807090.
+// Both owner and bot quotations may have only a type-0 shell and msg_id.
+const replay=fixture(true,true);
+const first=parseWeChatResponse(`{"message_id":18446744073709551614,"session_id":"current","create_time_ms":${at},"item_list":[{"type":1,"text_item":{"text":"owner-private"}}]}`);
+const record=incomingQuote(replay,first,at);
+const ack=parseWeChatResponse('{"ret":0,"message_id":18446744073709551615}');
+rememberQuoteReply(replay,record,'bot-private',ack.message_id,at);
+const shell=(msg_id,type=0)=>({message_item:{type,create_time_ms:at,update_time_ms:at,
+ is_completed:true,msg_id,button_item_list:[],at_bot_username_list:[]}});
+const inspect=(ref,state=replay)=>incomingQuote(state,dm('which?',ref),at);
+for(const [id,who] of [[first.message_id,'owner'],[ack.message_id,'dot']]){
+ const expected=who==='owner'?'owner-private':'bot-private';
+ for(const ref of [shell(id),shell(id,'0'),shell(id,8),{...shell(id),svr_id:'0'},
+   {...shell(undefined),svr_id:id},{...shell(undefined),message_id:id},{...shell(undefined),msg_id:id},
+   {...shell(id),title:'summary only'}]){
+  const result=inspect(ref);
+  assert.equal(result.quote,expected);
+  assert.equal(result.quoteFrom,who);
+  assert.equal(result.quoteStage,'cached');
+  assert.deepEqual(replay.lastQuote,{at,stage:'cached',detail:'placeholder'});
+  assert.equal(result.detail,undefined)
+ }
+}
+assert.equal(inspect(shell(ack.message_id),bare).quoteStage,'id_only');
+assert.equal(inspect(shell(undefined,8)).quoteStage,'unavailable');
+assert.deepEqual(replay.lastQuote,{at,stage:'unavailable',detail:'placeholder'});
+assert.equal(inspect({...shell('absent'),title:'short summary'}).quoteStage,'summary');
+assert.equal(inspect({...shell(first.message_id),svr_id:'absent'}).quoteStage,'cache_miss');
+assert.equal(inspect({...shell(first.message_id),svr_id:'not a valid id'}).quote,undefined);
+assert.deepEqual(replay.lastQuote,{at,stage:'unavailable',detail:'invalid_id'});
+for(const type of [0,'0','1']){
+ assert.equal(inspect({message_item:{type,text_item:{text:'inline body'}}}).quote,'inline body')
+}
+assert.ok(!JSON.stringify([replay.lastQuote,replay.lastQuoteReply]).match(/private|1844674407370955161|current/));
+console.log('OK: type 0 and 8 placeholders, exact uint64 in both directions, no time or secondary ID guessing');
+
+const multiple=(...refs)=>incomingQuote(bare,dm('test',null,{item_list:refs.map((ref_msg,i)=>i?
+ {type:1,text_item:{text:'new'},ref_msg}:{type:8,ref_msg})}),at);
+const full={...inline(text),svr_id:'target'};
+const subset={...shell('target'),partial_text:p};
+assert.equal(multiple({},full).quote,text);
+assert.equal(multiple(shell(undefined,8),full).quote,text);
+assert.equal(multiple(subset,full).quote,selected);
+assert.equal(multiple(full,subset).quote,selected);
+assert.deepEqual(bare.lastQuote,{at,stage:'selected',detail:'combined'});
+assert.equal(multiple(full,{...subset,partial_text:{}}).quoteStage,'partial_unavailable');
+for(const other of [shell('other'),{...inline('other'),svr_id:'target'},inline('unrelated'),{partial_text:p}]){
+ assert.deepEqual(multiple(full,other),{quoteStage:'ambiguous'});
+ assert.deepEqual(multiple(other,full),{quoteStage:'ambiguous'})
+}
+assert.deepEqual(multiple(subset,{...subset,partial_text:{...p,endindex:2}},full),{quoteStage:'ambiguous'});
+for(const [item,detail] of [[{type:2},'media'],[{type:'3'},'media'],[{type:0,image_item:{}},'media'],
+ [{type:8,file_item:{}},'media'],[{type:0,voice_item:{text:'transcript'}},'media'],
+ [{type:11},'tool'],[{type:1,tool_call_result_item:{}},'tool'],[{type:12},'tool'],
+ [{type:7},'unknown'],[{type:8,other_item:{}},'unknown']]){
+ const ref={message_item:{...item,msg_id:first.message_id,text_item:{text:'hidden'}},title:'private'};
+ const blocked=inspect(ref);
+ assert.equal(blocked.quote,undefined);
+ assert.deepEqual(replay.lastQuote,{at,stage:'non_text',detail});
+ assert.deepEqual(multiple(full,ref),{quoteStage:'non_text'})
+}
+console.log('OK: duplicate references retain selections, divergent targets and quoted media never leak text');
+
+const long=fixture(true,true);
+incomingQuote(long,dm('start end'+'x'.repeat(600),null,{message_id:'long'}),at);
+const longRef={...shell('long'),partial_text:{start:'start',end:'end',startindex:0,endindex:0}};
+assert.equal(inspect(longRef,long).quoteStage,'partial_unavailable');
+assert.equal(long.lastQuote.detail,'truncated');
+longRef.partial_text.quotemd5=sum('start end');
+assert.equal(inspect(longRef,long).quote,'start end');
+const sidecar=dm('ask',null,{message_id:'one',item_list:[{type:8,ref_msg:shell('long')},{type:1,text_item:{text:'one body'}}]});
+const mixedRef=incomingQuote(long,sidecar,at);
+assert.equal(mixedRef.quoteStage,'cached');
+assert.equal(cached(long,'one').quote,'one body');
+assert.equal(cached(long,'one').quoteFrom,'owner');
+console.log('OK: no unverified selection from truncated cache, empty sidecar excludes quoted text from index');
 
 const privacy=fixture(true,true);
 const initial=dm('A'.repeat(499)+'😀tail',null,{message_id:'cap'});

@@ -4,6 +4,9 @@
 // https://github.com/Tencent/openclaw-weixin/blob/main/docs/quote-cache_zh_CN.md
 // https://github.com/Tencent/openclaw-weixin/blob/main/src/api/types.ts
 // https://github.com/Tencent/openclaw-weixin/blob/main/src/messaging/partial-quote.ts
+// Observed empty quote envelopes, including type 0 with only a nested msg_id:
+// https://github.com/Tencent/openclaw-weixin/issues/222#issuecomment-5095807090
+// https://github.com/Tencent/openclaw-weixin/issues/23
 import {createHash as quoteDigest} from 'node:crypto';
 
 const quoteLife=86400000, quoteMax=32, quoteChars=500;
@@ -15,12 +18,18 @@ export function parseWeChatResponse(raw){
 }
 
 function quoteId(id){
- return typeof id==='string'&&/^[A-Za-z0-9_-][A-Za-z0-9_.:-]{0,127}$/.test(id)&&!/^0+$/.test(id)?id:null
+ if(typeof id!=='string')return null;
+ const value=id.trim();
+ return /^[A-Za-z0-9_-][A-Za-z0-9_.:-]{0,127}$/.test(value)&&!/^-?0+$/.test(value)?value:null
+}
+
+function quoteMissingId(id){
+ return id==null||id===0||typeof id==='string'&&['','0'].includes(id.trim())
 }
 
 export function incomingMessageId(m){
- if(m?.message_id!=null&&m.message_id!=='')return quoteId(m.message_id);
- return Array.isArray(m?.item_list)?quoteId(m.item_list.find(i=>i?.msg_id)?.msg_id):null
+ if(!quoteMissingId(m?.message_id))return quoteId(m.message_id);
+ return Array.isArray(m?.item_list)?quoteId(m.item_list.find(i=>!quoteMissingId(i?.msg_id))?.msg_id):null
 }
 
 function quoteScope(s){
@@ -88,8 +97,10 @@ function quoteStore(s,session,ids,raw,from,created,at){
  for(const row of conflicts){
   delete row.from;delete row.text;delete row.key;row.at=at
  }
- if(!conflicts.length)rows.push({key:crypto.randomUUID(),session,ids,at:created,from,text:snippet});
- if(rows.length>quoteMax)rows.splice(0,rows.length-quoteMax)
+ if(conflicts.length)return 'collision';
+ rows.push({key:crypto.randomUUID(),session,ids,at:created,from,text:snippet,truncated:snippet.length<raw.length});
+ if(rows.length>quoteMax)rows.splice(0,rows.length-quoteMax);
+ return 'stored'
 }
 
 // WeChat occurrence numbers index repeated boundary strings. Check both forms
@@ -125,29 +136,80 @@ function quoteSelection(text,p){
  return verified.size===1?verified.values().next().value:null
 }
 
+// MessageItemType.NONE (0) is a placeholder. It does not cancel the
+// enclosing RefMessage's server ID, title or selection. Actual media, tool
+// output and unrecognized payloads must never become a text excerpt.
+function quoteKind(item){
+ if(item==null)return 'empty';
+ if(typeof item!=='object'||Array.isArray(item))return 'unknown';
+ const type=typeof item.type==='number'?String(item.type):item.type??'';
+ if(['2','3','4','5'].includes(type)||item.image_item!=null||item.voice_item!=null||
+    item.file_item!=null||item.video_item!=null)return 'media';
+ if(['11','12'].includes(type)||item.tool_call_start_item!=null||item.tool_call_result_item!=null)return 'tool';
+ if(Object.keys(item).some(k=>k.endsWith('_item')&&k!=='text_item'&&item[k]!=null))return 'unknown';
+ if(type==='1')return 'text';
+ return ['','0','8'].includes(type)?'empty':'unknown'
+}
+
+// All reference-bearing parts of one inbound message must agree. Ignore
+// empty shells, but carry selection constraints across duplicate references.
+// Never pick the first readable item when it could expose another quote.
+function quoteReference(parts){
+ let target,seen=false,placeholder=false;
+ for(const part of parts){
+  const ref=part?.ref_msg;
+  if(!ref)continue;
+  seen=true;
+  const item=ref.message_item,kind=quoteKind(item);
+  if(kind!=='empty'&&kind!=='text')return {quoteStage:'non_text',detail:kind};
+  placeholder||=kind==='empty'&&item!=null;
+  const legacy=quoteMissingId(ref.svr_id);
+  // An explicitly supplied primary ID always wins, even on a cache miss.
+  // Only inspect IDs inside ref_msg, never the current message's own ID.
+  const wireId=[ref.svr_id,item?.msg_id,ref.message_id,ref.msg_id].find(x=>!quoteMissingId(x));
+  const id=quoteId(wireId);
+  const raw=item?.text_item?.text;
+  const inline=typeof raw==='string'&&raw.trim()?raw:null;
+  const title=typeof ref.title==='string'&&ref.title.trim()?ref.title.trim():null;
+  const partial=ref.partial_text;
+  if(!inline&&!title&&partial==null&&wireId===undefined)continue;
+  if(!target){
+   const detail=wireId!==undefined&&!id?'invalid_id':placeholder?'placeholder':legacy&&id?'legacy_id':undefined;
+   target={id,inline,title,partial,detail};
+   continue
+  }
+  const same=id?target.id===id:!target.id&&inline===target.inline&&(inline||title&&title===target.title);
+  if(!same||inline&&target.inline&&inline!==target.inline||title&&target.title&&title!==target.title||
+     partial!=null&&target.partial!=null&&['start','end','startindex','endindex','quotemd5'].some(k=>partial[k]!==target.partial[k]))
+   return {quoteStage:'ambiguous'};
+  target.inline??=inline;target.title??=title;target.partial??=partial;target.detail='combined'
+ }
+ return target||(seen?{quoteStage:'unavailable',detail:placeholder?'placeholder':undefined}:null)
+}
+
 function quoteResolve(s,m,ref,at){
- const item=ref.message_item;
- if(item&&(item.type!=null&&item.type!==1||item.image_item||item.voice_item||item.file_item||
-    item.video_item||item.tool_call_start_item||item.tool_call_result_item))return {quoteStage:'non_text'};
- const raw=item?.text_item?.text;
- const inline=typeof raw==='string'&&raw.trim()?raw:null;
- const title=typeof ref.title==='string'&&ref.title.trim()?ref.title.trim():null;
- const id=ref.svr_id==null||ref.svr_id===''?quoteId(item?.msg_id):quoteId(ref.svr_id);
+ if(ref.quoteStage)return ref;
+ const {id,inline,title,partial,detail}=ref;
  const session=quoteSession(m);
  const enabled=s.quoteCache&&m.create_time_ms>s.quoteCacheSince&&m.create_time_ms>at-quoteLife;
  let row;
  if(!inline&&enabled&&id&&session!==null&&s.quoteIndex&&s.quoteIndex.scope===quoteScope(s)){
-  row=s.quoteIndex.rows.find(r=>r.key&&r.session===session&&r.ids.includes(id)&&r.at>at-quoteLife&&r.at<=at)
+  row=s.quoteIndex.rows.find(r=>r.session===session&&r.ids.includes(id)&&r.at>at-quoteLife&&r.at<=at)
  }
- let value=inline||row?.text;
+ let value=inline||(row?.key&&row.text);
  let stage=inline?'inline':'cached';
- if(ref.partial_text!=null){
-  value=quoteSelection(value,ref.partial_text);
-  if(!value)return {quoteStage:'partial_unavailable'};
+ if(partial!=null){
+  // A missing suffix might contain a second interpretation of the
+  // boundary index. With an incomplete source require a matching checksum.
+  if(row&&row.truncated!==false&&row.text?.length>=quoteChars-1&&!partial.quotemd5)
+   return {quoteStage:'partial_unavailable',detail:'truncated'};
+  value=quoteSelection(value,partial);
+  if(!value)return {quoteStage:'partial_unavailable',detail:row?.key||inline?'selection':'missing_source'};
   stage='selected'
  }else if(!value&&title){value=title;stage='summary'}
- if(!value)return {quoteStage:id?(enabled?'cache_miss':'id_only'):'unavailable'};
- return {quote:quoteExcerpt(value.trim()),quoteStage:stage,...(row?{quoteFrom:row.from,quoteRecord:row.key}:{})}
+ if(!value)return {quoteStage:id?(enabled?'cache_miss':'id_only'):'unavailable',
+  detail:row?'collision':session===null?'invalid_session':detail};
+ return {quote:quoteExcerpt(value.trim()),quoteStage:stage,detail,...(row?.key?{quoteFrom:row.from,quoteRecord:row.key}:{})}
 }
 
 // The parent verifies ownership, private chat, duplicate IDs and eligibility.
@@ -156,14 +218,16 @@ function quoteResolve(s,m,ref,at){
 export function incomingQuote(s,m,at){
  if(!s.quote||!Number.isSafeInteger(s.quoteSince)||s.paused||!quoteScope(s)||!Number.isSafeInteger(m.create_time_ms)||
     m.create_time_ms<=s.quoteSince||m.create_time_ms>at)return {};
- const ref=m.item_list.find(i=>i?.ref_msg)?.ref_msg;
- const fields=ref?quoteResolve(s,m,ref,at):{};
- if(ref)s.lastQuote={at,stage:fields.quoteStage};
+ const ref=quoteReference(m.item_list);
+ const {detail,...fields}=ref?quoteResolve(s,m,ref,at):{};
+ if(ref)s.lastQuote={at,stage:fields.quoteStage,...(detail?{detail}:{})};
  const session=quoteSession(m);
- if(s.quoteCache&&m.create_time_ms>s.quoteCacheSince&&m.create_time_ms>at-quoteLife&&session!==null&&m.item_list.length===1){
-  const part=m.item_list[0];
-  if(part?.type===1&&!part.image_item&&!part.voice_item&&!part.file_item&&!part.video_item&&
-    !part.tool_call_start_item&&!part.tool_call_result_item&&typeof part.text_item?.text==='string'&&part.text_item.text.trim()){
+ if(s.quoteCache&&m.create_time_ms>s.quoteCacheSince&&m.create_time_ms>at-quoteLife&&session!==null){
+  // A duplicate placeholder may carry a reference alongside the text.
+  // Keep only single-text messages. Never index a mixed caption or tool.
+  const part=m.item_list.find(i=>i?.type===1);
+  if(part&&quoteKind(part)==='text'&&typeof part.text_item?.text==='string'&&part.text_item.text.trim()&&
+     m.item_list.every(i=>i===part||quoteKind(i)==='empty'&&i?.text_item==null&&i?.ref_msg)){
    const ids=[...new Set([quoteId(m.message_id),quoteId(part.msg_id)].filter(Boolean))];
    quoteStore(s,session,ids,part.text_item.text,'owner',m.create_time_ms,at);
    fields.quoteSession=session;fields.quoteScope=quoteScope(s)
@@ -178,6 +242,6 @@ export function rememberQuoteReply(s,m,text,serverId,at){
  if(!s.quote||!s.quoteCache||s.paused||typeof m.quoteSession!=='string'||
     m.quoteScope!==quoteScope(s)||m.images||m.document||m.documentIssue||m.voice||m.audio)return;
  const key=quoteId(serverId);
- if(key)quoteStore(s,m.quoteSession,[key],text,'dot',at,at);
- s.lastQuoteReply={at,stage:key?'stored':'no_id'}
+ const stage=key&&quoteStore(s,m.quoteSession,[key],text,'dot',at,at);
+ s.lastQuoteReply={at,stage:stage||'no_id'}
 }
