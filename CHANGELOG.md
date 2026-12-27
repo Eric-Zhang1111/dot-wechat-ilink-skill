@@ -2,6 +2,21 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0) · 2026-12-27
+
+- 已在一个真实账号上验证图文合并、微信语音转写和文档读取。支持按原消息回复 PDF 或 DOCX，以及本人授权的单份附件提醒。两种发送路径通过模拟测试，尚待真机收件验收。
+- 修复附件在准备阶段失败后仍显示旧回执的问题。单独显示附件提醒状态，兼容缺省文件名和通用 MIME，并保留文件内容校验、按主题去重和不自动重试。
+- 新增收信诊断和[安装助手](references/deploy.md#installation-helper)。云端最近完成查收时，打开的页面只刷新状态。后台长时间没有响应时，前台可以接手。
+- 15 套测试通过，含 29 个集成场景。[升级和真机验证](docs/verification.md#v12)无需重建仍有效的绑定。
+
+## [1.2.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.2.0) · 2026-12-27
+
+- 私聊图片或文档可和相邻文字合并，共用一次回复。启用语音后可用微信提供的转写文字，不下载录音。
+- 增加 PDF 和 DOCX 收发、私有页测试文件、指定图片或文档提醒。新权限默认关闭。文字和附件提醒共用去重记录。
+- 收信诊断区分前台查收、云端成功查收、后台长时间无响应、微信登录、队列和事件投递问题。云端正常时，页面不再竞争查收。
+- 提供只读安装检查和可重复执行的安装脚本。已有原版站点只替换 Worker，定制项目需核对。打开页面后 90 秒内收到订阅确认也可自动出码。
+- [预览版验收](docs/verification.md#v12)列出本地覆盖范围和真机步骤。正式版仍为 v1.1.0。
+
 ## [v1.1.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.1.0) · 2026-12-27
 
 ### 本次更新

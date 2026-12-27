@@ -30,7 +30,7 @@ async function open(overrides = {}, active = false, hidden = false) {
   runInNewContext(source, {document, fetch, confirm:()=>!document.cancel, setTimeout:fn => timers.push(fn)}, {filename:'page.html'});
   await settle();
   assert.deepEqual(calls[0], {path:'/state', method:'POST', body:{}});
-  return {nodes, calls, timers, document, paths:() => calls.map(c => c.path)};
+  return {nodes, calls, timers, document, state, paths:() => calls.map(c => c.path)};
 }
 
 function checkQR(page, auto) {
@@ -81,7 +81,7 @@ await setup.nodes.save.onclick();
 assert.deepEqual(setup.paths(), ['/state','/poll']);
 setup.document.cancel=false;
 await setup.nodes.save.onclick();
-assert.deepEqual(setup.calls.at(-1),{path:'/settings',method:'POST',body:{images:true,merge:true,topics:['时间','进度']}});
+assert.deepEqual(setup.calls.at(-1),{path:'/settings',method:'POST',body:{images:true,merge:true,voice:false,documents:false,rich:false,topics:['时间','进度']}});
 assert.match(setup.nodes.saved.textContent,/已保存/);
 console.log('OK: visible owner controls, defaults, cancellation, confirmation and saved settings');
 
@@ -92,3 +92,35 @@ assert.match(seen.nodes.sentReminder.textContent,/勿重发/);
 assert.match(seen.nodes.mediaCheck.textContent,/已上传/);
 assert.equal(seen.nodes.sentText.textContent,'暂无');
 console.log('OK: separate text, picture and reminder receipts, independent upload and readback');
+
+const waiting=await open({subscribed:false});
+waiting.state.subscribed=true;
+waiting.timers.shift()();
+await settle();
+assert.deepEqual(waiting.paths(),['/state','/state','/state','/begin','/scan']);
+const timerPage=await open({bound:true,receiver:{state:'recent',background:'recent'}});
+assert.ok(timerPage.paths().every(p=>p==='/state'));
+timerPage.state.receiver={state:'stale',background:'stale'};
+timerPage.timers.shift()();
+await settle();
+assert.match(timerPage.nodes.healthTitle.textContent,/130/);
+assert.equal(timerPage.nodes.recheck.hidden,false);
+timerPage.timers.shift()();
+await settle();
+assert.equal(timerPage.paths().at(-1),'/poll');
+await timerPage.nodes.recheck.onclick();
+assert.equal(timerPage.paths().at(-1),'/state');
+assert.equal(timerPage.paths().filter(p=>p==='/poll').length,1);
+console.log('OK: subscription arriving after page open, stale background yields to one foreground loop');
+
+const extra=await open({bound:true,notifications:{topics:['Demo'],enabled:true,ready:true},images:true});
+for(const key of ['documents','voice','rich'])assert.equal(extra.nodes[key].checked,false);
+extra.nodes.rich.checked=true;extra.nodes.images.checked=false;
+extra.nodes.rich.oninput();
+await extra.nodes.save.onclick();
+assert.match(extra.nodes.saved.textContent,/开启图片或文档/);
+assert.ok(!extra.paths().includes('/settings'));
+extra.nodes.documents.checked=true;extra.nodes.voice.checked=true;
+await extra.nodes.save.onclick();
+assert.deepEqual(extra.calls.at(-1).body,{topics:['Demo'],merge:false,images:false,voice:true,documents:true,rich:true});
+console.log('OK: attachment switch needs a topic and file permission, voice and document switches are independent');

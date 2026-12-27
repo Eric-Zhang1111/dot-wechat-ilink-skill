@@ -1,6 +1,6 @@
 // Offline only. Simulate optimistic state retries and persistence between Worker calls.
 import assert from 'node:assert/strict';
-import {configureNotifications, noteIncoming, notificationStatus, notify} from '../assets/notify.mjs';
+import {configureNotifications, noteIncoming, notificationStatus, notify, notifyMedia} from '../assets/notify.mjs';
 
 const hour = 3600000, start = 1800000000000;
 const owner = () => ({who:'site-owner', login:{generation:'binding', owner:'wx-owner', token:'secret'}});
@@ -22,7 +22,8 @@ function fixture() {
     settings:topics => configureNotifications(s,topics,time),
     status:() => notificationStatus(s,time),
     incoming:context => noteIncoming(s,context,time),
-    send:(args = {}, mock = {}) => notify({...reminder,...args},{...deps,...mock})
+    send:(args = {}, mock = {}) => notify({...reminder,...args},{...deps,...mock}),
+    media:(input,prepare,overrides = {}) => notifyMedia(input,{...deps,prepare,...overrides})
   };
 }
 
@@ -155,3 +156,138 @@ assert.equal(g.status().ready,true);
 await assert.rejects(g.send({id:'thrown'}),safe('notify_duplicate'));
 await assert.rejects(g.send(),safe('notify_duplicate'));
 console.log('OK: opt-in, owner, overnight and long idle, no hourly cutoff, migration, bounded replay history, concurrency, redaction and ambiguous sends');
+
+// Rich reminders require the separate opt-in and matching media permission.
+// Neither the file contents nor the attachment descriptor belongs in state.
+const attachment = {
+  file_id:'file_test_1', download_url:'https://files.oaiusercontent.com/test?signature=private-link',
+  mime_type:'image/png', file_name:'private-name.png'
+};
+const photo = {topic:reminder.topic, id:reminder.id, kind:'image', file:attachment};
+const doc = {...photo, kind:'document', file:{file_id:'file_test_2',download_url:'https://sdmntpr-01.oaiusercontent.com/doc'}};
+const imgItem = {type:2, image_item:{media:{encrypt_query_param:'private-ticket'}}};
+const docItem = {type:4, file_item:{file_name:'private-name.pdf'}};
+const rich = () => {
+  const f = fixture();
+  f.settings([reminder.topic]);
+  f.incoming('context-1');
+  Object.assign(f.state,{rich:true, richGrant:'r1', images:true, imageGrant:'i1', documents:true, documentGrant:'d1'});
+  return f;
+};
+const prepared = [];
+async function prepare({kind, file, login, check}) {
+  assert.equal(login.owner,'wx-owner');
+  assert.equal(typeof check,'function');
+  await check();
+  prepared.push({kind,file});
+  return kind === 'image' ? imgItem : docItem;
+}
+const locked = fixture();
+await assert.rejects(locked.media(photo,prepare),safe('notify_inactive'));
+locked.settings([reminder.topic]);
+await assert.rejects(locked.media(photo,prepare),safe('notify_context'));
+locked.incoming('context');
+await assert.rejects(locked.media(photo,prepare),safe('notify_media_disabled'));
+for (const [input,field] of [[photo,'rich'],[doc,'richGrant'],[photo,'images'],[doc,'documents'],
+  [photo,'imageGrant'],[doc,'documentGrant']]) {
+  const f=rich();
+  delete f.state[field];
+  await assert.rejects(f.media(input,prepare),safe('notify_media_disabled'));
+  assert.deepEqual(f.state.notifications.ids,[]);
+  assert.equal(f.sent.length,0);
+}
+for (const bad of [null, {...photo,kind:'text'}, {...photo,topic:''}, {...photo,topic:' * '}, {...photo,id:'bad id'},
+  {...photo, to:'other'}, {...photo, ref:'unrelated'}, {...photo,text:'caption'}, {...photo, sample:'green'},
+  {...photo,url:attachment.download_url}, {...photo, data:'bytes'}, {...photo, file:attachment.download_url},
+  {...photo, file:null}, {...photo,file:[attachment]}, {...photo,file:{...attachment,unknown:'unsafe'}},
+  {...photo,file:{...attachment,file_id:''}}, {...photo,file:{...attachment,file_name:2}},
+  {...photo,file:{...attachment,mime_type:null}}, {...photo,file:{...attachment,download_url:'https://example.test/doc'}},
+  {...photo,file:{...attachment,download_url:'https://files.oaiusercontent.com.example.test/x'}},
+  {...photo,file:{...attachment,download_url:'https://files.oaiusercontent.com:443/doc'}},
+  {...photo,file:{...attachment,download_url:'https://files.oaiusercontent.com/../'}},
+  {...photo,file:{...attachment,download_url:'https://files.oaiusercontent.com/doc#name'}},
+  {...photo,file:{...attachment,download_url:'https://username@files.oaiusercontent.com/x'}}]) {
+  const f=rich();
+  await assert.rejects(f.media(bad,prepare),safe('notify_input'));
+  assert.equal(f.state.notifications.ids.length,0);
+}
+assert.equal(prepared.length,0);
+
+const media = rich();
+assert.deepEqual(await media.media(photo,prepare),{accepted:true});
+assert.deepEqual(prepared[0],{kind:'image',file:attachment});
+assert.deepEqual(media.sent[0].item,imgItem);
+assert.deepEqual(Object.keys(media.sent[0]).sort(),['clientId','context','item','login']);
+assert.equal(media.sent[0].context,'context-1');
+await assert.rejects(media.media(doc,prepare),safe('notify_duplicate'));
+await assert.rejects(media.send(),safe('notify_duplicate'));
+await media.send({id:'text-slot'});
+await assert.rejects(media.media({...photo,id:'text-slot'},prepare),safe('notify_duplicate'));
+media.advance(12*hour);
+await media.media({...doc,id:'next-day'},prepare);
+assert.deepEqual(media.sent.at(-1).item,docItem);
+assert.equal(media.sent.at(-1).context,'context-1');
+assert.equal(prepared.length,2);
+assert.doesNotMatch(JSON.stringify([media.state,media.status()]),/private-|file_test|oaiusercontent|day-01/);
+const simultaneous = rich();
+const jobs = await Promise.allSettled([simultaneous.media(photo,prepare),simultaneous.media(doc,prepare),simultaneous.send()]);
+assert.equal(jobs.filter(r=>r.status==='fulfilled').length,1);
+assert.equal(jobs.filter(r=>safe('notify_duplicate')(r.reason)).length,2);
+assert.equal(simultaneous.sent.length,1);
+
+// Try cancellation before upload and after preparation. Returning to the same
+// authorization flags must not resurrect an operation from an earlier grant.
+for (const [mutate, reason] of [
+  [f=>{f.state.paused=true},'notify_inactive'],
+  [f=>{delete f.state.login},'notify_inactive'],
+  [f=>{f.state.login.generation='rebound'},'notify_inactive'],
+  [f=>{f.state.login.owner='other'},'notify_inactive'],
+  [f=>{f.state.who='visitor'},'notify_inactive'],
+  [f=>{f.state.rich=false},'notify_media_disabled'],
+  [f=>{f.state.richGrant='r2'},'notify_inactive'],
+  [f=>{f.state.imageGrant='i2'},'notify_inactive'],
+  [f=>{f.state.images=false},'notify_media_disabled'],
+  [f=>{f.settings([])},'notify_inactive'],
+  [f=>{f.settings(['changed']);f.incoming('context-1')},'notify_topic'],
+  [f=>{f.settings([]);f.settings([reminder.topic]);f.incoming('context-1')},'notify_inactive'],
+  [f=>{f.incoming(null)},'notify_context'],
+  [f=>{f.incoming('context-2')},'notify_inactive']
+]) {
+  for (const beforeUpload of [true,false]) {
+    const f=rich();
+    let uploaded=false;
+    await assert.rejects(f.media(photo,async ({check})=>{
+      if (beforeUpload) mutate(f);
+      await check();
+      uploaded=true;
+      if (!beforeUpload) mutate(f);
+      return imgItem;
+    }),safe(reason));
+    assert.equal(uploaded,!beforeUpload);
+    assert.equal(f.sent.length,0);
+  }
+}
+const revokedDoc=rich();
+await assert.rejects(revokedDoc.media(doc,async ()=>{
+  revokedDoc.state.documentGrant='d2';
+  return docItem;
+}),safe('notify_inactive'));
+assert.equal(revokedDoc.sent.length,0);
+await assert.rejects(revokedDoc.send(),safe('notify_duplicate'));
+
+for (const build of [async ()=>undefined,async ()=>docItem,async ()=>({type:2}),
+  async ()=>{throw Object.assign(new Error('private-link'),{safe:'private-ticket'})}]) {
+  const f=rich();
+  await assert.rejects(f.media(photo,build),safe('notify_prepare'));
+  await assert.rejects(f.media(doc,prepare),safe('notify_duplicate'));
+  await assert.rejects(f.send(),safe('notify_duplicate'));
+  assert.equal(f.sent.length,0);
+}
+const fail = rich();
+await assert.rejects(fail.media(photo,prepare,{change:()=>{throw Error('private failure')}}),safe('notify_unavailable'));
+let sendCount = 0;
+await assert.rejects(fail.media(doc,prepare,{send:async ()=>{sendCount++;throw Error('private response')}}),safe('uncertain'));
+await assert.rejects(fail.media(doc,prepare),safe('notify_duplicate'));
+await assert.rejects(fail.send(),safe('notify_duplicate'));
+assert.equal(sendCount,1);
+console.log('OK: rich opt-in, file shape, cross-kind replay, revocation before and after upload, sanitized failures');
