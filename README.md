@@ -21,7 +21,9 @@
 
 **[v1.2.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0)** · [新功能](#features) · [真机验证范围](docs/verification.md#v12) · [原地升级](references/deploy.md#existing-installations)
 
-已在一个真实账号上验证图片读取、图文合并、语音转写和文档读取。图片回复和文字提醒曾实测送达。文档回复与主动附件已通过模拟测试，仍需微信端确认。
+已在一个真实账号上验证图片读取、图文合并、语音转写和文档读取。图片回复和文字提醒曾实测送达。微信端已收到并打开一份文档回复。主动附件已通过模拟测试，仍需微信端确认。
+
+> [v1.3.0 预览版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0) 开放测试，支持 8 MiB 图片、10 MiB 文档、表格和幻灯片、分页阅读、引用文字和输入提示。新增权限默认关闭。[查看版本差异和验收步骤](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0#features)。
 
 ## v1.2.0 有什么变化？
 

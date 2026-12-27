@@ -25,6 +25,8 @@
 
 On one live v1.1 account, Dot read an original photo and grouped consecutive messages. The owner confirmed receiving a reminder and opening an image reply in WeChat. Overnight delivery is pending. In-chat sign-in and image replies remain experimental.
 
+> Try the [v1.3.0 preview](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0) for 8 MiB images, 10 MiB documents, spreadsheet and slide previews, text pagination, quoted excerpts and a typing indicator. Additional permissions start disabled.
+
 ## Choose how to receive messages
 
 Both options use your existing **ChatGPT Dot**. Choose one prompt and paste it into the Dot you want to connect.
@@ -110,7 +112,7 @@ The reminder tool has no scheduler. The cloud receiver only polls WeChat. Schedu
 
 ## Verification
 
-On one account, captions, voice transcripts and document reads worked. Document replies and proactive attachments still need phone confirmation. In an earlier live test the owner received and opened an image reply in WeChat. The send counter increased by one. A separate test that immediately fetches an uploaded image may still return HTTP 400. Overnight reminder delivery and in-chat sign-in still need confirmation.
+On one account, captions, voice transcripts and document reads worked. The owner received and opened a document reply in WeChat. Proactive attachments still need phone confirmation. In an earlier live test the owner received and opened an image reply in WeChat. The send counter increased by one. A separate test that immediately fetches an uploaded image may still return HTTP 400. Overnight reminder delivery and in-chat sign-in still need confirmation.
 
 Check `wechat_status.outbound` for the latest text, image, document, reminder and attachment reminder attempts. **Accepted** records the upstream response. Confirm receipt in WeChat. Never retry an uncertain result.
 
