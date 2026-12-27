@@ -2,9 +2,26 @@
 
 Use only the owner's resources. The templates are public. Keep each deployed Site, its configuration, credentials and data private.
 
-## Prepare
+## Preflight
 
-- Use Node.js 22.13+ and run `node scripts/verify.mjs`, `node scripts/lifecycle.mjs`, `node scripts/onboarding.mjs`, `node scripts/timer-pump.mjs` and `node scripts/cloud-setup-test.mjs` inside this skill. Tests use memory-only SQLite and simulated network responses.
+For `v1.1.0-preview.2`, use the `preview/wechat-features` checkout throughout. Run these offline checks from its root with Node.js 22.13+ before a new deployment or an upgrade.
+
+```sh
+node scripts/verify.mjs
+node scripts/lifecycle.mjs
+node scripts/onboarding.mjs
+node scripts/timer-pump.mjs
+node scripts/cloud-setup-test.mjs
+node scripts/inline-test.mjs
+node scripts/media-test.mjs
+node scripts/notify-test.mjs
+node scripts/features.mjs
+```
+
+These checks use simulated services. With a current `workerd` on PATH, also run `node scripts/site-runtime.mjs` to check the Site locally. The single Worker bundle imports `node:crypto` and `node:buffer` even when images are off. Validate those imports and the build in the target Sites runtime before publishing. If validation fails, keep the working version live.
+
+## Prepare a new Site
+
 - Follow the current Sites workflow. Create a private, dedicated Worker ESM starter, register the Site, and persist its own project ID first. From this skill run `node scripts/prepare.mjs /absolute/path/to/new-site`. This installs the Worker, embeds the page and QR encoder, sets the MCP and DB declarations, and adds the initial D1 migration. Never point it at an unrelated or already customized project.
 - Configure a fresh cryptographically random 32-byte base64 secret BRIDGE_KEY in the new Site's secret manager via protected tool input. Keep it out of files, chat and logs. Never rotate it without a data migration. Publish privately through the Site workflow using the starter build and validation commands. Check that the migration is packaged.
 - Check the MCP connection and plugin installation. Site service access supports POST /health, /diagnose, /tick with X-Dot-Timer set to 1 and the platform's OAI-Sites-Authorization bearer credential sent only to that Site. No visitor credentials. /diagnose requests a disposable QR for connectivity validation only when there is no login or active QR. It returns no QR data. /health returns counters and state, never messages. Do not change Site audience or generate bypass credentials to troubleshoot.
@@ -12,7 +29,27 @@ Use only the owner's resources. The templates are public. Keep each deployed Sit
 
 ## Existing installations
 
-A working 0.1.1 Site already supports foreground replies. Check `wechat_status` and the saved Dot task first. A repository update alone does not change a deployed Site. The timer works with either existing Site without re-binding or updating its Worker. If asked to upgrade, preserve the Site identity, access policy, D1 binding, BRIDGE_KEY and subscription. Review local customizations, update the bundled Worker and page in the same project, validate it and publish privately. Do not re-run the initial migration. Recheck the version, binding and subscription before testing a fresh owner message. Do not replay existing messages.
+Check `wechat_status` and the saved Dot task first. Existing foreground and cloud receivers can keep working without this preview. Updating the repository alone leaves the live Site unchanged.
+
+1. If an upgrade is requested, confirm the original owner-private project and preserve its Site identity, access policy, D1 binding, BRIDGE_KEY, subscription and any existing receiver. Save the previous source privately and review local customizations.
+2. From the reviewed checkout, run `node scripts/bundle.mjs /path/to/site/worker/index.js` with the existing project's actual entry point. This replaces **only that Worker source**, including the embedded page. It performs no migration or publication. Review the diff and reconcile customizations. Skip `prepare.mjs` and the initial migration on upgrades.
+3. Run the Site build and validation, publish privately, then check `version`, binding, subscription, saved task and the available MCP tools. Verify one fresh owner message without replaying pending messages. If the preview fails, restore and validate the previous Worker source in the same project.
+
+## Optional preview features
+
+For an unbound, subscribed account, try `wechat_bind_card` in the owner's private conversation on a host supporting MCP Apps. The owner clicks to request the QR. Only the app should call `wechat_bind_begin` and `wechat_bind_scan`. The QR and nonce travel in the tool result's `_meta`. If the card is unavailable or WeChat requests a code, use the private Site to generate a new QR and complete verification. Basic reception still needs the Site page open.
+
+The owner controls **进阶功能** on the private page. Its authenticated `POST /settings` saves `images`, `merge` and `topics`. Defaults are `false`, `false` and `[]`. Keep them off unless requested. These choices are independent of the optional cloud receiver.
+
+| Setting | Behavior to check with fresh owner input |
+| --- | --- |
+| `images` | Only new messages with a valid timestamp after image opt-in qualify. Read a pending image with `wechat_image(ref,index)`. Index starts at 0 and defaults to 0. Up to three JPEG or PNG images per DM, each at most 3 MiB. Use either `wechat_reply` or `wechat_reply_image(ref,data,mimeType)` once per ref. Alternatively, use `wechat_reply_image(ref,file)` with a [ChatGPT file input](https://developers.openai.com/plugins/reference). Supply just one format. File inputs require a direct, supported HTTPS download URL. Test host attachment support separately. |
+| `merge` | Group adjacent pure texts within three seconds by `create_time_ms`, up to six messages and 3,500 characters. One additional poll may wait up to two seconds. A merged group has one ref and one reply. Handle separate refs individually. |
+| `topics` | Up to five owner-approved topics. After saving or resuming, wait for a new private message. `wechat_notify(topic,id,text)` sends a single text of up to 500 characters to that owner. Give each event a stable ID within its topic. The local four-hour window starts at the message creation timestamp and may outlast upstream eligibility. All topics share three attempts per rolling hour. Never retry an uncertain send. Clearing topics disables reminders. This tool creates no schedule. |
+
+Topic names are 1–32 characters and start with a letter or number. They can also contain spaces, underscores and hyphens. Use an ID of 1–80 ASCII characters, starting with a letter or digit and continuing with letters, digits, `.`, `_`, `:` or `-`. Never change the ID to repeat a send.
+
+See [preview acceptance checks](../docs/verification.md#preview) before reporting any live capability.
 
 ## Optional unattended delivery
 
@@ -66,7 +103,7 @@ With a current `workerd` on PATH, run `node scripts/timer-runtime.mjs` for a sep
 
 Each minute the receiver starts a bounded run of sequential checks during a 60-second window. After a completed long poll it waits two seconds. Occupied leases back off for 3, 6 and then 12 seconds. A final request can finish in the next minute. The Site serializes polling across tabs and overlapping runs. Transport or authentication errors stop the current run. No model call is needed for an empty poll.
 
-Budget for 1,440 scheduled invocations per day and at most 30 Site requests per invocation (43,200 per day at the maximum). Long polls normally lower the number. In addition, consider Site requests, storage operations and actual Dot usage. Scheduling jitter, provider limits, connection failures and expired subscriptions can interrupt reception. This is not an uptime or latency guarantee.
+Budget for 1,440 scheduled invocations per day and at most 30 Site requests per invocation (43,200 per day at the maximum). Long polls normally lower the number. In addition, consider Site requests, storage operations and actual Dot usage. Receiver frequency and Dot task limits are independent. Scheduling jitter, provider limits, connection failures and expired subscriptions can interrupt reception. Uptime and latency can vary.
 
 ## Limits
 

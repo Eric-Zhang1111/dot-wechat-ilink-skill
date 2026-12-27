@@ -1,4 +1,5 @@
 // No network access, no real user data. Node.js 22.13+.
+import {bundle} from './bundle.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -6,7 +7,7 @@ import {createHmac} from 'node:crypto';
 const asset=p=>readFileSync(new URL('../assets/'+p,import.meta.url),'utf8');
 const page=asset('page.html');
 new Function(page.split('<script>')[1].split('</script>')[0]);
-const src=asset('bridge.mjs')+'\nconst PAGE='+JSON.stringify(page)+';\n'+asset('qr.mjs');
+const src=bundle();
 const worker=(await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))).default;
 const db=new DatabaseSync(':memory:');db.exec(asset('schema.sql'));
 const env={BRIDGE_KEY:Buffer.alloc(32,7).toString('base64'),DB:{prepare(sql){
@@ -49,7 +50,7 @@ globalThis.fetch=async(url,init)=>{
 check((await request('/begin',{},'')).status===403,'No anonymous QR');
 check((await request('/begin',{},'me','https://evil.test')).status===403,'Reject cross-origin');
 check((await rpc('server/discover')).result.capabilities.events,'MCP discovery');
-check((await rpc('tools/list')).result.tools.length===4,'Four tools');
+check((await rpc('tools/list')).result.tools.length===10,'Ten tools including two card-only actions');
 check((await rpc('events/list')).result.events[0].name===sub.name,'Event discovery');
 check((await rpc('events/subscribe',{...sub,delivery:{...sub.delivery,url:'https://chatgpt.com.example.org/x'}})).error,'Callback allowlist');
 check((await rpc('events/subscribe',sub)).error.code===-32015,'Invalid challenge');

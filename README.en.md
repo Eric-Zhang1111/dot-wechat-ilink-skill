@@ -20,7 +20,7 @@
 </p>
 
 > [!NOTE]
-> **v1.1 preview.** A subscribed, unbound Site generates a QR automatically on the first visible page load unless a code is already active. [Return to main](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill)
+> **v1.1.0-preview.2** includes [four experimental features](#preview). These passed offline checks. Real client support still needs verification. [Return to main](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill)
 
 ## Choose how to receive messages
 
@@ -41,12 +41,12 @@ You need WeChat ClawBot and a ChatGPT account with private Sites, plugins and MC
 
 ```text
 Connect my WeChat to you with private text replies using dot-wechat-ilink-skill.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-setup
-Follow the repository instructions, deploy or reuse my private Site, subscribe to messages and send me the QR sign-in page.
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features
+Follow the repository instructions, deploy or reuse my private Site, subscribe to messages and show the sign-in card if available. Use this preview branch.
 ```
 
-1. Open the private page on a second screen. Scan with your own WeChat account. Select **生成微信二维码** only if a code is missing.
-2. Check for **已绑定** (bound) and **事件已订阅** (subscribed). Keep the page open. Send “Reply with blueberry 739” to ClawBot and check for exactly one matching answer.
+1. Select **生成微信二维码** on the card and scan with your own WeChat account. If the card is unavailable or a verification code is required, use the private page.
+2. Open the private page and check for **已绑定** (bound) and **事件已订阅** (subscribed). Keep the page open. Send “Reply with blueberry 739” to ClawBot and check for exactly one matching answer.
 
 Closing the page or putting the device to sleep can interrupt reception. Ask Dot to run `wechat_check` for an occasional manual check.
 
@@ -58,7 +58,7 @@ Use this prompt for a new connection or to upgrade an existing installation. An 
 
 ```text
 Install or upgrade dot-wechat-ilink-skill for private WeChat text replies with the page closed.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-setup
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features
 Follow the advanced setup to deploy my private Site and a cloud receiver in my Cloudflare account. Reuse existing resources. Ask me for authorization or QR sign-in as needed, then verify background reception and a real reply.
 ```
 
@@ -81,6 +81,21 @@ Here, the private Site polls WeChat when prompted by the open page or by your cl
 
 Use the current branch for the receiver. The v1.0.0 archive predates the runtime compatibility fix. Already bound accounts skip QR generation.
 
+<a id="preview"></a>
+
+## Preview features
+
+Ask your original Dot to [upgrade the existing private Site](references/deploy.md#existing-installations) to this branch. Keep the same binding, key, database, subscription and cloud receiver. Verify the new tools. Images, text merging and reminders are off until the owner selects **进阶功能** on the private page.
+
+| Feature | Behavior and limits |
+| --- | --- |
+| Sign-in card | In a compatible MCP Apps private chat, click to request a temporary QR. Basic reception still needs an open Site. |
+| Image messages | Dot can request up to three new JPEG or PNG images per message, each at most 3 MiB. Client vision and attachment support vary. Reply once with text or one image. |
+| Merge short messages | Combine up to six consecutive texts and 3,500 characters within three seconds in the same intake. The optional second poll can add two seconds. |
+| Owner reminders | Save a topic, send a new DM and authorize the specific task in ChatGPT. The bridge attempts delivery only within four hours of the latest eligible DM, at most three attempts per rolling hour across topics. WeChat may reject it sooner. |
+
+The reminder tool has no scheduler. The cloud receiver only polls WeChat. Scheduled reminders need a separate authorized task. Ordinary replies have no built-in two-per-hour limit. Merging can reduce event count. Platform limits still apply.
+
 ## Verification
 
 One private 0.1.1 installation completed QR sign-in, manual messaging, MCP event subscription and an automatic reply in the original WeChat conversation. Version 1.0.0 retains this flow and prevents an empty message reference from listing unrelated pending messages. Its offline tests cover 41 checks and seven lifecycle scenarios, including restarts, retries and renewal. A clean build and an upgrade from 0.1.1 were also simulated. The updated optional receiver on main has since recorded live background polls, event acknowledgment and a successful send. Use the current timer configuration when upgrading from the v1.0.0 archive. The new deployment helper passed simulated account tests and a Wrangler dry run. A fresh install on an independent account and extended uptime still need testing.
@@ -91,7 +106,7 @@ For background operation, close all binding pages. Look for two post-close `time
 
 ## Privacy
 
-Only the bound owner's direct text messages to ClawBot are processed. Images are skipped and proactive messaging is disabled. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
+Only the bound owner's direct messages to ClawBot are processed. Text is the default. Only eligible images sent after enabling access can be fetched. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
 
 Never publish the Site, login QR, callback URLs, credentials or private chat logs. To disconnect, pause polling, stop the ChatGPT subscription and any timer, select **解除绑定** on the private page, and revoke ClawBot in WeChat.
 
@@ -100,13 +115,17 @@ Never publish the Site, login QR, callback URLs, credentials or private chat log
 Node.js 22.13 or newer. No dependency installation or live credentials required.
 
 ```bash
-git clone --branch preview/one-step-setup https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch preview/wechat-features https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/verify.mjs
 node scripts/lifecycle.mjs
 node scripts/timer-pump.mjs
 node scripts/cloud-setup-test.mjs
 node scripts/onboarding.mjs
+node scripts/inline-test.mjs
+node scripts/media-test.mjs
+node scripts/notify-test.mjs
+node scripts/features.mjs
 ```
 
 [Agent instructions](AGENTS.md) · [Skill](SKILL.md) · [Bridge](assets/bridge.mjs) · [Security](SECURITY.md) · [Issues](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)

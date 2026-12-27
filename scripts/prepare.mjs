@@ -1,4 +1,5 @@
 // Build an isolated Site from the portable assets, without moving Site IDs or credentials.
+import {bundle} from './bundle.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -12,7 +13,7 @@ manifest.d1='DB';manifest.capabilities=['mcp'];
 fs.writeFileSync(file('.openai/hosting.json'),JSON.stringify(manifest,null,2)+'\n');
 fs.mkdirSync(file('drizzle'),{recursive:true});
 fs.writeFileSync(file('drizzle/0000_bridge.sql'),asset('schema.sql'));
-const source=asset('bridge.mjs')+'\nconst PAGE='+JSON.stringify(asset('page.html'))+';\n'+asset('qr.mjs');
+const source=bundle();
 fs.writeFileSync(file('worker/index.js'),source);
 const build=file('scripts/build.sh');
 if(!fs.readFileSync(build,'utf8').includes('dist_root/drizzle'))fs.appendFileSync(build,'\ncp -r "$project_root/drizzle" "$dist_root/drizzle"\n');

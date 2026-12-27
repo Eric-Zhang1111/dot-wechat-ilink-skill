@@ -15,8 +15,11 @@ button,input{font:inherit;min-height:46px;padding:10px 22px;border-radius:14px;b
 [hidden]{display:none!important}.status{border-top:1px solid #e4eee9;padding:20px 28px 24px}.row{padding:9px 0}.row b{font-size:15px;text-align:right;font-weight:550;color:#406153}
 #alert{color:#963620;margin-top:14px}.line{flex-wrap:wrap;justify-content:center}#clear{color:#983624}
 details{margin:16px 0;padding:16px 20px;border:1px solid #dbe6e0;border-radius:16px;background:#ffffff99}summary{cursor:pointer;font-weight:600}details p{margin:10px 0;max-width:none}footer{padding:0 5px}.mono{font-variant-numeric:tabular-nums}
+#features label{display:block;font-weight:550;margin-top:15px}#features input[type=checkbox]{accent-color:#12664b;width:19px;height:19px;min-height:0;margin:0 9px 0 0;vertical-align:-4px}
+#topics{width:100%;cursor:text;margin:7px 0;padding:10px 14px}#features small{display:block;margin:4px 0 10px}#save{margin-top:5px}
+#saved{display:block;margin-top:8px;color:#146349;font-size:14px}#saved.problem{color:#963620}
 @media(max-width:520px){main{padding:23px 14px}header{margin-bottom:19px}.hero{padding:25px 14px}.status{padding:17px 19px}.panel{border-radius:20px}.row b{max-width:65%}}
-</style></head><body><main><header><strong>Dot 微信助手</strong><small>个人私聊 · 1.1.0-preview.1</small></header>
+</style></head><body><main><header><strong>Dot 微信助手</strong><small>个人私聊 · 1.1.0-preview.2</small></header>
 <section class="panel"><div class="hero">
 <svg width="124" height="58" viewBox="0 0 124 58" aria-hidden="true"><rect x="0" y="3" rx="18" width="52" height="52" fill="#103c31"/><circle cx="26" cy="29" r="10" fill="#aff6ce"/><path d="M56 29h12" stroke="#558674" stroke-width="3" stroke-dasharray="3 3"/><rect x="72" y="3" rx="18" width="52" height="52" fill="#19b970"/><path d="M87 18h22a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-12l-8 5v-5h-2a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4" fill="white"/><path d="M91 26h14M91 31h9" stroke="#19a66c" stroke-width="2.5" stroke-linecap="round"/></svg>
 <h1 id="title">连接你的微信</h1><p id="hint" aria-live="polite">正在检查绑定状态…</p>
@@ -31,8 +34,20 @@ details{margin:16px 0;padding:16px 20px;border:1px solid #dbe6e0;border-radius:1
 <div class="row"><span>收信方式</span><b id="mode">页面保持打开</b></div>
 <div class="row"><span>上次收信检查</span><b id="time" class="mono">尚未检查</b></div>
 <div class="row"><span>消息记录</span><b id="stats" class="mono">暂无</b></div></div></section>
+<details id="features" hidden><summary>进阶功能</summary>
+<label><input type="checkbox" id="merge">合并连续文字</label>
+<small>在同一轮查收中，把 3 秒内的连续文字合成一条，最多 6 条。可能多等 2 秒。不同轮收到的消息仍会分开回复。</small>
+<label><input type="checkbox" id="images">允许 Dot 查看和回复图片</label>
+<small>只处理发给本人的 ClawBot 的私聊图片。开启后，Dot 可按消息读取图片，也能以图片回复。支持 PNG 和 JPEG，每张最多 3 MiB。关闭后清除待处理的图片引用。</small>
+<label for="topics">允许主动提醒的主题</label>
+<input type="text" id="topics" placeholder="留空关闭，例如 日程，科研进度" autocomplete="off" maxlength="170">
+<small>最多 5 个主题，用逗号分隔。保存后发一条新微信，再到 ChatGPT 单独授权具体任务。所有主题合计每小时最多尝试 3 次，只在最近私聊后 4 小时内尝试。微信可能更早拒收。</small>
+<small id="noticeState"></small>
+<button class="primary" id="save">保存设置</button>
+<span id="saved" role="status" aria-live="polite"></span>
+</details>
 <details><summary>扫码后还没有收到回复？</summary><p>请保持页面打开，确认没有暂停收信，再用本人微信给 ClawBot 发一条新文字。已订阅时无需再操作订阅。若仍显示「等待订阅」，请回到安装时的 Dot 对话，检查「Dot 微信助手」插件授权和已有任务。无需重新扫码。</p></details>
-<details><summary>隐私与使用限制</summary><p>仅处理你发给 ClawBot 的私聊文字。登录凭据与待回复内容加密存放在私有站点中。收到发送确认后删除正文，未回复内容在 24 小时后不再可读，下次写入时清理。解除绑定会清除桥接数据，请同时在微信和 ChatGPT 撤销授权。</p><p>关闭页面或手机休眠可能中断收信。没有后台定时服务时，可在 Dot 里要求手动查收。若有其他程序在使用同一 ClawBot，请先停止它。</p></details>
+<details><summary>隐私与使用限制</summary><p>仅处理你发给 ClawBot 的私聊。默认只处理文字，图片和主动提醒需要分别授权。登录凭据与待回复内容加密存放在私有站点中。收到发送确认后删除正文，未回复内容在 24 小时后不再可读，下次写入时清理。解除绑定会清除桥接数据，请同时在微信和 ChatGPT 撤销授权。</p><p>关闭页面或手机休眠可能中断收信。没有后台定时服务时，可在 Dot 里要求手动查收。若有其他程序在使用同一 ClawBot，请先停止它。</p></details>
 <footer>个人项目，与微信和 OpenAI 无隶属关系。请勿转发二维码或公开本站。</footer>
 </main>
 <script>
@@ -53,7 +68,34 @@ function showCheck(c){
  const time=new Date(c.at).toLocaleTimeString('zh-CN',{hour12:false});
  $('reg').textContent=[time,label[c.stage]||'待检查',detail[c.reason],c.http?'HTTP '+c.http:''].filter(Boolean).join(' · ')
 }
+let editing=false;
+for(const key of ['topics','merge','images'])$(key).oninput=()=>{editing=true;$('saved').textContent=''};
+function showFeatures(s){
+ $('features').hidden=!s.bound;
+ if(!s.bound){editing=false;$('saved').textContent=''}
+ const n=s.notifications||{};
+ if(!editing){
+  $('merge').checked=!!s.merge;$('images').checked=!!s.images;
+  $('topics').value=(n.topics||[]).join('，')
+ }
+ $('noticeState').textContent=!n.enabled?'主动提醒已关闭':s.paused?'主动提醒已暂停':!n.expiresAt?'请先发一条新私聊来启用提醒':!n.ready?'当前提醒额度已用完':'可尝试提醒至 '+new Date(n.expiresAt).toLocaleTimeString('zh-CN',{hour12:false})+'，剩余 '+n.remaining+' 次';
+ $('save').disabled=!!s.paused;
+}
+$('save').onclick=async()=>{
+ const topics=$('topics').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean);
+ if(topics.length&&!confirm('允许 Dot 向本人微信主动发送这些主题的提醒？保存后需要新私聊和单独的任务授权。'))return;
+ const msg=$('saved');msg.className='';msg.textContent='正在保存…';
+ const fields=['save','topics','merge','images'];
+ for(const key of fields)$(key).disabled=true;
+ try{
+  const data=await api('settings',{images:$('images').checked,merge:$('merge').checked,topics});
+  generation++;editing=false;show(data);msg.textContent='设置已保存。'+(topics.length?'请给 ClawBot 发一条新私聊。':'')
+ }catch(e){
+  msg.className='problem';msg.textContent=e==='notify_topics'?'请用 1 至 32 个字的主题名，不要重复。可用文字、数字、空格、下划线和短横线。':'设置未保存，请刷新页面后重试。'
+ }finally{for(const key of fields)$(key).disabled=false}
+};
 function show(s){
+ showFeatures(s);
  showCheck(s.subscriptionCheck);
  live=s.bound&&!s.paused;$('binding').textContent=s.bound?'已绑定':'未绑定';$('sub').textContent=s.subscribed?'事件已订阅':'等待订阅';
  $('mode').textContent=s.paused?'已暂停':s.timer&&s.poll&&Date.now()-s.timer<130000?'后台最近有响应':'页面保持打开';

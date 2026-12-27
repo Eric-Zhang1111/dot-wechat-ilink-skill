@@ -1,0 +1,211 @@
+// Offline protocol fixtures. No real account, external requests, or stored files.
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { createHash, createCipheriv, createDecipheriv } from 'node:crypto';
+import { captureImage, readImage, uploadImage, readAttachment } from '../assets/media.mjs';
+
+const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVQI12OsY2BiYAAAAogAgvUbKvUAAAAASUVORK5CYII=';
+const jpeg = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAACAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AJ//Z';
+const progressive = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wgALCAACAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAv/aAAgBAQAAAAEf/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oACAEBAAAAEP8A/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxB//9k=';
+const sample = Buffer.from(png, 'base64');
+const key = Buffer.alloc(16, 5);
+const cdn = 'https://novac2c.cdn.weixin.qq.com/c2c/';
+const param = 'fixture+/=&?';
+const download = cdn + 'download?encrypted_query_param=fixture%2B%2F%3D%26%3F';
+const input = (media, image = {}) => ({type:2, image_item:{media, ...image}});
+const block = (data = png, mimeType = 'image/png') => ({type:'image', data, mimeType});
+const expectFailure = (promise, code) => assert.rejects(promise, e =>
+  e.safe === code && e.message === code && !String(e.stack).includes('private-fixture'));
+const noMedia = promise => expectFailure(promise, 'image_unavailable');
+const noUpload = promise => expectFailure(promise, 'image_upload_failed');
+const descriptor = captureImage(input({encrypt_query_param:param}));
+const originalFetch = globalThis.fetch;
+let network, requests = 0, passed = 0;
+const pass = label => console.log('ok', ++passed, label);
+globalThis.fetch = async (url, opts) => {
+  requests++;
+  assert.equal(opts.redirect, 'error');
+  assert.ok(opts.signal);
+  assert.equal(opts.headers?.Authorization, undefined);
+  return network(url, opts);
+};
+
+try {
+  assert.equal(captureImage(null), null);
+  assert.equal(captureImage({type:1}), null);
+  assert.equal(captureImage(input({})), null);
+  assert.equal(captureImage(input({encrypt_query_param:'x'.repeat(3000)})), null);
+  assert.equal(captureImage(input({full_url:download, aes_key:'bad'})), null);
+  assert.equal(captureImage(input({full_url:download}, {aeskey:'oops'})), null);
+  assert.equal(captureImage(input({full_url:download}, {mid_size:4000000})), null);
+  const bad = [
+    'http://novac2c.cdn.weixin.qq.com/c2c/download?x',
+    'https://novac2c.cdn.weixin.qq.com.example.org/c2c/download?x',
+    'https://novac2c.cdn.weixin.qq.com@evil.test/c2c/download?x',
+    'https://novac2c.cdn.weixin.qq.com:8443/c2c/download?x',
+    cdn+'not-download?x', cdn+'../download?x', cdn+'download?x#fragment', cdn+'download?x\n'
+  ];
+  for (const url of bad) {
+    assert.equal(captureImage(input({full_url:url, encrypt_query_param:param})), null);
+    await noMedia(readImage({...descriptor, url}));
+  }
+  assert.equal(requests, 0);
+  pass('validate descriptor, size and CDN origin before any request');
+
+  network = (url, opts) => {
+    assert.equal(opts.method, 'GET');
+    assert.equal(url, download);
+    return new Response(sample);
+  };
+  assert.deepEqual(await readImage(JSON.parse(JSON.stringify(descriptor))), block());
+  const encoder = createCipheriv('aes-128-ecb', key, null);
+  const payload = Buffer.concat([encoder.update(sample), encoder.final()]);
+  network = url => {
+    assert.equal(url, download);
+    return new Response(payload);
+  };
+  for (const item of [
+    input({full_url:download, encrypt_query_param:'ignored', aes_key:'ignored'}, {aeskey:key.toString('hex')}),
+    input({encrypt_query_param:param, aes_key:key.toString('base64')}),
+    input({encrypt_query_param:param, aes_key:Buffer.from(key.toString('hex')).toString('base64')})
+  ]) assert.deepEqual(await readImage(captureImage(item)), block());
+  await noMedia(readImage({...descriptor, key:'invalid'}));
+  await noMedia(readImage({...descriptor, key:Buffer.alloc(16,8).toString('hex')}));
+  pass('plaintext and encrypted images, full URLs, both key encodings and direct-key priority');
+
+  let cancelled = false;
+  network = () => new Response(new ReadableStream({
+    start(ctrl) { ctrl.enqueue(new Uint8Array(3*1024*1024)); ctrl.enqueue(Uint8Array.of(1)); },
+    cancel() { cancelled = true; }
+  }));
+  await noMedia(readImage(descriptor));
+  assert.equal(cancelled, true);
+  network = () => new Response(sample, {headers:{'content-length':'5000000'}});
+  await noMedia(readImage(descriptor));
+  network = () => new Response('private-fixture', {status:302, headers:{location:'https://elsewhere.test/'}});
+  await noMedia(readImage(descriptor));
+  network = () => { throw Error('private-fixture'); };
+  await noMedia(readImage(descriptor));
+  pass('cap untrusted streams, reject oversized length and redirects, redact failures');
+
+  const brokenPng = Buffer.from(sample);
+  brokenPng.writeUInt32BE(8193,16);
+  const pixels = Buffer.from(sample);
+  pixels.writeUInt32BE(8192,16); pixels.writeUInt32BE(8192,20);
+  const animated = Buffer.from(sample);
+  animated.write('acTL',37);
+  const hugeJpeg = Buffer.from(jpeg,'base64');
+  hugeJpeg.writeUInt16BE(9999,hugeJpeg.indexOf(Buffer.from([255,192]))+5);
+  const wx = () => { throw Error('should not request a ticket'); };
+  const initial = requests;
+  for (const data of ['notBase64!',png+' ',jpeg,'A'.repeat(4194308)]) {
+    await expectFailure(uploadImage({owner:'owner', wx, data, mimeType:'image/png'}), 'invalid_image');
+  }
+  assert.equal(requests, initial);
+  for (const buf of [Buffer.from('<svg/>'), brokenPng, pixels, animated, hugeJpeg,
+    sample.subarray(0,-1), Buffer.from(jpeg,'base64').subarray(0,-4)]) {
+    network = () => new Response(buf);
+    await noMedia(readImage(descriptor));
+    const mimeType = buf[0] === 255 ? 'image/jpeg' : 'image/png';
+    await expectFailure(uploadImage({owner:'owner', wx, mimeType, data:buf.toString('base64')}), 'invalid_image');
+  }
+  pass('reject invalid base64, mismatched MIME, oversized dimensions and malformed containers');
+
+  const keys = new Set();
+  for (const image of [block(),block(jpeg,'image/jpeg'),block(progressive,'image/jpeg')]) {
+    const raw = Buffer.from(image.data,'base64');
+    let ticket, encrypted;
+    const issue = async (path, body) => {
+      assert.equal(path, 'getuploadurl');
+      assert.equal(body.media_type, 1);
+      assert.equal(body.to_user_id, 'owner');
+      assert.equal(body.no_need_thumb, true);
+      assert.equal(body.rawsize, raw.length);
+      assert.equal(body.rawfilemd5, createHash('md5').update(raw).digest('hex'));
+      assert.equal(body.filesize, 16 * (1 + Math.floor(raw.length / 16)));
+      assert.match(body.filekey,/^[0-9a-f]{32}$/);
+      assert.match(body.aeskey,/^[0-9a-f]{32}$/);
+      keys.add(body.aeskey);
+      ticket = body;
+      return image.data === png ? {upload_full_url:cdn+'upload?ticket=demo'} : {upload_param:param};
+    };
+    network = (url, opts) => {
+      if (opts.method === 'POST') {
+        const expected = image.data === png ? cdn+'upload?ticket=demo' :
+          cdn+'upload?encrypted_query_param=fixture%2B%2F%3D%26%3F&filekey='+ticket.filekey;
+        assert.equal(url, expected);
+        assert.equal(opts.headers['Content-Type'],'application/octet-stream');
+        encrypted = Buffer.from(opts.body);
+        assert.equal(encrypted.length,ticket.filesize);
+        const verify = createDecipheriv('aes-128-ecb',Buffer.from(ticket.aeskey,'hex'),null);
+        assert.deepEqual(Buffer.concat([verify.update(encrypted),verify.final()]),raw);
+        return new Response('unused', {headers:{'x-encrypted-param':param}});
+      }
+      assert.equal(url,download);
+      return new Response(encrypted);
+    };
+    const item = await uploadImage({...image,owner:'owner',wx:issue});
+    assert.deepEqual(item, input({
+      encrypt_query_param:param, aes_key:Buffer.from(ticket.aeskey).toString('base64'), encrypt_type:1
+    }, {mid_size:ticket.filesize}));
+    assert.deepEqual(await readImage(captureImage(item)),image);
+  }
+  assert.equal(keys.size,3);
+  pass('PNG, baseline and progressive JPEG upload, independent verification and round-trip');
+
+  const send = issue => uploadImage({...block(),owner:'owner',wx:issue});
+  const start = requests;
+  for (const url of bad) await noUpload(send(async () => ({upload_full_url:url, upload_param:param})));
+  await noUpload(send(async () => ({})));
+  await noUpload(send(async () => { throw new Error('private-fixture'); }));
+  assert.equal(requests,start);
+  const ticket = async () => ({upload_param:param});
+  for (const status of [200,301,400,503]) {
+    network = () => new Response('private-fixture', {status});
+    await noUpload(send(ticket));
+  }
+  assert.equal(requests,start+4);
+  pass('refuse unsafe upload targets, missing receipts and upstream errors with no automatic replay');
+
+  const file = {file_id:'file_demo',download_url:'https://files.oaiusercontent.com/pic?sig=private-fixture'};
+  const rejectFile = file => expectFailure(readAttachment(file),'image_attachment_failed');
+  for (const origin of ['files', 'sdmntpr', 'sdmntprwestus2-1']) {
+    const download_url = 'https://'+origin+'.oaiusercontent.com/pic?sig=private-fixture';
+    network = (url, opts) => {
+      assert.equal(url, download_url);
+      assert.equal(opts.method, 'GET');
+      return new Response(sample);
+    };
+    assert.deepEqual(await readAttachment({...file, download_url}), {data:png,mimeType:'image/png'});
+  }
+  network = () => new Response(Buffer.from(jpeg,'base64'));
+  assert.deepEqual(await readAttachment({...file, mime_type:'image/jpeg', file_name:'ignored'}),
+    {data:jpeg, mimeType:'image/jpeg'});
+  await rejectFile({...file, mime_type:'image/png'});
+  network = () => new Response('<svg/>', {headers:{'Content-Type':'image/png'}});
+  await rejectFile(file);
+  pass('ChatGPT direct file inputs validate content and omit private file metadata');
+
+  const beforeFiles = requests;
+  for (const download_url of [
+    'http://files.oaiusercontent.com/a', 'https://files.oaiusercontent.com.attacker.test/a',
+    'https://files.oaiusercontent.com@attacker.test/a', 'https://user:password@files.oaiusercontent.com/a',
+    'https://files.oaiusercontent.com:443/a', 'https://files.oaiusercontent.com:8443/a',
+    'https://files.oaiusercontent.com/a#token', 'https://files.oaiusercontent.com/a#',
+    'https://foo.oaiusercontent.com/a', 'https://sdmntpr.host.oaiusercontent.com/a',
+    'https://sdmntprabc.oaiusercontent.com.evil.test/a', download
+  ]) await rejectFile({...file, download_url});
+  for (const file_id of [null,undefined,'',' ',123]) await rejectFile({...file, file_id});
+  await rejectFile({...file,mime_type:'text/html'});
+  assert.equal(requests, beforeFiles);
+  network = () => new Response(null,{status:302, headers:{location:'https://elsewhere.test/'}});
+  await rejectFile(file);
+  network = () => new Response(sample,{headers:{'content-length':String(3*1024*1024+1)}});
+  await rejectFile(file);
+  network = () => { throw Error('private-fixture'); };
+  await rejectFile(file);
+  assert.equal(requests, beforeFiles + 3);
+  pass('reject unauthorized file domains, credentials, ports, missing IDs, redirects and oversized files');
+} finally {
+  globalThis.fetch = originalFetch;
+}

@@ -20,7 +20,7 @@
 </p>
 
 > [!NOTE]
-> 此处为 **v1.1 预览分支**。订阅成功、尚未绑定且没有有效二维码时，首次在前台打开私有页面会自动出码。[返回主分支](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill)
+> **v1.1.0-preview.2**　[对话内扫码、图片、连发合并和主动提醒](#preview)已通过离线测试，仍需真机验证。日常使用可选[主分支](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill)。
 
 ## 选一种接入方式
 
@@ -40,13 +40,13 @@
 ## 基础接入
 
 ```text
-帮我安装 dot-wechat-ilink-skill，把你接进微信并开启私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-setup
-请按仓库说明部署或复用我的私有站点，订阅来信，准备好后发我扫码入口。
+帮我安装 dot-wechat-ilink-skill 预览版，把你接进微信并开启私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features
+请按仓库说明部署或复用我的私有站点，订阅来信，未绑定时优先显示扫码卡片。
 ```
 
-1. 打开 Dot 发来的私有页面，用本人微信扫描自动显示的二维码并确认。需要时可以点「生成微信二维码」。
-2. 确认「已绑定」和「事件已订阅」，保持页面打开。在 ClawBot 私聊发「请只回复蓝莓 739」，检查是否只收到一条对应回复。
+1. 在 Dot 的卡片里点「生成微信二维码」，用本人微信扫码确认。没有卡片或需要输入验证码时，打开私有页面。已订阅且没有有效二维码时，页面会自动出码。
+2. 打开并保留私有页面，确认「已绑定」和「事件已订阅」。在 ClawBot 私聊发「请只回复蓝莓 739」，检查是否只收到一条对应回复。
 
 页面关闭或设备休眠可能中断收信。偶尔查一次时，也可以直接让 Dot「用微信助手查一次新消息」。若卡在「等待订阅」，请先看[订阅诊断](docs/verification.md#subscription)。
 
@@ -57,8 +57,8 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-s
 新用户可以直接选这一项。已接入的用户可以用同一段指令升级，**保留原站点、绑定和订阅**。
 
 ```text
-帮我安装或升级 dot-wechat-ilink-skill，开启关页后的微信私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-setup
+帮我安装或升级到 dot-wechat-ilink-skill 预览版，开启关页后的微信私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features
 请按进阶流程自动部署我自己的私有站点和 Cloudflare 云端收信器，复用已有连接。
 需要我授权或扫码时再叫我，最后核对关页收信和微信回信。
 ```
@@ -94,11 +94,43 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-s
 
 </details>
 
+<a id="preview"></a>
+
+## 预览版能做什么？
+
+**已经绑定的用户不用重新扫码。** 升级私有站点后，打开「进阶功能」选择需要的项目。图片、合并和主动提醒默认关闭。用下面这段话可以请原来的 Dot 升级。
+
+```text
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features
+把我的微信助手原地升级到 1.1.0-preview.2。保留绑定、数据库、密钥、原订阅和已有收信器。
+检查新工具是否可用，给我私有设置页。不要另建任务、重扫或补发旧消息。
+```
+
+| 功能 | 怎么用 | 目前的限制 |
+| --- | --- | --- |
+| 对话内扫码 | 在支持 MCP Apps 的私聊卡片中点击取码 | 卡片展示取决于客户端。基础模式收信仍需要打开私有页面 |
+| 看图和回图 | 开启图片后，给 ClawBot 发一张图，需要时请 Dot 看图回答 | 每条最多取 3 张 JPEG 或 PNG，每张最多 3 MiB。Dot 需能读取图片结果。每次可回一张图或一条文字 |
+| 连发合并 | 连续发送几条短句，Dot 一起读、一次回 | 同一轮内按发送时间合并 3 秒内的相邻文字，最多 6 条、共 3500 字符。可能多等 2 秒 |
+| 主动提醒 | 保存「日程」等主题，发一条新微信，再在 ChatGPT 授权具体提醒 | 只发给本人。按微信来信时间计算，4 小时内可尝试，所有主题每滚动一小时最多尝试 3 次。微信可能提前拒收 |
+
+**每小时只能回复两次吗？** 项目没有给日常回复设置这样的上限。合并会减少发给 Dot 的事件数，实际唤醒仍取决于订阅、任务额度和客户端。上表的 3 次限制只用于主动提醒。
+
+<details>
+<summary>怎么让 Dot 按时发提醒？</summary>
+
+例如，在私有页面把「日程」设为允许的主题，保存后先给 ClawBot 发一条私聊。然后在 ChatGPT 告诉 Dot「明天上午 10 点，按北京时间，用日程主题给我的微信发一句『准备组会』，只发一次」。在适用的账户上由 Dot 创建或复用已授权的任务。任务触发时仍需有效的微信来信上下文。
+
+云端收信器只负责查收微信。保存主题不会自动创建日程，也不会授权读取邮箱、日历或其他资料。超出窗口、缺少权限或发送结果不明时，停止发送，在 ChatGPT 核对。清空主题可关闭渠道，相关定时任务需单独停用。
+
+</details>
+
+[逐项验收与排障](docs/verification.md#preview) · [原地升级](references/deploy.md#existing-installations) · [图片与凭据处理](SECURITY.md)
+
 ## 哪些消息会交给 Dot？
 
-只处理**你本人发给 ClawBot 的私聊文字**。纯图片会跳过，图文混合只取文字。Dot 只对待回复的消息作答，不主动发送提醒。项目不读取微信里的其他会话、群聊、通讯录或朋友圈，也不支持主动群发。
+默认只处理**你本人发给 ClawBot 的私聊文字**。启用图片后，只有开启后新发且时间有效的图片可以按需读取。事件仅包含消息编号。项目不读取微信里的其他会话、群聊、通讯录或朋友圈，也不支持主动群发。
 
-- 登录凭据和待回复正文加密存放在自己的私有站点。发送成功后移除正文，未回复内容在 24 小时后过期，下次写入时清理。
+- 登录凭据、图片引用和待回复正文加密存放在自己的私有站点。发送成功后移除正文，未回复内容在 24 小时后过期，下次写入时清理。
 - 不要公开绑定页、二维码、验证码或令牌。涉及私人资料和对外操作，请回 ChatGPT 确认。
 - 临时停用可点「暂停收信」。彻底解绑请[按步骤撤销授权](docs/verification.md#disconnect)。
 
@@ -107,13 +139,17 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-s
 使用 Node.js 22.13 或更新版本。离线测试无需安装依赖，也不需要登录微信。
 
 ```bash
-git clone --branch preview/one-step-setup https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch preview/wechat-features https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/verify.mjs
 node scripts/lifecycle.mjs
 node scripts/timer-pump.mjs
 node scripts/cloud-setup-test.mjs
 node scripts/onboarding.mjs
+node scripts/inline-test.mjs
+node scripts/media-test.mjs
+node scripts/notify-test.mjs
+node scripts/features.mjs
 ```
 
 [安装流程](AGENTS.md) · [Skill 定义](SKILL.md) · [微信与 MCP 实现](assets/bridge.mjs) · [安全说明](SECURITY.md) · [反馈问题](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)

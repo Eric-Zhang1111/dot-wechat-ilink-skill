@@ -19,11 +19,15 @@ async function open(overrides = {}, active = false, hidden = false) {
   async function fetch(path, opts) {
     calls.push({path, method:opts.method, body:JSON.parse(opts.body)});
     if (path === '/state') return Response.json(state);
+    if (path === '/settings') {
+      const {images,merge,topics}=JSON.parse(opts.body);
+      return Response.json({...state,images,merge,notifications:{enabled:!!topics.length,topics}});
+    }
     if (path === '/begin') return active ? Response.json({error:'qr_active'}, {status:400}) : Response.json(qr);
     if (path === '/scan') return Response.json({status:'wait'});
     return new Promise(() => {}); // Keep the bound page's long poll open.
   }
-  runInNewContext(source, {document, fetch, setTimeout:fn => timers.push(fn)}, {filename:'page.html'});
+  runInNewContext(source, {document, fetch, confirm:()=>!document.cancel, setTimeout:fn => timers.push(fn)}, {filename:'page.html'});
   await settle();
   assert.deepEqual(calls[0], {path:'/state', method:'POST', body:{}});
   return {nodes, calls, timers, document, paths:() => calls.map(c => c.path)};
@@ -63,3 +67,20 @@ background.document.visibilitychange();
 await settle();
 assert.deepEqual(background.paths(), ['/state','/state','/begin','/scan']);
 console.log('OK: auto QR, bound, paused, manual fallback, existing QR preserved, hidden tab');
+
+const setup = await open({bound:true});
+assert.equal(manual.nodes.features.hidden,true);
+assert.equal(setup.nodes.features.hidden,false);
+assert.equal(setup.nodes.images.checked,false);
+setup.nodes.images.checked=true;
+setup.nodes.merge.checked=true;
+setup.nodes.topics.value='时间， 进度';
+setup.nodes.topics.oninput();
+setup.document.cancel=true;
+await setup.nodes.save.onclick();
+assert.deepEqual(setup.paths(), ['/state','/poll']);
+setup.document.cancel=false;
+await setup.nodes.save.onclick();
+assert.deepEqual(setup.calls.at(-1),{path:'/settings',method:'POST',body:{images:true,merge:true,topics:['时间','进度']}});
+assert.match(setup.nodes.saved.textContent,/已保存/);
+console.log('OK: visible owner controls, defaults, cancellation, confirmation and saved settings');
