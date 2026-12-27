@@ -148,9 +148,9 @@
 [收信诊断与恢复建议](../references/deploy.md#receiver-diagnostics) · [安装与升级](../references/deploy.md#installation-helper)
 
 
-## v1.1.0 验收
+## v1.2.0 图片、合并和提醒验收
 
-[正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.1.0)已纳入[主分支](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main)。真实私聊中已成功读取原图、完成一次连续消息合并，收件人也确认收到一次主动提醒。一次真实回图测试中，原有发送计数增加 1，收件人确认图片已收到且可以正常打开。上传后立即回读仍可能返回 HTTP 400。对话内扫码卡片和微信回图仍属实验功能，隔夜提醒尚待验证。
+[v1.2.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0) 延续以下功能。此前在真实私聊中已成功读取原图、完成一次连续消息合并，收件人也确认收到一次主动提醒。一次真实回图测试中，原有发送计数增加 1，收件人确认图片已收到且可以正常打开。上传后立即回读仍可能返回 HTTP 400。对话内扫码卡片和微信回图仍属实验功能，隔夜提醒尚待验证。
 
 先用 `wechat_status` 核对站点版本。只更新 GitHub 仓库或本地 Skill 不会升级已部署的站点。需要升级时，请[在原项目中更新 Worker](../references/deploy.md#existing-installations)。
 
@@ -161,7 +161,7 @@
 | 场景 | 操作和预期结果 |
 | --- | --- |
 | 对话内扫码 · 实验 | 仅在尚未绑定、已订阅时测试。让 Dot 调用 `wechat_bind_card`，本人点击后才生成二维码。卡片不可用或微信要求验证码时，回私有页面取码和验证。已绑定用户跳过此项。 |
-| 读取原图 | 开启图片后，发一张新的 JPEG 或 PNG。旧订阅如果只允许文字，需要本人授权后原地更新任务指令，不要新建第二个订阅。Dot 应在回复前用图片消息自己的 `ref` 调用 `wechat_image`，第一张用 `index=0`。不要借用随后文字的编号。每条私聊最多 3 张，v1.1.0 每张不超过 3 MiB，[本次预览](#v13)为 12 MiB。核对 `lastImage.stage=ok`、`thumbnail=false` 及 Dot 对图片的实际描述。 |
+| 读取原图 | 开启图片后，发一张新的 JPEG 或 PNG。旧订阅如果只允许文字，需要本人授权后原地更新任务指令，不要新建第二个订阅。Dot 应在回复前用图片消息自己的 `ref` 调用 `wechat_image`，第一张用 `index=0`。不要借用随后文字的编号。每条私聊最多 3 张，v1.2.0 每张不超过 3 MiB，[本次预览](#v13)为 12 MiB。核对 `lastImage.stage=ok`、`thumbnail=false` 及 Dot 对图片的实际描述。 |
 | 微信回图 · 实验 | 仅在本人明确要求时用一条新的待回复消息[测试绿色方块](#outbound)。实际在微信收到图片后才算通过。 |
 | 合并短句 | 连续发两条纯文字。按 `create_time_ms` 判断，3 秒内相邻的纯文字最多合并 6 条、共 3500 字符。可能追加一次最长 2 秒的查收。合并成功时共用一个 `ref`，只回一次。收到不同 `ref` 时逐条处理。 |
 | 指定话题提醒 | 最多保存 5 个话题。首次启用、修改主题列表或恢复收信后，先在微信发一条新私聊，再在 ChatGPT 明确要求发一次指定话题提醒。核对 `wechat_notify` 发出的文字只到本人原私聊。清空话题即可关闭。 |

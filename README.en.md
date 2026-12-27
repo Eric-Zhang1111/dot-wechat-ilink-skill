@@ -101,7 +101,7 @@ WeChat iLink expects a client to keep requesting new messages. The [Muse integra
 
 Here, the private Site polls WeChat when prompted by the open page or by your cloud receiver. The receiver starts a round of sequential checks every minute. Once the Site receives a message, it uses [MCP Events](https://developers.openai.com/plugins/build/mcp-events) to notify Dot. Dot reads the matching text or authorized media and replies in the original chat. Empty polls require no model calls. Polling frequency and task quotas are independent.
 
-Use the v1.1.0 receiver or a reviewed update from main. The v1.0.0 archive predates the runtime compatibility fix. Already bound accounts skip QR generation.
+Use the receiver included with the reviewed checkout. Keep the existing v1.2.0 receiver when it is healthy. Already bound accounts skip QR generation.
 
 <a id="features"></a>
 
