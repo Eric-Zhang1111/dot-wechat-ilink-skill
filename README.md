@@ -1,54 +1,76 @@
-# dot-wechat-ilink-skill
+<p align="center">
+  <img src="docs/connection.svg" width="246" alt="微信 ClawBot 通过 iLink 连接 ChatGPT Dot">
+</p>
 
-让你已有的 ChatGPT Dot 在个人微信 ClawBot 里回复文字。每个人部署自己的私有连接，不需要把微信登录信息交给项目作者，也不需要额外的模型 API Key。
+<h1 align="center">把 ChatGPT Dot 接进微信</h1>
 
-**实验版 0.1.0** · 非微信或 OpenAI 官方项目 · 仅支持本人的一对一文字消息
+<p align="center">
+  在微信里给 ClawBot 发消息，让你平时用的那个 Dot 回复。<br>
+  沿用现有 ChatGPT 账号，无需另配模型 API Key。
+</p>
 
-## 发给你的 Dot
+<p align="center">
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Eric-Zhang1111/dot-wechat-ilink-skill?style=flat-square&amp;label=Stars"></a>
+  <a href="docs/verification.md"><img alt="v0.1.0 experimental" src="https://img.shields.io/badge/v0.1.0-experimental-996515?style=flat-square"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-13795b?style=flat-square"></a>
+</p>
 
-> 帮我安装 dot-wechat-ilink-skill，把你接进我的微信。请自己读取 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill 的 AGENTS.md 和 SKILL.md，检查并复用已有连接，没有就部署到我自己的私有 ChatGPT Site，订阅微信来信并回复。完成后给我一个私有扫码入口。需要我本人授权时再叫我，不要公开我的站点或凭据。
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="docs/verification.md">测试与排障</a> · <a href="references/deploy.md">部署指南</a>
+</p>
 
-请在**你想连接的那个 Dot** 里发送。扫码页面只在你的账号下打开。用电脑显示二维码，手机微信扫码确认，然后给微信 ClawBot 发一条带随机数字的测试消息，例如「请回复蓝莓 739」。核对是否只收到一次对应回复。不要将二维码、登录状态、确认码、令牌或聊天记录发到公开 Issue。
+## 快速开始
 
-## 现在能做什么
+打开你想接入微信的 **Dot 主对话**，复制下面这段话发给它。
 
-| 环节 | 范围 |
-| --- | --- |
-| 扫码 | 通过微信 iLink 请求登录二维码，站内本地编码。微信可能要求额外验证 |
-| 收信 | 默认需要保持绑定页打开。关闭页面后可让 Dot 手动查收 |
-| 自动回复 | 需在目标 Dot 对话中成功订阅事件，插件显示已安装不代表已订阅 |
-| 后台收信 | 可选的独立 Cloudflare Worker，每分钟发起一次检查。要有自己的 Cloudflare 账号和额外授权。可能存在收信间隔 |
-| 隐私 | 仅处理绑定账号发给 ClawBot 的私聊文字，不读取通讯录、朋友圈、群聊或其他聊天 |
-| 费用 | 使用现有 ChatGPT 权限与用量。托管、存储、定时器可能产生资源消耗 |
+```text
+帮我安装 dot-wechat-ilink-skill，把你接进我的微信。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill
+请按 AGENTS.md 和 SKILL.md 自行部署，复用已有的私有站点，
+订阅微信来信。准备好后把扫码入口发给我，需要本人授权时再叫我。
+```
 
-需要微信账号支持 ClawBot，以及可创建私有 Sites、插件和 MCP 事件订阅的 ChatGPT 环境。某些环境会要求确认安装、登录或工具权限。当前不能承诺所有用户只扫一次码就能全天在线。没有插件事件权限时请先试手动模式。
+1. **扫码绑定**　用电脑打开 Dot 发来的私有页面，点击「生成微信二维码」，用本人微信扫码确认。
+2. **看连接状态**　确认「微信 ClawBot」显示「已绑定」，「Dot 自动回复」显示「事件已订阅」。首次连接可能需要你在 ChatGPT 确认插件权限。
+3. **试着聊一句**　先别关页面。在微信 ClawBot 里发「请只回复：蓝莓 739」，看看是否恰好收到一次对应回复。
 
-## 验证进度
+> [!IMPORTANT]
+> 目前是实验版。已经验证云端取码和插件状态查询，首次真实事件订阅未成功，微信自动回复还需要实测。遇到「等待订阅」时，先看[排查步骤](docs/verification.md)，不用反复扫码。
 
-已有私有站点部署、云端微信取码与编码、ChatGPT 插件工具发现和状态查询记录。已通过 26 项离线检查，使用模拟微信和事件回调、内存 SQLite。真实扫码后自动回复与关页后台模式尚待端到端验证。一次实际事件订阅尝试未成功，原因尚未确认。请在验证通过之前仅使用非敏感测试内容。
+## 关掉网页，还能收到消息吗？
 
-## 本地检查
+| 使用方式 | 什么时候查收 | 需要什么 |
+| --- | --- | --- |
+| 页面收信 | 绑定页打开时持续查收 | 保持页面运行，设备休眠可能中断 |
+| 手动查收 | 你让 Dot 查收时 | 对 Dot 说「用微信助手帮我查一次新消息」 |
+| 后台收信 | 关页后每分钟发起一次检查 | 另行配置[自有 Cloudflare 定时器](references/deploy.md#optional-unattended-delivery)，可能有延迟 |
 
-使用 Node.js 22.13 或更新版本，无需安装依赖。
+**自动回复还需要 Dot 成功订阅来信。** 微信账号需要支持 ClawBot，ChatGPT 账号需要有私有 Sites、插件和 MCP Events 权限。消息处理会使用你的 ChatGPT 额度，托管和定时器也可能产生费用。
+
+## 哪些消息会交给 Dot？
+
+只处理**你本人发给 ClawBot 的私聊文字**。项目不读取微信里的其他会话、群聊、通讯录或朋友圈，也不支持主动群发。
+
+私有站点通过微信 iLink 收信，核对发信人后，将消息编号交给 Dot。Dot 凭编号读取相应文字，回复原会话。每个人使用自己的站点，项目作者不代管登录凭据。
+
+- 登录凭据和待回复正文加密存放。发送成功后移除正文，未回复内容在 24 小时后过期，下次写入时清理。
+- 不要公开绑定页、二维码、验证码或令牌。涉及私人资料和对外操作，请回 ChatGPT 确认。
+- 临时停用可点「暂停收信」。彻底解绑请[按步骤撤销授权](docs/verification.md#disconnect)。
+
+## 开发与验证
+
+使用 Node.js 22.13 或更新版本。离线测试无需安装依赖，也不需要登录微信。
 
 ```bash
+git clone https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+cd dot-wechat-ilink-skill
 node scripts/verify.mjs
 ```
 
-阅读 [代理安装步骤](AGENTS.md)、[Skill](SKILL.md)、[部署细节](references/deploy.md) 和 [安全说明](SECURITY.md)。项目提供 Worker 模板，不能当作无鉴权的普通公网服务独立暴露。安装脚本不会请求微信密码，也不会自动部署付费资源。
+[安装流程](AGENTS.md) · [Skill 定义](SKILL.md) · [微信与 MCP 实现](assets/bridge.mjs) · [安全说明](SECURITY.md) · [反馈问题](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
 
-## 原理
+## 致谢与许可
 
-微信 iLink 通过长轮询把消息交给私有站点。站点按扫码绑定的用户标识过滤消息，将正文加密保存，通过签名事件把消息编号交给订阅的 Dot。Dot 读取对应文字，按编号回复原私聊。仅打开插件无法让外部消息自动到达。
+灵感来自 [Muse WeChat iLink Skill](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill)。感谢 [WeChat iLink Muse Bridge](https://github.com/gfydfhcf/wechat-ilink-muse-bridge)、[Weixin Agent Bridge](https://github.com/devinqiu888/weixin-agent-bridge) 和 [Dot WeChat Bridge](https://github.com/Fanch-hui/dot-wechat-bridge) 分享接入经验。
 
-- [OpenAI MCP Events](https://developers.openai.com/plugins/build/mcp-events)
-- [ChatGPT Sites 插件托管说明](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites)
-- [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
-
-## 停用
-
-点击「暂停收信」可暂时停用。完全停用时，在 ChatGPT 停止订阅，关闭可选定时器，在私有页面选择「解除绑定」，并在微信端撤销 ClawBot 授权。解绑无法撤回已发送的消息或清理其他平台保存的记录。
-
-## 来源与许可
-
-感谢 [Muse 微信接入方案](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill)、[iLink 协议实践](https://github.com/gfydfhcf/wechat-ilink-muse-bridge)、[Weixin Agent Bridge](https://github.com/devinqiu888/weixin-agent-bridge) 和 [Dot WeChat Bridge](https://github.com/Fanch-hui/dot-wechat-bridge) 提供的公开实现参考。本项目独立实现连接逻辑。原创部分采用 [MIT](LICENSE)，二维码组件的许可与改动见 [第三方说明](references/qr-mit.txt) 和 [Apache 2.0](references/qr-apache.txt)。
+独立社区项目，与微信、腾讯及 OpenAI 无隶属关系。原创代码采用 [MIT](LICENSE) 许可。二维码组件另见 [MIT 声明](references/qr-mit.txt) 和 [Apache 2.0](references/qr-apache.txt)。

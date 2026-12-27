@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 80" width="292" height="80" fill="none" role="img" aria-labelledby="title">
+  <title id="title">WeChat ClawBot ↔ iLink ↔ ChatGPT Dot</title>
+  <g stroke="#8b9b98" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round">
+    <path d="M85 33h120"/><path d="M87 47h120"/>
+  </g>
+  <path d="m197 28 6 5-6 5M95 42l-6 5 6 5" stroke="#28ae7f" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="146" cy="40" r="21" fill="#d7f8e7" stroke="#8ed9b5"/>
+  <path d="m143 37-4 4a5 5 0 0 0 7 7l4-4m-8-8 4-4a5 5 0 0 1 7 7l-4 4m-7 1 8-8" stroke="#126043" stroke-width="2.8" stroke-linecap="round"/>
+  <rect x="5" y="5" width="70" height="70" rx="21" fill="#09ac64"/>
+  <path d="M17 36c0-9 8-16 19-16 10 0 18 6 19 14-11-1-19 6-19 15l.1 2c-3 0-6-.5-8-1.4L21 54l2-8q-6-4-6-10Z" fill="white"/>
+  <path d="M39 49c0-7 6-13 14-13s14 6 14 13c0 4-2 7-5 9l1 6-6-3a17 17 0 0 1-4 1c-8 0-14-6-14-13Z" fill="white"/>
+  <g fill="#098256"><circle cx="29" cy="33" r="2.25"/><circle cx="42" cy="33" r="2.25"/><circle cx="48" cy="47" r="1.9"/><circle cx="58" cy="47" r="1.9"/></g>
+  <rect x="217" y="5" width="70" height="70" rx="21" fill="#113c30" stroke="#49796a"/>
+  <path d="M237 21h30a6 6 0 0 1 6 6v21a6 6 0 0 1-6 6h-14l-14 9v-9h-2a6 6 0 0 1-6-6V27a6 6 0 0 1 6-6" fill="#a7ffce"/>
+  <circle cx="252" cy="37.5" r="8.6" fill="#113c30"/>
+</svg>
