@@ -2,6 +2,14 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## [1.2.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.2.0) · 2026-12-27
+
+- 私聊图片或文档可和相邻文字合并，共用一次回复。启用语音后可用微信提供的转写文字，不下载录音。
+- 增加 PDF 和 DOCX 收发、私有页测试文件、指定图片或文档提醒。新权限默认关闭。文字和附件提醒共用去重记录。
+- 收信诊断区分前台查收、云端成功查收、后台长时间无响应、微信登录、队列和事件投递问题。云端正常时，页面不再竞争查收。
+- 提供只读安装检查和可重复执行的安装脚本。已有原版站点只替换 Worker，定制项目需核对。打开页面后 90 秒内收到订阅确认也可自动出码。
+- [预览版验收](docs/verification.md#v12)列出本地覆盖范围和真机步骤。正式版仍为 v1.1.0。
+
 ## [v1.1.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.1.0) · 2026-12-27
 
 ### 本次更新

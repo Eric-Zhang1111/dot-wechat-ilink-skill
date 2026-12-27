@@ -1,5 +1,5 @@
 // The Sites Worker ESM starter ships one server/index.js. Keep the local imports
-// executable for unit tests, and inline only these three audited, flat modules.
+// executable for unit tests, and inline only the explicitly listed modules.
 import {readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -8,8 +8,9 @@ const asset = name => readFileSync(new URL('../assets/'+name, import.meta.url),'
 export function bundle() {
   let bridge = asset('bridge.mjs');
   const sources = [];
-  for (const name of ['inline','media','notify']) {
-    const src = asset(name+'.mjs');
+  for (const name of ['inline','media','notify','documents','health','samples']) {
+    let src = asset(name+'.mjs');
+    if(name==='documents')src=src.replace("import {mediaTransport} from './media.mjs';",'');
     const symbols = [...src.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map(m => m[1]);
     const statement = "import {"+symbols.join(', ')+"} from './"+name+".mjs';";
     if (!symbols.length || !bridge.includes(statement)) throw Error('Check bridge imports for '+name);

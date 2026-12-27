@@ -270,6 +270,11 @@ export async function uploadImage({ data, mimeType, owner, wx, deadline=Infinity
     raw = Buffer.from(data, 'base64');
     mediaRequire(raw.toString('base64') === data && mediaMime(raw) === mimeType);
   } catch { throw mediaFailure('invalid_image'); }
+  const {media, encryptedSize}=await mediaUpload(raw,owner,wx,deadline,1);
+  return {type:2,image_item:{media,mid_size:encryptedSize}};
+}
+
+async function mediaUpload(raw,owner,wx,deadline,mediaType) {
   let stage='encrypt';
   try {
     // iLink requires this checksum and cipher for CDN interoperability.
@@ -279,7 +284,7 @@ export async function uploadImage({ data, mimeType, owner, wx, deadline=Infinity
     const filekey = randomBytes(16).toString('hex');
     stage='ticket';
     const ticket = await wx('getuploadurl', {
-      filekey, media_type: 1, to_user_id: owner, rawsize: raw.length,
+      filekey, media_type: mediaType, to_user_id: owner, rawsize: raw.length,
       rawfilemd5: createHash('md5').update(raw).digest('hex'),
       filesize: encrypted.length, no_need_thumb: true, aeskey: key.toString('hex')
     });
@@ -296,30 +301,58 @@ export async function uploadImage({ data, mimeType, owner, wx, deadline=Infinity
     stage='upload_receipt';
     const download = mediaParam(response.headers.get('x-encrypted-param'));
     mediaURL('download', null, download);
-    return { type: 2, image_item: {
+    return {
       media: {
         encrypt_query_param: download, aes_key: Buffer.from(key.toString('hex')).toString('base64'),
         encrypt_type: 1
       },
-      mid_size: encrypted.length
-    } };
-  } catch { throw mediaFailure('image_upload_failed',stage); }
+      encryptedSize: encrypted.length
+    };
+  } catch { throw mediaFailure(mediaType===1?'image_upload_failed':'document_upload_failed',stage); }
 }
 
 // Download a transient ChatGPT file input. Do not persist the link or forward it to iLink.
 export async function readAttachment(file,deadline=Infinity) {
   try {
-    const { download_url: url, file_id: fileId, mime_type: mime } = file;
-    mediaRequire(typeof fileId === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(fileId));
+    const mime=file.mime_type;
     mediaRequire(mime === undefined || mime === 'image/png' || mime === 'image/jpeg');
-    // Validate the original authority before URL parsing can normalize a port or userinfo.
-    mediaRequire(typeof url === 'string' && url.length <= 8192 && /^[!-~]+$/.test(url) &&
-      /^https:\/\/(?:files|sdmntpr[a-z0-9-]*)\.oaiusercontent\.com\//.test(url) && !/[#\\]/.test(url));
-    const target = new URL(url);
-    mediaRequire(target.pathname !== '/' && target.hostname.split('.')[0].length <= 63);
-    const bytes = await mediaDownload(url, MEDIA_LIMIT,false,deadline);
+    const bytes=await mediaAttachment(file,deadline);
     const mimeType = mediaMime(bytes);
     mediaRequire(mime === undefined || mimeType === mime);
     return { data: bytes.toString('base64'), mimeType };
   } catch { throw mediaFailure('image_attachment_failed'); }
 }
+
+async function mediaAttachment(file,deadline) {
+  const { download_url: url, file_id: fileId } = file;
+  mediaRequire(typeof fileId === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(fileId));
+  // Validate the original authority before URL parsing can normalize a port or userinfo.
+  mediaRequire(typeof url === 'string' && url.length <= 8192 && /^[!-~]+$/.test(url) &&
+    /^https:\/\/(?:files|sdmntpr[a-z0-9-]*)\.oaiusercontent\.com\//.test(url) && !/[#\\]/.test(url));
+  const target = new URL(url);
+  mediaRequire(target.pathname !== '/' && target.hostname.split('.')[0].length <= 63);
+  return mediaDownload(url, MEDIA_LIMIT,false,deadline);
+}
+
+// Shared only inside the Site. Never expose the returned URL, key, or CDN ticket.
+// Unlike pictures, iLink files must always carry an AES key.
+export const mediaTransport = {
+  limit:MEDIA_LIMIT,
+  capture(media) {
+    const descriptor=mediaDescriptor({media});
+    return descriptor?.key ? descriptor : null;
+  },
+  async read({url,key},deadline) {
+    mediaRequire(typeof key==='string' && MEDIA_HEX.test(key) && Date.now()<deadline);
+    const raw=await mediaDownload(mediaURL('download',url),MEDIA_LIMIT+16,false,deadline);
+    const decoder=createDecipheriv('aes-128-ecb',Buffer.from(key,'hex'),null);
+    const plain=Buffer.concat([decoder.update(raw),decoder.final()]);
+    mediaRequire(plain.length>0 && plain.length<=MEDIA_LIMIT);
+    return plain;
+  },
+  attachment:mediaAttachment,
+  async upload(raw,owner,wx,deadline) {
+    const uploaded=await mediaUpload(raw,owner,wx,deadline,3);
+    return uploaded.media;
+  }
+};

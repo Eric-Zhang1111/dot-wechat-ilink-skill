@@ -13,7 +13,7 @@ function parse(raw, message) {
   try { return JSON.parse(raw); } catch { throw new SetupError(message); }
 }
 
-function privateOrigin(site) {
+export function privateOrigin(site) {
   const p = site?.access_policy;
   const user = p?.allowed_users?.[0];
   const empty = v => Array.isArray(v) && v.length === 0;

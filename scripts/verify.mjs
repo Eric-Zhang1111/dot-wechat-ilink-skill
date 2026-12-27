@@ -50,7 +50,7 @@ globalThis.fetch=async(url,init)=>{
 check((await request('/begin',{},'')).status===403,'No anonymous QR');
 check((await request('/begin',{},'me','https://evil.test')).status===403,'Reject cross-origin');
 check((await rpc('server/discover')).result.capabilities.events,'MCP discovery');
-check((await rpc('tools/list')).result.tools.length===11,'Eleven tools including two card-only actions');
+check((await rpc('tools/list')).result.tools.length===14,'Fourteen tools including two card-only actions');
 check((await rpc('events/list')).result.events[0].name===sub.name,'Event discovery');
 check((await rpc('events/subscribe',{...sub,delivery:{...sub.delivery,url:'https://chatgpt.com.example.org/x'}})).error,'Callback allowlist');
 check((await rpc('events/subscribe',sub)).error.code===-32015,'Invalid challenge');
@@ -78,7 +78,8 @@ offline=false;
 check((await request('/tick',{},'')).ok&&(await call('/state')).timer>0,'Timer heartbeat after successful poll');
 check(!JSON.stringify(db.prepare('SELECT * FROM bridge').get()).includes('sensitive'),'Encrypted records');
 check(!JSON.stringify(msgs).includes('sensitive'),'No token leakage');
-const answer=ref=>tool('wechat_reply',{ref,text:'reply',to:'other'});
+check((await tool('wechat_reply',{ref:msgs[0].ref,text:'reply',to:'other'})).isError,'Reject unknown recipient override');
+const answer=ref=>tool('wechat_reply',{ref,text:'reply'});
 await Promise.all([answer(msgs[0].ref),answer(msgs[0].ref)]);
 check(sent===1,'Concurrent replies send once to original owner');
 duplicate=true;await answer(msgs[1].ref);await answer(msgs[1].ref);
