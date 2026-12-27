@@ -111,6 +111,44 @@ try {
   }
   pass('reject invalid base64, mismatched MIME, oversized dimensions and malformed containers');
 
+  network=()=>new Response(Buffer.concat([Buffer.from(jpeg,'base64'),Buffer.alloc(8)]));
+  assert.deepEqual(await readImage(descriptor),block(jpeg,'image/jpeg'));
+  network=()=>new Response(sample);
+  assert.deepEqual(await readImage({...descriptor,key:key.toString('hex')}),block());
+  for (const [stage,data] of [['png',sample.subarray(0,-2)],['dimensions',pixels],['format',Buffer.from('other')],['empty',Buffer.alloc(0)]]) {
+    network=()=>new Response(data);
+    await assert.rejects(readImage(descriptor),e=>e.stage===stage);
+  }
+  network=()=>{ throw Object.assign(new Error('private-fixture'),{name:'TimeoutError'}) };
+  await assert.rejects(readImage(descriptor),e=>e.stage==='timeout');
+  pass('bounded JPEG padding, validated plaintext fallback, diagnostic categories');
+
+  const phoneTrailer=Buffer.from('motion metadata never included');
+  const original=Buffer.from(jpeg,'base64');
+  const wrapped=Buffer.concat([original.subarray(0,2),Buffer.from([255,225,0,8,9,7,255,217,4,2]),original.subarray(2)]);
+  for (const inner of [wrapped,Buffer.from(progressive,'base64'),sample]) {
+    const padded=Buffer.concat([inner,phoneTrailer]);
+    network=()=>new Response(padded);
+    const back=await readImage(descriptor);
+    assert.deepEqual(Buffer.from(back.data,'base64'),inner);
+    await expectFailure(uploadImage({data:padded.toString('base64'),owner:'owner',wx,mimeType:back.mimeType}),'invalid_image');
+  }
+  pass('return the primary phone image only, skipping embedded markers and discarding trailers');
+  const canonical=cdn+'download?encrypted_query_param=xyz%2B%2F%3D';
+  const tried=[];
+  network=(url,opts)=>{
+    tried.push(url);
+    assert.equal(opts.headers['Accept-Encoding'],'identity');
+    assert.equal(opts.cache,'no-store');
+    return url===canonical ? new Response(sample) : new Response(null,{status:400});
+  };
+  assert.deepEqual(await readImage(captureImage(input({encrypt_query_param:'xyz%2B%2F%3D'}))),block());
+  assert.deepEqual(tried,[canonical.replaceAll('%','%25'),canonical]);
+  pass('bounded normalization for previously escaped CDN parameters');
+
+  network=()=>new Response('untrusted parameter private-fixture',{status:400});
+  await assert.rejects(readImage(descriptor,true),e=>e.stage==='http_400_parameter'&&!JSON.stringify(e).includes('private-fixture'));
+  await assert.rejects(readImage(descriptor),e=>e.stage==='http_400');
   const keys = new Set();
   for (const image of [block(),block(jpeg,'image/jpeg'),block(progressive,'image/jpeg')]) {
     const raw = Buffer.from(image.data,'base64');

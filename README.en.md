@@ -20,7 +20,7 @@
 </p>
 
 > [!NOTE]
-> **v1.1.0-preview.2** includes [four experimental features](#preview). These passed offline checks. Real client support still needs verification. [Return to main](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill)
+> **v1.1.0-preview.3** adds [image diagnostics and overnight reminders](#preview). Confirm delivery on your own account. [Return to main](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill)
 
 ## Choose how to receive messages
 
@@ -92,7 +92,9 @@ Ask your original Dot to [upgrade the existing private Site](references/deploy.m
 | Sign-in card | In a compatible MCP Apps private chat, click to request a temporary QR. Basic reception still needs an open Site. |
 | Image messages | Dot can request up to three new JPEG or PNG images per message, each at most 3 MiB. Client vision and attachment support vary. Reply once with text or one image. |
 | Merge short messages | Combine up to six consecutive texts and 3,500 characters within three seconds in the same intake. The optional second poll can add two seconds. |
-| Owner reminders | Save a topic, send a new DM and authorize the specific task in ChatGPT. The bridge attempts delivery only within four hours of the latest eligible DM, at most three attempts per rolling hour across topics. WeChat may reject it sooner. |
+| Owner reminders | Save a topic, send a new DM and authorize the specific task in ChatGPT. The bridge can attempt overnight delivery without a local four-hour cutoff or hourly cap. WeChat can still reject the saved context. |
+
+Read each image before replying, using its own pending ref and index 0 for the first picture. If the original fails, Dot may receive a labeled thumbnail from that same item. Inspect `wechat_status.lastImage` and the safe error stage first. The owner can request `wechat_media_test` with an active binding and image access enabled. It uploads a tiny synthetic PNG to WeChat’s CDN, downloads it and decrypts it. It reads no stored photos and sends no chat message. Check `wechat_status.mediaTest` and then verify a real image separately.
 
 The reminder tool has no scheduler. The cloud receiver only polls WeChat. Scheduled reminders need a separate authorized task. Ordinary replies have no built-in two-per-hour limit. Merging can reduce event count. Platform limits still apply.
 
@@ -107,6 +109,8 @@ For background operation, close all binding pages. Look for two post-close `time
 ## Privacy
 
 Only the bound owner's direct messages to ClawBot are processed. Text is the default. Only eligible images sent after enabling access can be fetched. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
+
+When reminders are enabled, the Site retains the most recent eligible DM context separately in encrypted storage. Changing topics, pausing reception or disconnecting clears it. Send one new DM after enabling or changing topics, resuming or upgrading a Site that already discarded its context. No morning check-in is required while that context remains usable. The bridge keeps the latest 4,096 topic/ID digests per binding to discourage duplicate sends.
 
 Never publish the Site, login QR, callback URLs, credentials or private chat logs. To disconnect, pause polling, stop the ChatGPT subscription and any timer, select **解除绑定** on the private page, and revoke ClawBot in WeChat.
 

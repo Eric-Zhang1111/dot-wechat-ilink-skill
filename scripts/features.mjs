@@ -178,7 +178,7 @@ const entry=await inbox(imageRef);
 assert.equal(entry[0].imageCount,3);assert.equal(downloads,0);
 assert.ok(!JSON.stringify([events,entry,await result('wechat_status')]).includes('fixture-sensitive'));
 assert.ok(events.every(e=>Object.keys(e.data).join()==='ref'&&e.name===event));
-await denied('wechat_image',{ref:imageRef,index:3},'image_unavailable');
+await denied('wechat_image',{ref:imageRef,index:3},'image_index');
 await denied('wechat_image',{ref:imageRef},'identity','someone');
 assert.deepEqual((await tool('wechat_image',{ref:imageRef,index:2})).content,[{type:'image',...pic}]);
 assert.equal(downloads,1);
@@ -192,7 +192,7 @@ assert.equal(attached,1);assert.equal(uploads,1);
 assert.equal(sent.at(-1).item_list[0].type,2);
 assert.equal(sent.at(-1).context_token,'ctx-img');
 await denied('wechat_reply',{ref:imageRef,text:'second'},'not_pending');
-await denied('wechat_image',{ref:imageRef},'image_unavailable');
+await denied('wechat_image',{ref:imageRef},'image_ref');
 passed('file attachment reply, invalid input unlocks ref, successful reply consumes it');
 
 await batch([img('interrupt')]);
@@ -251,3 +251,55 @@ const refill=await batch([dm('overflow','retry later',0,{session_id:'other'})]);
 assert.equal(refill.pending,50);
 assert.equal(cursors[point+2],'c'+(point+1));
 passed('optional follow-up overflow preserves the first batch and cursor');
+
+const originalFetch=globalThis.fetch;
+let loopback;
+globalThis.fetch=async (url,init)=>{
+  if(url.includes('/c2c/upload?')){
+    loopback=Buffer.from(init.body);
+    return new Response(null,{headers:{'x-encrypted-param':'probe'}});
+  }
+  if(url.endsWith('encrypted_query_param=probe'))return new Response(loopback);
+  return originalFetch(url,init);
+};
+const sentBefore=sent.length;
+await denied('wechat_media_test',{},'identity','other');
+await denied('wechat_media_test',{url:'fake'},'invalid');
+const probe=await tool('wechat_media_test');
+assert.equal(JSON.parse(probe.content[0].text).stage,'ok');
+assert.equal(probe.content[1].type,'image');
+assert.notEqual(loopback.toString('base64'),probe.content[1].data);
+assert.equal((await post('/media-test')).stage,'ok');
+assert.equal(sent.length,sentBefore);
+assert.equal((await result('wechat_status')).mediaTest.stage,'ok');
+passed('authenticated fixed-image CDN probe checks encrypted bytes and never sends a message');
+
+await post('/disconnect');
+await rpc('events/subscribe',sub);
+const nextQr=await tool('wechat_bind_begin');
+await tool('wechat_bind_scan',{nonce:nextQr._meta.nonce});
+await post('/settings',opts);
+clock+=10000;
+const both={...photo,image_item:{...photo.image_item,thumb_media:{encrypt_query_param:'thumb'}}};
+await batch([dm('thumb','',0,{item_list:[both]}),img('no-thumb')]);
+const [thumbRef,fullRef]=events.slice(-2).map(e=>e.data.ref);
+globalThis.fetch=async(url,init)=>{
+  if(url.includes('encrypted_query_param=fixture-sensitive'))return new Response('private-error',{status:403});
+  return originalFetch(url,init);
+};
+const smaller=await tool('wechat_image',{ref:thumbRef});
+assert.equal(smaller.content[0].type,'image');assert.match(smaller.content[1].text,/缩略图/);
+assert.deepEqual((await result('wechat_status')).lastImage,{at:clock,stage:'http_403',thumbnail:true});
+await denied('wechat_image',{ref:fullRef},'image_http_403');
+assert.deepEqual((await result('wechat_status')).lastImage,{at:clock,stage:'http_403',thumbnail:false});
+assert.ok(!JSON.stringify(await result('wechat_status')).match(/private-error|fixture-sensitive|cdn\.weixin/));
+passed('safe stage diagnostics and same-item thumbnail fallback');
+globalThis.fetch=originalFetch;
+clock+=12*3600000;
+await post('/settings',{...opts,merge:false});
+assert.equal((await result('wechat_status')).notifications.ready,true);
+for (let i=0;i<5;i++)await result('wechat_notify',{...prompt,id:'next-morning-'+i});
+assert.equal(sent.length,sentBefore+5);
+assert.equal(sent.at(-1).context_token,'ctx-no-thumb');
+await denied('wechat_notify',{...prompt,id:'next-morning-0'},'notify_duplicate');
+passed('Worker preserves overnight context across unrelated settings and allows five distinct reminders');

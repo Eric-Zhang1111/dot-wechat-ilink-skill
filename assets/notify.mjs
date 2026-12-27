@@ -1,5 +1,7 @@
 // One owner's opt-in reminders. The bridge authenticates the UI and filters incoming DMs.
-const noticeHour = 3600000, noticeLimit = 3, noticeCapacity = 4096;
+// Keep the most recent reservations per binding so the encrypted record stays
+// bounded. This is a replay history, not a lifetime limit on reminders.
+const noticeHistory = 4096;
 class NoticeError extends Error {
   constructor(code) { super(code); this.safe = code; }
 }
@@ -12,12 +14,8 @@ function noticeChannel(s) {
   if (s.who && s.login?.owner && s.login.generation && n?.generation === s.login.generation &&
       n.who === s.who && n.owner === s.login.owner) return n;
 }
-function noticeAttempts(n, now) {
-  return n.times.filter(t => t > now - noticeHour);
-}
-
-// Only call from the authenticated owner UI. Saving always requires a fresh DM.
-// Keep replay protection and the rolling quota across disable/re-enable.
+// Only call from the authenticated owner UI. Changing topics requires a fresh
+// DM. Preserve the context on unrelated edits, and history across revocation.
 export function configureNotifications(s, topics, now) {
   if (!Array.isArray(topics) || topics.length > 5 || new Set(topics).size !== topics.length ||
       ![...topics].every(noticeTopic)) throw new NoticeError('notify_topics');
@@ -27,10 +25,14 @@ export function configureNotifications(s, topics, now) {
   if (!n && !topics.length) {
     delete s.notifications;
   } else {
-    n ??= {generation:s.login.generation, owner:s.login.owner, who:s.who, ids:[], times:[]};
-    s.notifications = {...n, topics:[...topics], times:noticeAttempts(n, now)};
-    delete s.notifications.context;
-    delete s.notifications.at;
+    n ??= {generation:s.login.generation, owner:s.login.owner, who:s.who, ids:[], topics:[]};
+    const same = topics.length === n.topics.length && topics.every(t => n.topics.includes(t));
+    s.notifications = {...n, topics:[...topics]};
+    delete s.notifications.times; // Legacy hourly usage, irrelevant after upgrade.
+    if (!same || !topics.length || s.paused) {
+      delete s.notifications.context;
+      delete s.notifications.at;
+    }
   }
   return notificationStatus(s, now);
 }
@@ -39,11 +41,13 @@ export function configureNotifications(s, topics, now) {
 export function noteIncoming(s, context, now) {
   const n = noticeChannel(s);
   if (!n?.topics.length) return;
+  delete n.times;
   if (s.paused || typeof context !== 'string' || !context.trim()) {
     delete n.context;
     delete n.at;
     return;
   }
+  if (!Number.isSafeInteger(now) || now <= 0 || now < (n.at ?? 0)) return;
   n.context = context;
   n.at = now;
 }
@@ -51,11 +55,10 @@ export function noteIncoming(s, context, now) {
 export function notificationStatus(s, now) {
   const n = noticeChannel(s), topics = n ? [...n.topics] : [];
   const enabled = topics.length > 0;
-  // A local cutoff only. The provider may reject this context sooner.
-  const fresh = enabled && !s.paused && n.context && now >= n.at && now < n.at + 4*noticeHour;
-  const remaining = enabled ? Math.max(0, Math.min(noticeCapacity - n.ids.length,
-    noticeLimit - noticeAttempts(n, now).length)) : 0;
-  return {enabled, topics, ready:!!fresh && remaining > 0, expiresAt:fresh ? n.at + 4*noticeHour : 0, remaining};
+  // Locally eligible. Only WeChat can confirm the context is still valid.
+  const ready = enabled && !s.paused && typeof n.context === 'string' && !!n.context.trim() &&
+    Number.isSafeInteger(n.at) && n.at > 0 && now >= n.at;
+  return {enabled, topics, ready};
 }
 
 export async function notify(input, {change, send, now}) {
@@ -70,18 +73,14 @@ export async function notify(input, {change, send, now}) {
     const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))));
     const clientId = 'dot-' + crypto.randomUUID();
     // Reserve before any I/O. Even a crash or ambiguous delivery consumes this ID.
-    // Refuse new IDs at capacity instead of silently evicting replay protection.
     job = await change(s => {
       const at = now(), n = noticeChannel(s);
       if (!n?.topics.length || s.paused) throw new NoticeError('notify_inactive');
       if (!n.topics.includes(topic)) throw new NoticeError('notify_topic');
       if (n.ids.includes(hash)) throw new NoticeError('notify_duplicate');
-      if (n.ids.length >= noticeCapacity) throw new NoticeError('notify_capacity');
-      const status = notificationStatus(s, at);
-      if (!status.expiresAt) throw new NoticeError('notify_context');
-      if (!status.remaining) throw new NoticeError('notify_limit');
-      n.ids.push(hash);
-      n.times = [...noticeAttempts(n, at), at];
+      if (!notificationStatus(s, at).ready) throw new NoticeError('notify_context');
+      n.ids = [...n.ids, hash].slice(-noticeHistory);
+      delete n.times;
       return {login:s.login, context:n.context, clientId};
     });
   } catch (e) {

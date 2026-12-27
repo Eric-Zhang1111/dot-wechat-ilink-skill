@@ -4,7 +4,7 @@ Use only the owner's resources. The templates are public. Keep each deployed Sit
 
 ## Preflight
 
-For `v1.1.0-preview.2`, use the `preview/wechat-features` checkout throughout. Run these offline checks from its root with Node.js 22.13+ before a new deployment or an upgrade.
+For `v1.1.0-preview.3`, use the `preview/wechat-features` checkout throughout. Run these offline checks from its root with Node.js 22.13+ before a new deployment or an upgrade.
 
 ```sh
 node scripts/verify.mjs
@@ -43,11 +43,15 @@ The owner controls **进阶功能** on the private page. Its authenticated `POST
 
 | Setting | Behavior to check with fresh owner input |
 | --- | --- |
-| `images` | Only new messages with a valid timestamp after image opt-in qualify. Read a pending image with `wechat_image(ref,index)`. Index starts at 0 and defaults to 0. Up to three JPEG or PNG images per DM, each at most 3 MiB. Use either `wechat_reply` or `wechat_reply_image(ref,data,mimeType)` once per ref. Alternatively, use `wechat_reply_image(ref,file)` with a [ChatGPT file input](https://developers.openai.com/plugins/reference). Supply just one format. File inputs require a direct, supported HTTPS download URL. Test host attachment support separately. |
+| `images` | Only new messages with a valid timestamp after image opt-in qualify. Before replying, call `wechat_image(ref,index)` with the image's own pending ref and index 0 for its first picture. Do not substitute a later text's ref. The tool may return a labeled thumbnail from that same item if the original fails. Up to three JPEG or PNG images per DM, each at most 3 MiB. Use either `wechat_reply` or `wechat_reply_image(ref,data,mimeType)` once per ref. Alternatively, use `wechat_reply_image(ref,file)` with a [ChatGPT file input](https://developers.openai.com/plugins/reference). Supply just one format. File inputs require a direct, supported HTTPS download URL. Test host attachment support separately. |
 | `merge` | Group adjacent pure texts within three seconds by `create_time_ms`, up to six messages and 3,500 characters. One additional poll may wait up to two seconds. A merged group has one ref and one reply. Handle separate refs individually. |
-| `topics` | Up to five owner-approved topics. After saving or resuming, wait for a new private message. `wechat_notify(topic,id,text)` sends a single text of up to 500 characters to that owner. Give each event a stable ID within its topic. The local four-hour window starts at the message creation timestamp and may outlast upstream eligibility. All topics share three attempts per rolling hour. Never retry an uncertain send. Clearing topics disables reminders. This tool creates no schedule. |
+| `topics` | Up to five owner-approved topics. After first enabling topics, changing the topic set or resuming, wait for a new eligible private message. `wechat_notify(topic,id,text)` sends a single text of up to 500 characters to that owner. Give each event a stable ID within its topic. The bridge has no local context age or hourly send cap. WeChat decides whether to accept the saved context. Never retry an uncertain send. Clearing topics disables reminders. This tool creates no schedule. |
 
 Topic names are 1–32 characters and start with a letter or number. They can also contain spaces, underscores and hyphens. Use an ID of 1–80 ASCII characters, starting with a letter or digit and continuing with letters, digits, `.`, `_`, `:` or `-`. Never change the ID to repeat a send.
+
+An upgrade retains any eligible context still present and the latest 4,096 topic/ID digests. The history rolls forward and includes uncertain attempts. A context deleted by an earlier version cannot be recovered from the inbox. In that case, wait for one new eligible DM. Changing only images or merging preserves the context. Check `wechat_status.notifications.ready` and the requested topic when the separately authorized task runs. A true value cannot guarantee delivery.
+
+For image troubleshooting, use the sanitized `image_<stage>` error and `wechat_status.lastImage` (at, stage, thumbnail). Only when the owner explicitly requests a live media test, confirm an active binding and image opt-in, then run `wechat_media_test`. It uploads a fixed synthetic PNG to WeChat's CDN, downloads it and decrypts it. The test reads no stored photos and sends no chat message. Inspect `wechat_status.mediaTest` for the latest result and verify a real incoming image separately.
 
 See [preview acceptance checks](../docs/verification.md#preview) before reporting any live capability.
 

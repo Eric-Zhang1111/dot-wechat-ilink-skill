@@ -19,7 +19,7 @@ details{margin:16px 0;padding:16px 20px;border:1px solid #dbe6e0;border-radius:1
 #topics{width:100%;cursor:text;margin:7px 0;padding:10px 14px}#features small{display:block;margin:4px 0 10px}#save{margin-top:5px}
 #saved{display:block;margin-top:8px;color:#146349;font-size:14px}#saved.problem{color:#963620}
 @media(max-width:520px){main{padding:23px 14px}header{margin-bottom:19px}.hero{padding:25px 14px}.status{padding:17px 19px}.panel{border-radius:20px}.row b{max-width:65%}}
-</style></head><body><main><header><strong>Dot 微信助手</strong><small>个人私聊 · 1.1.0-preview.2</small></header>
+</style></head><body><main><header><strong>Dot 微信助手</strong><small>个人私聊 · 1.1.0-preview.3</small></header>
 <section class="panel"><div class="hero">
 <svg width="124" height="58" viewBox="0 0 124 58" aria-hidden="true"><rect x="0" y="3" rx="18" width="52" height="52" fill="#103c31"/><circle cx="26" cy="29" r="10" fill="#aff6ce"/><path d="M56 29h12" stroke="#558674" stroke-width="3" stroke-dasharray="3 3"/><rect x="72" y="3" rx="18" width="52" height="52" fill="#19b970"/><path d="M87 18h22a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-12l-8 5v-5h-2a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4" fill="white"/><path d="M91 26h14M91 31h9" stroke="#19a66c" stroke-width="2.5" stroke-linecap="round"/></svg>
 <h1 id="title">连接你的微信</h1><p id="hint" aria-live="polite">正在检查绑定状态…</p>
@@ -39,9 +39,11 @@ details{margin:16px 0;padding:16px 20px;border:1px solid #dbe6e0;border-radius:1
 <small>在同一轮查收中，把 3 秒内的连续文字合成一条，最多 6 条。可能多等 2 秒。不同轮收到的消息仍会分开回复。</small>
 <label><input type="checkbox" id="images">允许 Dot 查看和回复图片</label>
 <small>只处理发给本人的 ClawBot 的私聊图片。开启后，Dot 可按消息读取图片，也能以图片回复。支持 PNG 和 JPEG，每张最多 3 MiB。关闭后清除待处理的图片引用。</small>
+<small id="latestImage"></small><button id="testMedia" hidden>测试微信图片通道</button>
+<small id="mediaCheck" role="status"></small>
 <label for="topics">允许主动提醒的主题</label>
 <input type="text" id="topics" placeholder="留空关闭，例如 日程，科研进度" autocomplete="off" maxlength="170">
-<small>最多 5 个主题，用逗号分隔。保存后发一条新微信，再到 ChatGPT 单独授权具体任务。所有主题合计每小时最多尝试 3 次，只在最近私聊后 4 小时内尝试。微信可能更早拒收。</small>
+<small>最多 5 个主题，用逗号分隔。首次启用或更改主题后，发一条新微信，再到 ChatGPT 授权具体任务。本站不限制提醒间隔或每小时次数。微信仍可能拒收。</small>
 <small id="noticeState"></small>
 <button class="primary" id="save">保存设置</button>
 <span id="saved" role="status" aria-live="polite"></span>
@@ -78,18 +80,28 @@ function showFeatures(s){
   $('merge').checked=!!s.merge;$('images').checked=!!s.images;
   $('topics').value=(n.topics||[]).join('，')
  }
- $('noticeState').textContent=!n.enabled?'主动提醒已关闭':s.paused?'主动提醒已暂停':!n.expiresAt?'请先发一条新私聊来启用提醒':!n.ready?'当前提醒额度已用完':'可尝试提醒至 '+new Date(n.expiresAt).toLocaleTimeString('zh-CN',{hour12:false})+'，剩余 '+n.remaining+' 次';
+ $('noticeState').textContent=!n.enabled?'主动提醒已关闭':s.paused?'主动提醒已暂停':n.ready?'可尝试发送提醒，实际接收以微信为准':'请先发一条新私聊来启用提醒';
+ $('testMedia').hidden=!s.images||s.paused;
+ $('latestImage').textContent=s.lastImage?'最近读图 · '+(s.lastImage.thumbnail?'使用缩略图':s.lastImage.stage==='ok'?'成功':s.lastImage.stage):'';
+ if(!$('testMedia').disabled)$('mediaCheck').textContent=s.mediaTest?testText(s.mediaTest):'';
  $('save').disabled=!!s.paused;
 }
+function testText(r){return r.stage==='ok'?'测试色块上传、下载和解密成功。':'图片测试未通过 · '+r.stage}
+$('testMedia').onclick=async()=>{
+ if(!confirm('将一个固定测试色块上传到微信并下载验证。不会发送聊天消息或读取你的照片。'))return;
+ $('testMedia').disabled=true;$('mediaCheck').textContent='正在测试…';
+ try{$('mediaCheck').textContent=testText(await api('media-test'))}catch{$('mediaCheck').textContent='无法完成图片测试，请检查登录和权限。'}
+ finally{$('testMedia').disabled=false}
+};
 $('save').onclick=async()=>{
  const topics=$('topics').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean);
- if(topics.length&&!confirm('允许 Dot 向本人微信主动发送这些主题的提醒？保存后需要新私聊和单独的任务授权。'))return;
+ if(topics.length&&!confirm('允许 Dot 向本人微信主动发送这些主题的提醒？更改主题后需要新私聊和单独的任务授权。'))return;
  const msg=$('saved');msg.className='';msg.textContent='正在保存…';
  const fields=['save','topics','merge','images'];
  for(const key of fields)$(key).disabled=true;
  try{
   const data=await api('settings',{images:$('images').checked,merge:$('merge').checked,topics});
-  generation++;editing=false;show(data);msg.textContent='设置已保存。'+(topics.length?'请给 ClawBot 发一条新私聊。':'')
+  generation++;editing=false;show(data);msg.textContent='设置已保存。'+(topics.length&&!data.notifications?.ready?'请给 ClawBot 发一条新私聊。':'')
  }catch(e){
   msg.className='problem';msg.textContent=e==='notify_topics'?'请用 1 至 32 个字的主题名，不要重复。可用文字、数字、空格、下划线和短横线。':'设置未保存，请刷新页面后重试。'
  }finally{for(const key of fields)$(key).disabled=false}

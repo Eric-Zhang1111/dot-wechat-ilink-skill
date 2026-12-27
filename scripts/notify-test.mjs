@@ -28,7 +28,7 @@ function fixture() {
 
 const f = fixture();
 f.incoming('before');
-assert.deepEqual(f.status(), {enabled:false, topics:[], ready:false, expiresAt:0, remaining:0});
+assert.deepEqual(f.status(), {enabled:false, topics:[], ready:false});
 assert.ok(!JSON.stringify(f.state).includes('before'));
 await assert.rejects(f.send(), safe('notify_inactive'));
 for (const topics of [null, '喝水', ['a','a'], [' '], ['a '], ['*'], ['a'.repeat(33)],
@@ -43,8 +43,7 @@ assert.equal(f.status().topics.length, 5);
 await assert.rejects(f.send(), safe('notify_context'));
 f.incoming('first');
 f.incoming('newest');
-assert.equal(f.status().expiresAt, start + 4*hour);
-assert.equal(f.status().ready,true);
+assert.deepEqual(f.status(), {enabled:true, topics:['喝水','Walk 1','a-b','c_d','5'], ready:true});
 assert.ok(!JSON.stringify(f.status()).match(/owner|secret|binding|newest/));
 await assert.rejects(f.send({topic:'tampered'}), safe('notify_topic'));
 for (const args of [{id:''},{id:'x'.repeat(81)},{text:' '},{text:'a'.repeat(501)},{text:'a\0b'},
@@ -71,16 +70,42 @@ f.settings(['喝水']);
 await assert.rejects(f.send({id:'fresh'}), safe('notify_context'));
 f.incoming('after');
 await assert.rejects(f.send(), safe('notify_duplicate'));
-assert.equal(f.status().remaining,1);
-await f.send({id:'third'});
-await assert.rejects(f.send({id:'fourth'}),safe('notify_limit'));
-assert.equal(f.status().ready,false);
-f.advance(hour);
-await f.send({id:'fourth'});
-f.advance(3*hour);
-assert.equal(f.status().ready,false);
-await assert.rejects(f.send({id:'late'}),safe('notify_context'));
+for (const id of ['third','fourth','fifth','sixth']) await f.send({id});
+assert.equal(f.sent.length,6);
+assert.equal(f.status().ready,true);
+f.advance(10*hour);
+await f.send({id:'next-morning'});
+assert.equal(f.sent.at(-1).context,'after');
+f.advance(90*24*hour);
+await f.send({id:'long-idle'});
+assert.equal(f.sent.at(-1).context,'after');
 await assert.rejects(f.send(),safe('notify_duplicate'));
+
+// A legacy record can contain a full quota and a context older than 4h. Keep
+// its ID history while dropping the old quota and accepting an eligible send.
+const legacy = fixture();
+legacy.state.notifications = {
+  generation:'binding', owner:'wx-owner', who:'site-owner', topics:['喝水','散步'],
+  at:start - 10*hour, context:'overnight', ids:[f.state.notifications.ids[0]],
+  times:[start-60000,start-30000,start-10000]
+};
+assert.equal(legacy.status().ready,true);
+await assert.rejects(legacy.send(),safe('notify_duplicate'));
+await legacy.send({id:'post-upgrade'});
+assert.equal(legacy.sent.at(-1).context,'overnight');
+assert.ok(!('times' in legacy.state.notifications));
+legacy.settings(['散步','喝水']); // Reorder or change only unrelated UI settings.
+assert.equal(legacy.status().ready,true);
+legacy.incoming('newest');
+noteIncoming(legacy.state,'delayed',start-1);
+await legacy.send({id:'after-edit'});
+assert.equal(legacy.sent.at(-1).context,'newest');
+legacy.settings(['散步']);
+assert.equal(legacy.status().ready,false);
+await assert.rejects(legacy.send(),safe('notify_topic'));
+await assert.rejects(legacy.send({topic:'散步'}),safe('notify_context'));
+legacy.settings(['喝水','散步']);
+await assert.rejects(legacy.send({id:'no-recovery-from-history'}),safe('notify_context'));
 
 const g = fixture();
 g.settings(['喝水']);
@@ -120,7 +145,13 @@ for (const id of ['false','thrown']) {
 assert.equal(attempts,2);
 await assert.rejects(g.send({}, {change:() => {throw Error('private database error');}}),safe('notify_unavailable'));
 assert.equal(g.sent.length,0);
-g.state.notifications.ids = Array(4096).fill('occupied');
-await assert.rejects(g.send(),safe('notify_capacity'));
-assert.equal(g.status().ready,false);
-console.log('OK: opt-in, owner, context, replay, rate, concurrency, redaction and ambiguous sends');
+const reserved = g.state.notifications.ids;
+g.state.notifications.ids = [...Array.from({length:4094},(_,i)=>String(i)), ...reserved];
+await g.send();
+assert.equal(g.state.notifications.ids.length,4096);
+assert.equal(g.state.notifications.ids[0],'1');
+assert.deepEqual(g.state.notifications.ids.slice(-3,-1),reserved);
+assert.equal(g.status().ready,true);
+await assert.rejects(g.send({id:'thrown'}),safe('notify_duplicate'));
+await assert.rejects(g.send(),safe('notify_duplicate'));
+console.log('OK: opt-in, owner, overnight and long idle, no hourly cutoff, migration, bounded replay history, concurrency, redaction and ambiguous sends');

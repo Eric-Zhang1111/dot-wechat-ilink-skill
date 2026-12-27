@@ -18,7 +18,7 @@ try {
       };
       const html=await (await site.fetch(new Request(root+'/'),{})).text();
       if(!html.includes(VER)||!html.includes('进阶功能'))throw Error('page');
-      if((await call('tools/list')).tools.length!==10)throw Error('tools');
+      if((await call('tools/list')).tools.length!==11)throw Error('tools');
       const uri=(await call('resources/list')).resources[0].uri;
       if(!(await call('resources/read',{uri})).contents[0].text.includes('ui/initialize'))throw Error('card');
       const r=new Request(root,{redirect:'error'});
