@@ -19,7 +19,7 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#cloud">云端收信</a> · <a href="#muse">与 Muse 的区别</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="docs/verification.md">测试与排障</a> · <a href="references/deploy.md">部署指南</a>
 </p>
 
-> **[试用 v1.1 预览版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview)**　对话内扫码、图片收发、连发合并、主动提醒已通过离线测试，仍需[真机验收](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/28d2bb9f15477ae99eba0072a41e2103373522ad/docs/verification.md#preview)。下方安装指令使用主分支。
+> **[试用 v1.1 预览版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview)**　支持扫码卡片、图片、连发合并和隔夜提醒。微信来图已实测读取，回图和隔夜送达仍需[真机验收](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/8d738cacc17a27b21b2d734b4f41e7a737022cca/docs/verification.md#preview)。下方安装指令使用主分支。
 
 ## 选一种接入方式
 
@@ -91,7 +91,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill
 
 - 已经能收发的 0.1.1 和 1.0.0 站点可以直接加装云端收信器，绑定仍有效时无需重扫。
 - 进阶安装使用当前主分支。v1.0.0 发布压缩包早于后台兼容性修复。
-- [v1.1.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview) 包含自动出码和扫码卡片。图片、合并和提醒默认关闭，需升级私有站点后在「进阶功能」中启用。已有绑定和收信器可以保留。
+- [v1.1.0-preview.3](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview) 包含自动出码和扫码卡片。已移除提醒的本地 4 小时窗口和每小时 3 次上限，微信仍可能拒收。图片、合并和提醒默认关闭，需升级私有站点后在「进阶功能」中启用。已有绑定和收信器可以保留。
 
 </details>
 

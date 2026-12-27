@@ -19,7 +19,7 @@
   <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#cloud">Cloud receiver</a> · <a href="#muse">Muse comparison</a> · <a href="#verification">Verification</a> · <a href="references/deploy.md">Deployment</a> · <a href="SECURITY.md">Security</a>
 </p>
 
-> **[Try the v1.1 preview](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview)** for in-chat QR sign-in, image messages, text grouping and opt-in reminders. Offline tests passed. [Live checks](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/28d2bb9f15477ae99eba0072a41e2103373522ad/docs/verification.md#preview) are pending. The setup below uses main.
+> **[Try the v1.1 preview](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview)** for in-chat QR sign-in, image messages, text grouping and opt-in reminders. The bridge has read a full-size incoming photo. [Live checks](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/8d738cacc17a27b21b2d734b4f41e7a737022cca/docs/verification.md#preview) for outbound images and overnight delivery are pending. The setup below uses main.
 
 ## Choose how to receive messages
 
@@ -78,7 +78,7 @@ WeChat iLink expects a client to keep requesting new messages. The [Muse integra
 
 Here, the private Site polls WeChat when prompted by the open page or by your cloud receiver. The receiver starts a round of sequential checks every minute. Once the Site receives a message, it uses [MCP Events](https://developers.openai.com/plugins/build/mcp-events) to notify Dot. Dot reads only the matching text and replies in the original chat. Empty polls require no model calls. Polling frequency and task quotas are independent. This project places no two-per-hour cap on ordinary replies. Grouping messages in the preview can reduce event count. Platform limits still apply.
 
-Use the current branch for the receiver. The v1.0.0 archive predates the runtime compatibility fix. [v1.1.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview) retains automatic QR generation on a subscribed, unbound private page. Images, text grouping and reminders are disabled until the owner turns them on after upgrading the Site.
+Use the current branch for the receiver. The v1.0.0 archive predates the runtime compatibility fix. [v1.1.0-preview.3](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview) retains automatic QR generation on a subscribed, unbound private page. Images, text grouping and reminders start disabled. This preview removes the four-hour cutoff and three-attempt hourly limit for reminders. WeChat can still reject delivery.
 
 ## Verification
 

@@ -2,6 +2,12 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## [1.1.0-preview.3](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview) · 隔夜提醒与图片诊断
+
+- 移除主动提醒的本地 4 小时窗口和每小时 3 次上限，保留本人授权、主题限制和重复发送保护。是否送达仍取决于具体任务和微信。
+- 改进手机照片读取，增加分阶段错误信息和缩略图回退。已在真实私聊读取到原图。测试图上传后直接回读仍可能返回 HTTP 400，回图需要单独验收。
+- 已通过 14 组离线集成测试。[查看预览版测试说明](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/8d738cacc17a27b21b2d734b4f41e7a737022cca/docs/verification.md#preview)。主分支仍使用原有文字收发版本。
+
 ## [1.1.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview) · 独立预览分支
 
 - 新增对话内扫码卡片，私有页面可继续用于绑定和额外验证。
