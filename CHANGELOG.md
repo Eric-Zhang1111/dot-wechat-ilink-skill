@@ -2,11 +2,26 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## [v1.1.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.1.0) · 2026-12-27
+
+### 本次更新
+
+- 支持微信私聊看图、按原消息回图、连续短句合并和指定主题的主动提醒。三项进阶设置默认关闭。文字与图片共用一次回复机会。
+- 提醒只发给本人。移除项目原有的 4 小时窗口和每小时 3 次上限。仍需在 ChatGPT 授权具体任务，微信可能拒绝过期的会话。
+- 基础安装会一并检查来信订阅。支持的客户端可以试用对话内扫码卡片。需要关页后继续收信时，可选用自己账号下的 Cloudflare Worker。
+- 私有页和 `wechat_status` 分别记录最近一次文字回复、图片回复和主动提醒的时间与结果。遇到矛盾回执或发送超时，不自动重发。自测图上传和回读分开报告。
+
+### 实测与升级
+
+在一个真实账号上读取了微信原图并完成连发合并。收件人确认收到主动提醒，且能打开 Dot 回复的图片。回图和对话内扫码仍为实验功能，隔夜送达待验证。固定测试图上传后立即回读可能返回 HTTP 400，[请单独核对实际回图](docs/verification.md#outbound)。
+
+[原地升级](references/deploy.md#existing-installations)会沿用已有站点、绑定、数据库、密钥、订阅和收信器。绑定有效时无需重扫。旧版本的发送总数不会拆分为各类记录。
+
 ## [1.1.0-preview.3](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview) · 隔夜提醒与图片诊断
 
 - 移除主动提醒的本地 4 小时窗口和每小时 3 次上限，保留本人授权、主题限制和重复发送保护。是否送达仍取决于具体任务和微信。
 - 改进手机照片读取，增加分阶段错误信息和缩略图回退。已在真实私聊读取到原图。测试图上传后直接回读仍可能返回 HTTP 400，回图需要单独验收。
-- 已通过 14 组离线集成测试。[查看预览版测试说明](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/8d738cacc17a27b21b2d734b4f41e7a737022cca/docs/verification.md#preview)。主分支仍使用原有文字收发版本。
+- 已通过 14 组离线集成测试。[查看预览版测试说明](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/8d738cacc17a27b21b2d734b4f41e7a737022cca/docs/verification.md#preview)。预览期间主分支仍使用原有文字收发版本。
 
 ## [1.1.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/wechat-features#preview) · 独立预览分支
 

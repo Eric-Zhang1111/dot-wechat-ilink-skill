@@ -1,0 +1,12 @@
+// Run every dependency-free suite against isolated state and mock providers.
+// Add --runtime when workerd and esbuild are available on PATH.
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+const suites=['verify','lifecycle','onboarding','timer-pump','cloud-setup-test',
+  'inline-test','media-test','notify-test','features'];
+if(process.argv.includes('--runtime'))suites.push('site-runtime','timer-runtime');
+for(const suite of suites){
+  console.log('\n# '+suite);
+  execFileSync(process.execPath,[fileURLToPath(new URL('./'+suite+'.mjs',import.meta.url))],{stdio:'inherit'});
+}
+console.log('\nPassed '+suites.length+' suites.');

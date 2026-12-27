@@ -1,4 +1,5 @@
 // No network access, no real user data. Node.js 22.13+.
+import {bundle} from './bundle.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -6,7 +7,7 @@ import {createHmac} from 'node:crypto';
 const asset=p=>readFileSync(new URL('../assets/'+p,import.meta.url),'utf8');
 const page=asset('page.html');
 new Function(page.split('<script>')[1].split('</script>')[0]);
-const src=asset('bridge.mjs')+'\nconst PAGE='+JSON.stringify(page)+';\n'+asset('qr.mjs');
+const src=bundle();
 const worker=(await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))).default;
 const db=new DatabaseSync(':memory:');db.exec(asset('schema.sql'));
 const env={BRIDGE_KEY:Buffer.alloc(32,7).toString('base64'),DB:{prepare(sql){
@@ -49,14 +50,15 @@ globalThis.fetch=async(url,init)=>{
 check((await request('/begin',{},'')).status===403,'No anonymous QR');
 check((await request('/begin',{},'me','https://evil.test')).status===403,'Reject cross-origin');
 check((await rpc('server/discover')).result.capabilities.events,'MCP discovery');
-check((await rpc('tools/list')).result.tools.length===4,'Four tools');
+check((await rpc('tools/list')).result.tools.length===11,'Eleven tools including two card-only actions');
 check((await rpc('events/list')).result.events[0].name===sub.name,'Event discovery');
 check((await rpc('events/subscribe',{...sub,delivery:{...sub.delivery,url:'https://chatgpt.com.example.org/x'}})).error,'Callback allowlist');
 check((await rpc('events/subscribe',sub)).error.code===-32015,'Invalid challenge');
 challengeOK=true;
 let subscription=await rpc('events/subscribe',sub);
 check(subscription.result?.id&&subscription.result.id===(await rpc('events/subscribe',sub)).result.id,'Signed verification and renewal');
-const {nonce,img}=await call('/begin');check(img.startsWith('data:image/svg+xml;base64,'),'QR rendered without external image service');
+const {nonce,img}=await call('/begin',{auto:true});check(img.startsWith('data:image/svg+xml;base64,'),'QR rendered without external image service');
+assert.equal((await call('/begin',{auto:true})).error,'qr_active');
 check((await call('/scan',{nonce:'wrong'})).error==='stale','Stale QR rejected');
 check((await call('/scan',{nonce})).status==='confirmed','Owner binding');
 check((await call('/state',{},'somebody')).error==='identity','Other visitor denied');
@@ -82,6 +84,10 @@ check(sent===1,'Concurrent replies send once to original owner');
 duplicate=true;await answer(msgs[1].ref);await answer(msgs[1].ref);
 check(sent===2&&(await call('/state')).uncertain===1,'Ambiguous sends held');
 await call('/pause');check((await call('/poll')).idle,'Pause');
+const beforeIdle=await call('/state'), idleRevision=db.prepare('SELECT rev FROM bridge').get().rev;
+assert.deepEqual(await call('/tick',{},''),{ok:true,idle:true});
+assert.equal((await call('/state')).timer,beforeIdle.timer);
+assert.equal(db.prepare('SELECT rev FROM bridge').get().rev,idleRevision);
 await call('/resume');await rpc('events/unsubscribe',sub);
 check(!(await call('/state')).subscribed,'Unsubscribe');
 await call('/disconnect');check(!(await call('/state')).bound,'Erase binding');
@@ -106,6 +112,7 @@ globalThis.fetch=async (url,opts)=>{
  if(sequence&&url.includes('getupdates'))return Response.json({msgs:[{...msg,message_id:'recent-'+sequence}]});
  return mainFetch(url,opts)
 };
+assert.equal((await call('/begin',{auto:true})).error,'subscription_required');
 const fresh=await call('/begin');await call('/scan',{nonce:fresh.nonce});await call('/poll');
 check((await call('/state')).pending===2,'Existing private inbox restored before subscribing');
 const denied=await rpc('events/subscribe',{...nextSub,delivery:{...nextSub.delivery,url:'https://connectors.api.openai.com.example.org/never-echo-this'}});

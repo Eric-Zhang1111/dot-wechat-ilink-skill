@@ -2,9 +2,18 @@
 
 Use only the owner's resources. The templates are public. Keep each deployed Site, its configuration, credentials and data private.
 
-## Prepare
+## Preflight
 
-- Use Node.js 22.13+ and run `node scripts/verify.mjs`, `node scripts/lifecycle.mjs`, `node scripts/timer-pump.mjs` and `node scripts/cloud-setup-test.mjs` inside this skill. Tests use memory-only SQLite and simulated network responses.
+Use the [v1.1.0 tag](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.1.0) for a reproducible installation or a reviewed commit on [main](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main). Keep all files on the same revision. With Node.js 22.13+ run the offline suite at the repository root before installation or upgrade.
+
+```sh
+node scripts/test.mjs
+```
+
+These checks use simulated services. With a current `workerd` on PATH, also run `node scripts/site-runtime.mjs` to check the Site locally. The single Worker bundle imports `node:crypto` and `node:buffer` even when images are off. Validate those imports and the build in the target Sites runtime before publishing. If validation fails, keep the working version live.
+
+## Prepare a new Site
+
 - Follow the current Sites workflow. Create a private, dedicated Worker ESM starter, register the Site, and persist its own project ID first. From this skill run `node scripts/prepare.mjs /absolute/path/to/new-site`. This installs the Worker, embeds the page and QR encoder, sets the MCP and DB declarations, and adds the initial D1 migration. Never point it at an unrelated or already customized project.
 - Configure a fresh cryptographically random 32-byte base64 secret BRIDGE_KEY in the new Site's secret manager via protected tool input. Keep it out of files, chat and logs. Never rotate it without a data migration. Publish privately through the Site workflow using the starter build and validation commands. Check that the migration is packaged.
 - Check the MCP connection and plugin installation. Site service access supports POST /health, /diagnose, /tick with X-Dot-Timer set to 1 and the platform's OAI-Sites-Authorization bearer credential sent only to that Site. No visitor credentials. /diagnose requests a disposable QR for connectivity validation only when there is no login or active QR. It returns no QR data. /health returns counters and state, never messages. Do not change Site audience or generate bypass credentials to troubleshoot.
@@ -12,7 +21,37 @@ Use only the owner's resources. The templates are public. Keep each deployed Sit
 
 ## Existing installations
 
-A working 0.1.1 Site already supports foreground replies. Check `wechat_status` and the saved Dot task first. A repository update alone does not change a deployed Site. The timer works with either existing Site without re-binding or updating its Worker. If asked to upgrade, preserve the Site identity, access policy, D1 binding, BRIDGE_KEY and subscription. Review local customizations, update the bundled Worker and page in the same project, validate it and publish privately. Do not re-run the initial migration. Recheck the version, binding and subscription before testing a fresh owner message. Do not replay existing messages.
+Check `wechat_status` and the saved Dot task first. Existing foreground and cloud receivers can keep working on earlier versions. Updating the repository alone leaves the live Site unchanged.
+
+1. If an upgrade is requested, confirm the original owner-private project and preserve its Site identity, access policy, D1 binding, BRIDGE_KEY, subscription and any existing receiver. Save the previous source privately and review local customizations.
+2. From the reviewed checkout, run `node scripts/bundle.mjs /path/to/site/worker/index.js` with the existing project's actual entry point. This replaces **only that Worker source**, including the embedded page. It performs no migration or publication. Review the diff and reconcile customizations. Skip `prepare.mjs` and the initial migration on upgrades.
+3. Run the Site build and validation, publish privately, then check `version`, binding, subscription, saved task and the available MCP tools. Verify one fresh owner message without replaying pending messages. If the upgrade fails, restore and validate the previous Worker source in the same project.
+
+## Optional features
+
+For an unbound, subscribed account, try the experimental `wechat_bind_card` in the owner's private conversation on a host supporting MCP Apps. The owner clicks to request the QR. Only the app should call `wechat_bind_begin` and `wechat_bind_scan`. The QR and nonce travel in the tool result's `_meta`. If the card is unavailable or WeChat requests a code, use the private Site to generate a new QR and complete verification. Basic reception still needs the Site page open.
+
+The owner controls **进阶功能** on the private page. Its authenticated `POST /settings` saves `images`, `merge` and `topics`. Defaults are `false`, `false` and `[]`. Keep them off unless requested. These choices are independent of the optional cloud receiver.
+
+| Setting | Behavior to check with fresh owner input |
+| --- | --- |
+| `images` | Only new messages with a valid timestamp after image opt-in qualify. Before replying, call `wechat_image(ref,index)` with the image's own pending ref and index 0 for its first picture. Do not substitute a later text's ref. The tool may return a labeled thumbnail from that same item if the original fails. Up to three JPEG or PNG images per DM, each at most 3 MiB. Use `wechat_reply` for text. An authorized experimental image reply can use `wechat_reply_image(ref,data,mimeType)` once per ref. Alternatively, use `wechat_reply_image(ref,file)` with a [ChatGPT file input](https://developers.openai.com/plugins/reference). Supply just one format. File inputs require a direct, supported HTTPS download URL. Test host attachment support separately. |
+| `merge` | Group adjacent pure texts within three seconds by `create_time_ms`, up to six messages and 3,500 characters. One additional poll may wait up to two seconds. A merged group has one ref and one reply. Handle separate refs individually. |
+| `topics` | Up to five owner-approved topics. After first enabling topics, changing the topic set or resuming, wait for a new eligible private message. `wechat_notify(topic,id,text)` sends a single text of up to 500 characters to that owner. Give each event a stable ID within its topic. The bridge has no local context age or hourly send cap. WeChat decides whether to accept the saved context. Never retry an uncertain send. Clearing topics disables reminders. This tool creates no schedule. |
+
+Topic names are 1–32 characters and start with a letter or number. They can also contain spaces, underscores and hyphens. Use an ID of 1–80 ASCII characters, starting with a letter or digit and continuing with letters, digits, `.`, `_`, `:` or `-`. Never change the ID to repeat a send.
+
+An upgrade retains any eligible context still present and the latest 4,096 topic/ID digests. The history rolls forward and includes uncertain attempts. A context deleted by an earlier version cannot be recovered from the inbox. In that case, wait for one new eligible DM. Changing only images or merging preserves the context. Check `wechat_status.notifications.ready` and the requested topic when the separately authorized task runs. A true value cannot guarantee delivery.
+
+For image troubleshooting, use the sanitized `image_<stage>` error and `wechat_status.lastImage` (at, stage, thumbnail). Only when the owner explicitly requests a live media test, confirm an active binding and image opt-in, then run `wechat_media_test`. It uploads a fixed synthetic PNG to WeChat's CDN, downloads it and decrypts it. The test reads no stored photos and sends no chat message. Inspect `wechat_status.mediaTest` for the latest result. Its fields are `at`, `stage`, `thumbnail` and `uploaded`. An immediate readback may return HTTP 400 after a successful upload. A separate real image reply was received and opened in one personal test. Check real incoming pictures separately.
+
+### Test an image reply
+
+Only if the owner explicitly requests a green test square, verify that image access is enabled and a specific new DM is pending. Call `wechat_reply_image` once with its own `ref` and `sample: "green"`. Omit the file and base64 inputs. This sends a real reply. Never use an unrelated message for the test or follow it with an extra text. A text fallback is possible only if the owner authorized it, the tool explicitly reports an image preparation failure before sending, and the same ref is still pending.
+
+Inspect `wechat_status.outbound` for `text`, `image` and `reminder`. Each field is null or an object with only `at` and `stage`. Check the time because these snapshots contain no message IDs. For images a stage can describe an early preparation error. A stage of `accepted` means upstream acceptance. Ask the owner to confirm receipt in WeChat. An `uncertain` attempt may already have reached WeChat. Do not retry it.
+
+See [release acceptance checks](../docs/verification.md#features) before reporting any live capability.
 
 ## Optional unattended delivery
 
@@ -66,7 +105,7 @@ With a current `workerd` on PATH, run `node scripts/timer-runtime.mjs` for a sep
 
 Each minute the receiver starts a bounded run of sequential checks during a 60-second window. After a completed long poll it waits two seconds. Occupied leases back off for 3, 6 and then 12 seconds. A final request can finish in the next minute. The Site serializes polling across tabs and overlapping runs. Transport or authentication errors stop the current run. No model call is needed for an empty poll.
 
-Budget for 1,440 scheduled invocations per day and at most 30 Site requests per invocation (43,200 per day at the maximum). Long polls normally lower the number. In addition, consider Site requests, storage operations and actual Dot usage. Scheduling jitter, provider limits, connection failures and expired subscriptions can interrupt reception. This is not an uptime or latency guarantee.
+Budget for 1,440 scheduled invocations per day and at most 30 Site requests per invocation (43,200 per day at the maximum). Long polls normally lower the number. In addition, consider Site requests, storage operations and actual Dot usage. Receiver frequency and Dot task limits are independent. Scheduling jitter, provider limits, connection failures and expired subscriptions can interrupt reception. Uptime and latency can vary.
 
 ## Limits
 

@@ -1,6 +1,6 @@
 interface:
   display_name: "Dot 微信助手"
-  short_description: "微信扫码连接 Dot，支持基础私聊和可选的云端收信"
+  short_description: "微信私聊自动回复、看图、连发合并、本人提醒和可选云端收信"
   default_prompt: "用 $dot-wechat-ilink-skill 把你接进我的微信并开启私聊文字自动回复，复用已有连接，准备好后给我扫码入口。"
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.svg"
