@@ -1,0 +1,6 @@
+interface:
+  display_name: "Dot 微信助手"
+  short_description: "通过微信扫码关联已有的 ChatGPT Dot，检查收信和回复状态"
+  default_prompt: "用 $dot-wechat-ilink-skill 帮我把现有的 Dot 接到个人微信并验证双向消息。"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"

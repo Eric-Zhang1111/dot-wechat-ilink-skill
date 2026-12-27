@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dot 微信助手</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142923;background:#f2f6f4;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:820px;margin:auto;padding:40px 22px}header,.row,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:30px}header strong{font-size:20px;letter-spacing:-.5px}small,footer{font-size:14px;color:#50635a}
+.panel{background:white;border-radius:24px;border:1px solid #dbe6e0;box-shadow:0 12px 45px #11352606;overflow:hidden}
+.hero{text-align:center;padding:34px 24px 30px;background:radial-gradient(ellipse at top,#e2f8ec,white 71%)}
+h1{font-size:clamp(25px,4vw,33px);margin:10px 0 6px;letter-spacing:-.8px;line-height:1.35}
+h2{font-size:18px;margin:0 0 10px}p{margin:6px auto 15px;max-width:490px;color:#4f645b}
+button,input{font:inherit;min-height:46px;padding:10px 22px;border-radius:14px;border:1px solid #d7e1db;background:white;color:#1c4939;cursor:pointer}button:active{transform:translateY(1px)}button:disabled{opacity:.55;cursor:wait}
+.primary{background:#11664b;color:white;border:none;min-width:186px;font-weight:600}#qr{display:block;margin:8px auto;width:min(244px,100%);aspect-ratio:1;object-fit:contain;border:1px solid #dae9e2;border-radius:14px}
+[hidden]{display:none!important}.status{border-top:1px solid #e4eee9;padding:20px 28px 24px}.row{padding:9px 0}.row b{font-size:15px;text-align:right;font-weight:550;color:#406153}
+#alert{color:#963620;margin-top:14px}.line{flex-wrap:wrap;justify-content:center}#clear{color:#983624}
+details{margin:16px 0;padding:16px 20px;border:1px solid #dbe6e0;border-radius:16px;background:#ffffff99}summary{cursor:pointer;font-weight:600}details p{margin:10px 0;max-width:none}footer{padding:0 5px}.mono{font-variant-numeric:tabular-nums}
+@media(max-width:520px){main{padding:23px 14px}header{margin-bottom:19px}.hero{padding:25px 14px}.status{padding:17px 19px}.panel{border-radius:20px}.row b{max-width:65%}}
+</style></head><body><main><header><strong>Dot 微信助手</strong><small>个人私聊 · 测试版</small></header>
+<section class="panel"><div class="hero">
+<svg width="124" height="58" viewBox="0 0 124 58" aria-hidden="true"><rect x="0" y="3" rx="18" width="52" height="52" fill="#103c31"/><circle cx="26" cy="29" r="10" fill="#aff6ce"/><path d="M56 29h12" stroke="#558674" stroke-width="3" stroke-dasharray="3 3"/><rect x="72" y="3" rx="18" width="52" height="52" fill="#19b970"/><path d="M87 18h22a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-12l-8 5v-5h-2a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4" fill="white"/><path d="M91 26h14M91 31h9" stroke="#19a66c" stroke-width="2.5" stroke-linecap="round"/></svg>
+<h1 id="title">连接你的微信</h1><p id="hint" aria-live="polite">正在检查绑定状态…</p>
+<img id="qr" alt="仅限本人扫描的微信登录二维码" hidden>
+<div class="line" id="verify" hidden><input id="code" maxlength="12" inputmode="numeric" placeholder="微信确认码" autocomplete="one-time-code"><button id="submit">确认</button></div>
+<div class="line"><button id="start" class="primary" hidden>生成微信二维码</button><button id="pause" hidden>暂停收信</button><button id="clear" hidden>解除绑定</button></div>
+<div id="alert" role="alert"></div></div>
+<div class="status"><h2>连接状态</h2>
+<div class="row"><span>微信 ClawBot</span><b id="binding">检查中</b></div>
+<div class="row"><span>Dot 自动回复</span><b id="sub">检查中</b></div>
+<div class="row"><span>收信方式</span><b id="mode">页面保持打开</b></div>
+<div class="row"><span>上次收信检查</span><b id="time" class="mono">尚未检查</b></div>
+<div class="row"><span>消息记录</span><b id="stats" class="mono">暂无</b></div></div></section>
+<details open><summary>如何让 Dot 自动回复？</summary><p>在你常用的 Dot 对话中连接「Dot 微信助手」，发送下面这段话。出现订阅确认时，请核对权限。</p><p id="prompt">请订阅「Dot 微信助手」的 wechat.message.received 事件。每次把事件的 ref 传给 wechat_inbox，只读对应的私聊文字，按原消息用 wechat_reply 回复一次。只进行普通文字问答。涉及私密资料、授权或对外操作时，请我回 ChatGPT 确认。</p><button id="copy">复制订阅指令</button></details>
+<details><summary>隐私与使用限制</summary><p>仅处理你发给 ClawBot 的私聊文字。登录凭据与待回复内容加密存放在私有站点中。收到发送确认后删除正文，未回复内容在 24 小时后不再可读，下次写入时清理。解除绑定会清除桥接数据，请同时在微信和 ChatGPT 撤销授权。</p><p>关闭页面或手机休眠可能中断收信。没有后台定时服务时，可在 Dot 里要求手动查收。若有其他程序在使用同一 ClawBot，请先停止它。</p></details>
+<footer>个人项目，与微信和 OpenAI 无隶属关系。请勿转发二维码或公开本站。</footer>
+</main>
+<script>
+const $=x=>document.getElementById(x),delay=n=>new Promise(r=>setTimeout(r,n));
+let generation=0,nonce='',polling=false,live=false;
+const errors={expired:'微信登录已过期，请解除绑定后重新扫码。',stale:'二维码已过期，请重新生成。',busy:'上一项操作还在进行，稍后再试。',host:'微信要求更换登录地址，安全检查未通过。',network:'暂时无法连接微信，请稍后重试。',qr:'微信没有返回可用二维码，请重试。',wechat_rejected:'微信未接受请求，请检查 ClawBot 可用性。',missing_owner:'微信没有返回本人身份，已停止绑定。',identity:'请使用原来的 ChatGPT 账号。',full:'待回复消息已满，请先让 Dot 查收。',timeout:'微信响应超时，请稍后重试。'};
+function warn(e){$('alert').textContent=e?(errors[e]||'暂时无法完成操作，请稍后重试。错误代码 '+e):''}
+async function api(path,data={}){
+ const r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Dot-UI':'1'},body:JSON.stringify(data)});
+ const o=await r.json().catch(()=>({}));if(!r.ok||!Object.keys(o).length)throw o.error||'HTTP '+r.status;return o
+}
+function hideQR(){$('qr').hidden=true;$('qr').removeAttribute('src');$('verify').hidden=true;$('code').value=''}
+function show(s){
+ live=s.bound&&!s.paused;$('binding').textContent=s.bound?'已绑定':'未绑定';$('sub').textContent=s.subscribed?'事件已订阅':'等待订阅';
+ $('mode').textContent=s.paused?'已暂停':s.timer&&s.poll&&Date.now()-s.timer<130000?'后台最近有响应':'页面保持打开';
+ $('time').textContent=s.poll?new Date(s.poll).toLocaleTimeString('zh-CN',{hour12:false}):'尚未检查';
+ $('stats').textContent='待回复 '+s.pending+' · 已发送 '+s.sent+(s.uncertain?' · 待核对 '+s.uncertain:'');
+ $('start').hidden=s.bound;$('pause').hidden=$('clear').hidden=!s.bound;$('pause').textContent=s.paused?'继续收信':'暂停收信';
+ if(s.bound){hideQR();$('title').textContent=s.paused?'已暂停收信':'微信已绑定';$('hint').textContent=s.paused?'恢复后才会继续查收。':s.subscribed?(s.timer&&s.poll&&Date.now()-s.timer<130000?'后台最近已完成收信检查。请在微信 ClawBot 里发一句「你好」。':'保持此页打开，在微信 ClawBot 里发一句「你好」。'):'请在下方复制订阅指令，发给自己的 Dot。'}
+ else{$('title').textContent='连接你的微信';$('hint').textContent='用微信扫一扫绑定 ClawBot，和你已有的 Dot 聊天。'}
+ warn(s.error||(s.delivery&&!(s.delivery>=200&&s.delivery<300)?'回调 '+s.delivery:null));
+ if(live&&!polling)loop()
+}
+async function loop(){polling=true;while(live){const g=generation;try{const s=await api('poll');if(g===generation)show(s);await delay(s.error?9000:s.idle?4000:1400)}catch(e){warn(e);await delay(8000)}}polling=false}
+async function state(){try{show(await api('state'))}catch(e){warn(e);$('hint').textContent='请确认已使用站点所有者账号登录。';$('start').hidden=false;$('start').textContent='重新检查';$('start').onclick=()=>location.reload()}}
+async function watch(g,code){
+ while(g===generation){
+  let s;try{s=await api('scan',{nonce,code});code=''}catch(e){if(g!==generation)return;if(e==='timeout'){await delay(1200);continue}hideQR();warn(e);return}
+  if(g!==generation)return;
+  if(s.status==='confirmed'){hideQR();await state();return}
+  if(s.status==='code'){$('verify').hidden=false;$('hint').textContent='请填写微信显示的确认码。';return}
+  if(s.status!=='wait'&&s.status!=='scaned'&&s.status!=='scanned'){hideQR();$('hint').textContent=s.status==='manual'?'请先在微信内完成验证，再重新生成。':'二维码已失效，请重新生成。';return}
+  if(s.status!=='wait')$('hint').textContent='已扫码，请在微信中确认。';await delay(1300)
+ }
+}
+$('submit').onclick=()=>{const code=$('code').value.trim();if(!code)return;$('verify').hidden=true;$('code').value='';watch(++generation,code)};
+$('start').onclick=async()=>{const g=++generation;hideQR();warn();$('start').disabled=true;$('hint').textContent='正在向微信申请二维码…';
+try{const r=await api('begin');nonce=r.nonce;$('qr').src=r.img;$('qr').hidden=false;$('start').textContent='换一个二维码';$('hint').textContent='请用本人微信扫码并确认。二维码仅本次有效。';watch(g)}catch(e){warn(e);$('hint').textContent='未完成绑定。'}finally{$('start').disabled=false}};
+$('pause').onclick=async()=>{generation++;try{show(await api(live?'pause':'resume'))}catch(e){warn(e)}};
+$('clear').onclick=async()=>{if(confirm('删除微信登录信息、订阅和所有待回复消息？已发出的消息无法撤回。')){generation++;try{show(await api('disconnect'))}catch(e){warn(e)}}};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('prompt').textContent);$('copy').textContent='已复制'}catch{$('copy').textContent='请长按上方文字复制'}};
+state();
+</script></body></html>

@@ -1,0 +1,13 @@
+.env*
+.dev.vars*
+.wrangler/
+.openai/
+dist/
+node_modules/
+*.sqlite*
+*.log
+*.pem
+*.key
+*.tar.gz
+session.json
+.DS_Store
