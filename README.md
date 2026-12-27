@@ -16,41 +16,84 @@
 </p>
 
 <p align="center">
-  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="docs/verification.md">测试与排障</a> · <a href="references/deploy.md">部署指南</a>
+  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#cloud">云端收信</a> · <a href="#muse">与 Muse 的区别</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="docs/verification.md">测试与排障</a> · <a href="references/deploy.md">部署指南</a>
 </p>
 
-## 快速开始
+## 选一种接入方式
 
-把下面这句话发给你常用的 **Dot**，安装和订阅一次完成。
+两种方式都由你常用的 **ChatGPT Dot** 回复。先试用选基础接入，想在关掉页面后继续聊天就选进阶版。
+
+| | [基础接入](#basic) | [进阶 · 云端收信](#cloud) |
+| --- | --- | --- |
+| 关闭绑定页后 | 可以让 Dot 手动查收 | 自动查收 |
+| 谁发起查收 | 打开的绑定页 | 你自己账号下的 Cloudflare Worker |
+| Dot 帮你部署 | 个人私有站点和来信订阅 | 同一套私有站点和订阅，另加专属收信器 |
+| 你需要做的 | 确认插件权限、微信扫码 | 另需授权 Cloudflare 和站点服务凭据存储 |
+
+微信需支持 ClawBot。ChatGPT 需提供私有 Sites、插件和 MCP Events。**任选下面一段发给目标 Dot 即可**，无需再发一段订阅指令。
+
+<a id="basic"></a>
+
+## 基础接入
 
 ```text
-请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill 把你接进我的微信，开启私聊文字自动回复，复用已有连接，需要我授权或扫码时再叫我。
+帮我安装 dot-wechat-ilink-skill，把你接进微信并开启私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill
+请按仓库说明部署或复用我的私有站点，订阅来信，准备好后发我扫码入口。
 ```
 
-1. **扫码**　用电脑打开 Dot 发来的私有页面，点击「生成微信二维码」，用本人微信扫码确认。首次连接可能需要你在 ChatGPT 确认插件权限。
-2. **检查状态**　看到「已绑定」和「事件已订阅」后，保持页面打开。若显示「等待订阅」，请先看[订阅诊断](docs/verification.md#subscription)，无需重新扫码。
-3. **发一句话**　在微信 ClawBot 私聊里发「请只回复蓝莓 739」。确认只收到一条「蓝莓 739」，就接好了。
+1. 打开 Dot 发来的私有页面，点击「生成微信二维码」，用本人微信扫码确认。
+2. 确认「已绑定」和「事件已订阅」，保持页面打开。在 ClawBot 私聊发「请只回复蓝莓 739」，检查是否只收到一条对应回复。
 
-> [!TIP]
-> **想关掉页面？** 在安装指令里加上「同时配置 Cloudflare 后台收信」。需要你授权自己的云账号并允许存储专用站点的服务凭据。已绑定的账号无需重新扫码。[查看验证步骤](docs/verification.md#background)
+页面关闭或设备休眠可能中断收信。偶尔查一次时，也可以直接让 Dot「用微信助手查一次新消息」。若卡在「等待订阅」，请先看[订阅诊断](docs/verification.md#subscription)。
 
-主分支已更新可选后台程序。使用 v1.0.0 压缩包的用户，请从主分支取最新定时器配置。[v1.1 预览分支](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-setup) 还支持首次打开已订阅的私有页面时自动出码。
+<a id="cloud"></a>
 
-## 关掉页面后怎么收信？
+## 进阶 · 自动部署私有站点和云端收信器
 
-| 使用方式 | 什么时候查收 | 需要什么 |
-| --- | --- | --- |
-| 页面收信 | 绑定页打开时持续查收 | 保持页面运行，设备休眠可能中断 |
-| 手动查收 | 你让 Dot 查收时 | 对 Dot 说「用微信助手帮我查一次新消息」 |
-| 后台收信（实验性） | 每分钟启动一轮，轮内连续查收 | 另行配置[自有 Cloudflare 定时器](references/deploy.md#optional-unattended-delivery)，可能有延迟 |
+新用户可以直接选这一项。已接入的用户可以用同一段指令升级，**保留原站点、绑定和订阅**。
 
-微信账号需要支持 ClawBot。ChatGPT 需要提供私有 Sites 和插件功能，自动回复还需要 Dot 能订阅 MCP Events。消息处理会使用你的 ChatGPT 额度，托管和定时器也可能产生费用。
+```text
+帮我安装或升级 dot-wechat-ilink-skill，开启关页后的微信私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill
+请按进阶流程自动部署我自己的私有站点和 Cloudflare 云端收信器，复用已有连接。
+需要我授权或扫码时再叫我，最后核对关页收信和微信回信。
+```
+
+- **你来授权**　按提示确认自己的 Cloudflare 账号，并单独同意将站点服务凭据保存为该 Worker 的加密 Secret。凭据可访问该私有站点的服务接口。不要把密码、令牌或二维码发给任何人。
+- **Dot 来部署**　核对已有资源，创建或复用私有站点，订阅来信，按需部署独立收信器。每个人使用自己的账号和资源，项目作者不提供共享收信服务器。
+- **关页验收**　关闭所有绑定页，等 Dot 确认后台查收持续更新，再从微信发一句新文字。原私聊只收到一次匹配回复，才算接通。
+
+> [!NOTE]
+> 进阶自动部署目前为实验功能。Dot 需要能运行部署命令并安全传递凭据，还需 Cloudflare Workers 权限。没有 Cloudflare 账号时请选择基础接入。云资源和 ChatGPT 使用量按各自账号计算。新触发器可能需要几分钟生效，无法保证秒回或全天无中断。
+
+[进阶部署与停用](references/deploy.md#optional-unattended-delivery) · [实测范围与排障](docs/verification.md#background) · [自动部署脚本](scripts/cloud-setup.mjs)
+
+<a id="muse"></a>
+
+## 为什么 Muse 扫码后就能关页？
+
+微信 iLink 需要有程序持续发起长轮询，等微信把新消息交给它。[Muse 的接入方案](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill/blob/369a9061897c60ad459dc9deecf831251b1ea07c/SKILL.md#L74-L82) 借助运行环境中的后台任务，大约每 5 秒运行一次收信检查脚本。这个间隔描述的是任务调度，不能用来预测回复速度。
+
+在这个项目里，**微信收信和唤醒 Dot 分两步完成**。
+
+1. 私有站点向微信查收消息。基础模式由页面发起，进阶模式由云端收信器每分钟启动一轮，轮内可以连续查收多次。
+2. 站点收到本人私聊文字后，通过 [MCP Events](https://developers.openai.com/plugins/build/mcp-events) 通知 Dot。Dot 按消息编号读取文字并回复原会话。
+
+「已订阅」说明站点已接受订阅，无法单独证明它正在查收微信。云端收信器补上了关页后持续查收的能力。空轮询无需唤醒模型，查收次数也不等于 Dot 可回复的次数。
+
+<details>
+<summary>已有版本怎么选？</summary>
+
+- 已经能收发的 0.1.1 和 1.0.0 站点可以直接加装云端收信器，绑定仍有效时无需重扫。
+- 进阶安装使用当前主分支。v1.0.0 发布压缩包早于后台兼容性修复。
+- [v1.1 预览分支](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/one-step-setup) 另含自动出码，已订阅且未绑定时打开私有页面即可扫码。
+
+</details>
 
 ## 哪些消息会交给 Dot？
 
 只处理**你本人发给 ClawBot 的私聊文字**。纯图片会跳过，图文混合只取文字。Dot 只对待回复的消息作答，不主动发送提醒。项目不读取微信里的其他会话、群聊、通讯录或朋友圈，也不支持主动群发。
-
-私有站点通过微信 iLink 收信，核对发信人后，将消息编号交给 Dot。Dot 凭编号读取相应文字，回复原会话。每个人使用自己的站点，项目作者不代管登录凭据。
 
 - 登录凭据和待回复正文加密存放在自己的私有站点。发送成功后移除正文，未回复内容在 24 小时后过期，下次写入时清理。
 - 不要公开绑定页、二维码、验证码或令牌。涉及私人资料和对外操作，请回 ChatGPT 确认。
@@ -66,6 +109,7 @@ cd dot-wechat-ilink-skill
 node scripts/verify.mjs
 node scripts/lifecycle.mjs
 node scripts/timer-pump.mjs
+node scripts/cloud-setup-test.mjs
 ```
 
 [安装流程](AGENTS.md) · [Skill 定义](SKILL.md) · [微信与 MCP 实现](assets/bridge.mjs) · [安全说明](SECURITY.md) · [反馈问题](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
