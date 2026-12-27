@@ -10,19 +10,28 @@ export async function tick(env, send = fetch) {
     throw Error('Incorrect private Site configuration');
   }
   // Never forward a redirect or surface private response bodies in Worker errors.
+  let response;
+  const error = reason => Error('Check private Site auth and poll status (' + reason + ')');
   try {
-    const response = await send(site.origin + '/tick', {
+    response = await send(site.origin + '/tick', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(REQUEST_MS),
       headers: {'OAI-Sites-Authorization': 'Bearer ' + env.SITE_SERVICE, 'X-Dot-Timer': '1'}
     });
-    if (response.ok) {
-      const data = await response.json();
-      if (data?.ok === true && (data.idle === undefined || typeof data.idle === 'boolean')) {
-        return {idle: data.idle === true};
-      }
-    }
-  } catch {}
-  throw Error('Check private Site auth and poll status');
+  } catch (e) {
+    throw error(e?.name === 'TimeoutError' ? 'timeout' : 'network');
+  }
+  if (!response.ok) {
+    // Keep the diagnostic restricted to a status, a known edge error or a challenge.
+    const edge = response.headers.get('cf-mitigated') === 'challenge' ? ' challenge' : '';
+    const code = (await response.text().catch(() => '')).match(/^error code: (1[0-9]{3})\s*$/i);
+    throw error('HTTP ' + response.status + edge + (code ? ' edge ' + code[1] : ''));
+  }
+  let data;
+  try { data = await response.json(); } catch { throw error('invalid response'); }
+  if (data?.ok !== true || (data.idle !== undefined && typeof data.idle !== 'boolean')) {
+    throw error('invalid status');
+  }
+  return {idle: data.idle === true};
 }
 
 export default {

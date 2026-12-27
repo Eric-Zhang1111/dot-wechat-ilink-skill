@@ -25,6 +25,12 @@ The Site can be polled through its authenticated `/tick` service route. The opti
 5. Ask the owner to close all binding pages. Allow for [Cron propagation](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Check two successful background polls across separate minutes via `wechat_status` or `/health`. Verify `timer` and `poll` advance and `error` is empty. Confirm a fresh private text reaches the right Dot and the owner receives a single matching reply. Report the observed status accurately if a check is outstanding.
 6. Pause reception in the Site to stop processing new messages. For a full shutdown, set the receiver's `triggers.crons` to `[]` and redeploy, remove the Worker secret with `wrangler secret delete SITE_SERVICE`, and confirm background timestamps stop advancing. Remove the dedicated Worker when no longer needed. Do not delete the Site, database or unrelated resources.
 
+### Runtime compatibility
+
+Keep the receiver and the Site on a Workers runtime supporting [redirect rejection](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#reject-redirects-in-fetch). Use a compatibility date of at least `2026-12-22` or explicitly enable `fetch_redirect_error` on an older compatible runtime. Otherwise the Worker can fail while constructing the request, before the Site receives it. Do not switch to following redirects. To update a receiver created with a previous template, change the compatibility setting and replace the receiver script in the original dedicated project. Preserve the Site origin, secret, project name and schedule.
+
+With a current `workerd` on PATH, run `node scripts/timer-runtime.mjs` for a separate local runtime check. This builds a temporary config with the real compatibility date and exercises the request constructor without sending network traffic.
+
 ### Timing and cost
 
 Each minute the receiver starts a bounded run of sequential checks during a 60-second window. After a completed long poll it waits two seconds. Occupied leases back off for 3, 6 and then 12 seconds. A final request can finish in the next minute. The Site serializes polling across tabs and overlapping runs. Transport or authentication errors stop the current run. No model call is needed for an empty poll.

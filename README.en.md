@@ -45,7 +45,7 @@ You need a WeChat account with ClawBot and a ChatGPT environment with private Si
 
 ## Verification
 
-One private 0.1.1 installation completed QR sign-in, manual messaging, MCP event subscription and an automatic reply in the original WeChat conversation. Version 1.0.0 retains this flow and prevents an empty message reference from listing unrelated pending messages. Its offline tests cover 41 checks and seven lifecycle scenarios, including restarts, retries and renewal. A clean build and an upgrade from 0.1.1 were also simulated. Independent accounts, long-running sessions and live scheduled delivery still need testing.
+One private 0.1.1 installation completed QR sign-in, manual messaging, MCP event subscription and an automatic reply in the original WeChat conversation. Version 1.0.0 retains this flow and prevents an empty message reference from listing unrelated pending messages. Its offline tests cover 41 checks and seven lifecycle scenarios, including restarts, retries and renewal. A clean build and an upgrade from 0.1.1 were also simulated. The preview receiver has since recorded live background polls, an event acknowledgment and a successful send on the same installation. Independent accounts and long-running sessions still need testing.
 
 If you see **等待订阅** (waiting for subscription), check the saved tasks and `wechat_status` before retrying. Do not repeat the login unless the binding has expired. If delivery is uncertain, inspect the original chat before sending anything else.
 

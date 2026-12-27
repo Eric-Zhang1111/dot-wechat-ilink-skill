@@ -67,6 +67,14 @@ Cloudflare 的定时触发器[首次启用可能需要几分钟](https://develop
 
 **收信频率与 Dot 任务次数分开计算。** 每分钟触发一次后台程序，每轮可以进行多次微信长轮询。空轮询无需调用模型。[MCP Events](https://developers.openai.com/plugins/build/mcp-events) 可以将多个事件合并为一次执行。[ChatGPT 任务说明](https://help.openai.com/en/articles/10291617-scheduled-tasks-in-chatgpt) 介绍的是受支持的任务和套餐，无法据此保证某个自定义插件的消息条数或延迟。
 
+### 定时器已部署但没有收信记录
+
+如果旧配置在第一次请求时就报告网络错误，检查专用 Worker 的 `compatibility_date`。自 `2026-12-22` 起，Cloudflare Workers 默认支持 [拒绝重定向](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#reject-redirects-in-fetch)。旧配置可能在发出请求之前就失败。请更新现有 Worker 的兼容设置，保留原有站点、密钥和订阅，无需重新扫码。出现 HTTP 401 或 403 时检查服务授权，不要公开站点或在 Issue 中粘贴凭据。
+
+### v1.1 预览验证
+
+使用真实的独立 Worker 和已有私有站点，已观察到跨分钟后台查收、来信事件回执和成功发送计数增加。自动出码流程使用模拟数据测试。跨天续订、不同用户环境和持续高频对话仍需验证。
+
 ## 验收步骤
 
 1. **前台收发**　确认 `bound` 和 `subscribed` 都为真。在 ClawBot 私聊发送一串新文字，检查原会话是否只收到一次对应回复。不要用敏感内容测试。

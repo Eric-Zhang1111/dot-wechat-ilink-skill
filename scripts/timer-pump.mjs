@@ -81,7 +81,8 @@ try {
   for (const failure of [{status:401}, {status:403}, {status:502}, {body:{ok:false}},
     {body:{ok:true, idle:'invalid'}}, {error:Error('private detail')}]) {
     reset(() => failure);
-    await assert.rejects(run(), {message:'Check private Site auth and poll status'});
+    const reason = failure.status ? 'HTTP ' + failure.status : failure.body ? 'invalid status' : 'network';
+    await assert.rejects(run(), {message:'Check private Site auth and poll status ('+reason+')'});
     assert.deepEqual(starts(), [0]);
     assert.equal(retriesDisabled, 1);
   }
