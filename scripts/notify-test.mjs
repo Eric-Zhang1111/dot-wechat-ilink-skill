@@ -251,7 +251,7 @@ for (const [mutate, reason] of [
   [f=>{f.settings(['changed']);f.incoming('context-1')},'notify_topic'],
   [f=>{f.settings([]);f.settings([reminder.topic]);f.incoming('context-1')},'notify_inactive'],
   [f=>{f.incoming(null)},'notify_context'],
-  [f=>{f.incoming('context-2')},'notify_inactive']
+  [f=>{f.incoming('context-2')},'notify_context_changed']
 ]) {
   for (const beforeUpload of [true,false]) {
     const f=rich();

@@ -5,32 +5,34 @@
 <h1 align="center">ChatGPT Dot for WeChat</h1>
 
 <p align="center">
-  Chat with your Dot, compare photos, read files and receive reminders in WeChat.<br>
+  Chat, compare photos, read files and send work to your computer from WeChat.<br>
   Scan to link your own private Site. No separate model API key required.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.4.0"><img alt="Stable v1.4.0" src="https://img.shields.io/badge/stable-v1.4.0-09855e?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0"><img alt="Stable v1.5.0" src="https://img.shields.io/badge/stable-v1.5.0-09855e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#basic">Get started</a> · <a href="#cloud">Cloud receiver</a> · <a href="#features">Features</a> · <a href="docs/delivery.md#english">Project tasks</a> · <a href="#upgrade">Upgrade</a> · <a href="docs/verification.md">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a>
+  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#basic">Get started</a> · <a href="#cloud">Cloud receiver</a> · <a href="#features">Features</a> · <a href="#work">Project tasks</a> · <a href="#upgrade">Upgrade</a> · <a href="docs/verification.md">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
+
+**[v1.5.0 is available](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0)**　Delegate parallel research to Dot or continue an existing Codex project on your computer. Receive updates, reports, archives, video and audio in the same WeChat conversation.
 
 <a id="basic"></a>
 
 ## Install with one prompt
 
-You need **ClawBot** in WeChat and access to **Dot, private Sites, plugins and MCP Events** in ChatGPT. Paste either prompt into a private conversation with the **Dot you want to connect**. Both install [stable v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.4.0) and include the message subscription.
+You need **ClawBot** in WeChat and access to **Dot, private Sites, plugins and MCP Events** in ChatGPT. Paste either prompt into a private conversation with the **Dot you want to connect**. Both install [stable v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0) and include the message subscription.
 
 ### Basic setup · Keep the page open
 
 Try the integration without another cloud account. If the page closes or your device sleeps, ask Dot to check for messages manually.
 
 ```text
-Install dot-wechat-ilink-skill v1.4.0 and reply to my private WeChat texts.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
+Install dot-wechat-ilink-skill v1.5.0 and reply to my private WeChat texts.
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 Read AGENTS.md and SKILL.md at this tag. Deploy or reuse my private Site and subscribe to messages.
 Give me the private QR sign-in link if unbound. Ask me when authorization is needed.
 ```
@@ -42,8 +44,8 @@ Give me the private QR sign-in link if unbound. Ask me when authorization is nee
 For everyday use. Dot needs deployment tools and you need your own **Cloudflare** account. This prompt also works if you already use basic setup.
 
 ```text
-Install or upgrade to dot-wechat-ilink-skill v1.4.0 for private text replies with the page closed.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
+Install or upgrade to dot-wechat-ilink-skill v1.5.0 for private text replies with the page closed.
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 Follow the advanced setup in AGENTS.md and SKILL.md at this tag for my private Site and Cloudflare receiver.
 Reuse my connection and task. Ask me for authorization or sign-in as needed, then verify background reception and a reply.
 ```
@@ -56,9 +58,26 @@ Reuse my connection and task. Ask me for authorization or sign-in as needed, the
 2. Look for **微信已绑定** (linked) and **已订阅** (subscribed). Keep the page open in basic mode. In cloud mode, close all binding pages and wait for Dot to [verify background checks](docs/verification.md#background).
 3. Send “Reply only with blueberry 739” to ClawBot. Look for exactly one “blueberry 739” in that chat. If nothing arrives, [check the subscription and receiver](docs/verification.md#subscription). Avoid duplicate tasks.
 
+<a id="work"></a>
+
+## Delegate from WeChat
+
+[Choose permissions once in the original Dot chat](docs/delivery.md#english). You can enable internal agents, existing computer projects, completion notifications and output delivery separately. They require the corresponding tools and your approval.
+
+| Send a message | What happens |
+| --- | --- |
+| `/dot Compare cost, timeline and risk with three agents. Give me one recommendation.` | Only Dot's internal background agents can take the work. Dot reports actual assignments or explains why it stopped. |
+| `Ask Codex on Windows to fix the blank export in my Calendar project and run its tests.` | Start a job in the authorized project and receive a short job ID. The selected Windows or Mac computer must be connected and online. |
+| `How is A7 going?` or `Continue A7 and keep the original margins.` | Check the job or continue its thread. An approved independent tracker can send a final update. |
+| `Send the new report, ZIP and demo video from A7.` | The tracker retrieves the original files, checks size, format and SHA-256, then sends them to your own chat individually. |
+
+**[21 supported output formats](docs/delivery.md#english)** include JPEG, PNG, ten document formats, restricted ZIP, MP4, MOV, WebM, MP3, M4A, WAV, OGG and FLAC. Each image can be up to **12 MiB**, each other file up to **20 MiB**. Audio and video arrive as files. Delivery needs access to the original bytes. A computer path alone is insufficient.
+
+[WeChat acceptance tests in Chinese](docs/verification.md#v15) · [Computer access](references/device-status.md) · [Changelog](CHANGELOG.md)
+
 <a id="features"></a>
 
-## Features in v1.4.0
+## Everyday chat and reminders
 
 Fresh installs handle your private text messages only. Both modes support these options. Select and save each permission under **进阶功能** (advanced features). To grant additional permissions, review **给 Dot 的授权说明** and send it to the original Dot in ChatGPT.
 
@@ -79,25 +98,18 @@ Fresh installs handle your private text messages only. Both modes support these 
 
 Each message or group gets one reply in one format. Use ChatGPT attachments for large files. Inline data and complete document resources are capped at 3 MiB. WeChat, clients and tasks may impose [additional limits](docs/verification.md#sizes).
 
-## Preview · Delegate from WeChat
-
-Use `/dot` to request only Dot's internal agents, with no fallback to Work or Codex. Separately approved tasks can start or continue work in a connected computer's existing Codex project, report progress and deliver verified outputs. The preview adds restricted ZIP and eight audio/video formats as files up to 20 MiB each.
-
-[Setup and examples](docs/delivery.md#english) · [Preview source](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/delivery-1)
-
-The default installation stays at **v1.4.0**. Tool availability and owner approval are required. The new formats passed private Site preflight and simulated sends. Device delivery and playback remain unverified.
-
 <a id="upgrade"></a>
 
 ## Upgrade an existing installation
 
-To upgrade from a stable v1.2 release or a v1.3 or v1.4 test build, send this to **your original Dot**. [Upgrades in place](references/deploy.md#existing-installations) keep existing settings. New permissions start off.
+To upgrade from an earlier release, delivery-1 or a v1.5 release candidate, send this to **your original Dot**. [Upgrades in place](references/deploy.md#existing-installations) keep existing settings. New permissions start off.
 
 ```text
-Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
-to upgrade my WeChat integration and private Site to v1.4.0 in place.
+Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
+to upgrade my WeChat integration and private Site to v1.5.0 in place.
 Keep the binding, key, database, subscription, reminders and receiver.
-Verify wechat_status.version is 1.4.0, check available tools and link my settings page.
+Verify wechat_status.version is 1.5.0, check available tools and link my settings page.
+Check outputSupport=delivery-1, the 21 outbound formats and my existing grants.
 Do not create duplicate tasks or replay old messages.
 ```
 
@@ -105,6 +117,13 @@ Do not create duplicate tasks or replay old messages.
 <a id="verification"></a>
 
 ## Common questions
+
+<details>
+<summary>Does /dot use my ChatGPT and Codex allowance?</summary>
+
+[OpenAI's usage guide](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits) currently excludes work Dot does itself from the shared allowance. Separate ChatGPT and Codex tasks count. The original Dot must follow the `/dot` restriction. Check its activity for actual delegation. The Site has no billing data.
+
+</details>
 
 <details>
 <summary>How does this differ from Muse? Are replies limited to two per hour?</summary>
@@ -125,7 +144,7 @@ The bridge has no built-in computer access. The message task needs a separate, a
 <details>
 <summary>How do I verify delivery?</summary>
 
-Check timestamps and results in **收发记录**. Even when WeChat accepts a send, verify the reply on your phone and open any attachments. Never retry an uncertain send. [Verification steps](docs/verification.md#v14) distinguish device checks from simulations.
+Check timestamps and results in **收发记录**. Even when WeChat accepts a send, verify the reply on your phone and open any attachments. Never retry an uncertain send. [Verification steps](docs/verification.md#v15) distinguish device checks from simulations.
 
 </details>
 
@@ -143,7 +162,7 @@ Memory and quote matching have separate permissions. The quote index holds up to
 Use Node.js 22.13 or newer. No WeChat sign-in required.
 
 ```bash
-git clone --branch v1.4.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch v1.5.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/doctor.mjs
 node scripts/test.mjs

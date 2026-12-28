@@ -118,8 +118,9 @@ async function noticeReserve({topic,id}, {change,now,canReserve}, kind) {
     if (s.who !== auth.who || s.login.owner !== auth.owner || s.login.generation !== auth.generation ||
         (kind==='document' && (s.extended===true)!==auth.extended) ||
         grant !== auth.grant || s.richGrant !== auth.rich || n.topicGrant !== auth.topics ||
-        n.context !== auth.context || n.at !== auth.at || !n.ids.includes(hash))
+        !n.ids.includes(hash))
       throw new NoticeError('notify_inactive');
+    if(n.context!==auth.context||n.at!==auth.at)throw new NoticeError('notify_context_changed');
   });
   return {job, check, extended:auth?.extended===true};
 }
@@ -156,24 +157,35 @@ function noticeFile(file) {
   return {...file};
 }
 
-export async function notifyMedia(input, deps) {
-  const occurrence = noticeInput(input,['kind','file']);
+export function outputInput(input){
+  if(!input||typeof input!=='object'||Array.isArray(input)||
+     Object.keys(input).some(k=>!['file','kind','sha256','outputName'].includes(k))||
+     (input.sha256!==undefined&&(typeof input.sha256!=='string'||!/^[0-9a-f]{64}$/.test(input.sha256)))||
+     (input.outputName!==undefined&&(!input.sha256||typeof input.outputName!=='string'||!input.outputName||input.outputName.length>180)))
+    throw new NoticeError('notify_input');
   const {kind} = input;
   if (kind !== 'image' && kind !== 'document') throw new NoticeError('notify_input');
-  const file = noticeFile(input.file);
+  return {file:noticeFile(input.file),kind,sha256:input.sha256,outputName:input.outputName};
+}
+
+export async function notifyMedia(input, deps) {
+  const occurrence = noticeInput(input,['kind','file','sha256','outputName']);
+  const {topic,id,...rest}=input;
+  const checked=outputInput(rest),{kind}=checked;
   const {job,check,extended} = await noticeReserve(occurrence,deps,kind);
-  await check();
   let item;
   try {
+    await check();
     // prepare must call check again after fetching the attachment and before
     // uploading bytes. Never let a transport exception expose a signed URL.
-    item = await deps.prepare({login:job.login,kind,file,check,extended});
+    item = await deps.prepare({login:job.login,...checked,check,extended});
     const valid = kind === 'image' ? item?.type === 2 && item.image_item : item?.type === 4 && item.file_item;
     if (!valid || typeof valid !== 'object' || Array.isArray(valid)) throw new NoticeError('notify_prepare');
+    await check();
   } catch (e) {
+    try{await deps.failed?.(e)}catch{}
     if (e instanceof NoticeError) throw e;
     throw new NoticeError('notify_prepare');
   }
-  await check();
   return noticeSend(deps.send,{...job,item});
 }

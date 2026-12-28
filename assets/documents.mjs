@@ -411,7 +411,7 @@ function docPlainText(raw,mime){
   }
   return value;
 }
-function docValidate(raw,mimeType,keepPDF=false){
+export function docValidate(raw,mimeType,keepPDF=false){
   docCheck(raw.length>0 && raw.length<=mediaTransport.limit);
   if(docOffice.has(mimeType))return docOfficeBody(raw,mimeType);
   if(mimeType===docPDF){

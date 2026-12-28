@@ -4,7 +4,7 @@ Use only the owner's resources. The templates are public. Keep each deployed Sit
 
 ## Preflight
 
-For stable installs and upgrades, use the complete [v1.4.0 release](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0). Keep the entire installation on one reviewed revision. Use Node.js 22.13+ at the repository root.
+For stable installs and upgrades, use the complete [v1.5.0 release](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0). Keep the entire installation on one reviewed revision. Use Node.js 22.13+ at the repository root.
 
 ```sh
 node scripts/doctor.mjs
@@ -70,7 +70,7 @@ Check `wechat_status` and the saved Dot task first. Existing foreground and clou
 1. If an upgrade is requested, confirm the original owner-private project and preserve its Site identity, access policy, D1 binding, BRIDGE_KEY, subscription and any existing receiver. Save the previous source privately and review local customizations.
 2. Apply the [installation helper](#installation-helper) to the existing checkout. Review the diff. Do not run the initial migration or change unrelated resources.
 3. Run the Site build and validation, publish privately, then check `version`, binding, subscription, saved task and the available MCP tools. Verify one fresh owner message without replaying pending messages. If the upgrade fails, restore and validate the previous Worker source in the same project.
-4. Verify `1.4.0` and the tool schemas after publication. Retain the previous voice, document, media and reminder settings. Check that `memory`, `gallery` and `voiceReply` are off when upgrading from v1.3 or earlier. The current build lists 17 tools including two card-only actions. Check the `analysis` mode on `wechat_audio` and the `file` input on `wechat_reply_voice`. `extended`, `quote` and `typing` also start off when upgrading from v1.2.0. Leave the existing task alone unless the owner explicitly authorizes expanded handling in ChatGPT. Update only that task in place. Do not create a subscription per media type.
+4. Verify the selected version and tool schemas after publication. Expect `1.5.0` after upgrading from a previous release, the delivery-1 build or v1.5.0-rc.1. Retain the previous voice, document, media and reminder settings. Check that `memory`, `gallery` and `voiceReply` are off when upgrading from v1.3 or earlier. Check `wechat_check_output`, `wechat_notify_media`, `outputSupport=delivery-1` and the 21 entries in `outboundFormats`. A working tool alone does not authorize dispatch or transfer. Check the [owner-authorized procedure](project-work.md) before activation. Check the `analysis` mode on `wechat_audio` and the `file` input on `wechat_reply_voice`. `extended`, `quote` and `typing` also start off when upgrading from v1.2.0. Leave the existing task alone unless the owner explicitly authorizes expanded handling in ChatGPT. Update only that task in place. Do not create a subscription per media type.
 
 ## Optional features
 
@@ -146,7 +146,11 @@ Choose a single authorized response. Text, images, voice files and documents all
 
 Use a ChatGPT file above 3 MiB, within the [file limits](#file-limits-and-text-pages). Use one input format with the correct MIME type. Document replies have the same format permissions as reads. Verify file support in the actual client. A text fallback requires explicit authorization, a clear preparation failure before any send, and a fresh check that the original ref is still pending. Never retry a send with an uncertain result.
 
-### Owner reminders
+### Computer outputs
+
+Use [project work and delivery](project-work.md) for separately approved work in an existing project, independent completion tracking and verified transfers. The original Dot must have the required native tools. A private file handoff must make the bytes available to the sending task. Compare the attachment with the original SHA-256 and size, then check each occurrence once. For supported ZIP and audiovisual outputs, enable documents, extended formats, rich reminders and an approved topic. Keep these types out of regular document replies. Each file uses its own stable occurrence ID. Inspect `outputHistory` to distinguish validation, acceptance and an uncertain result. Verify receipt separately in WeChat.
+
+## Owner reminders
 
 The owner may allow up to five topics. After first enabling topics, changing the set or resuming reception, wait for one fresh private message. A reminder requires separate authorization of the specific task, content and timing in ChatGPT. The receiver creates no schedule. WeChat decides whether to accept the retained context.
 

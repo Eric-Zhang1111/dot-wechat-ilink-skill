@@ -5,32 +5,34 @@
 <h1 align="center">把 ChatGPT Dot 接进微信</h1>
 
 <p align="center">
-  在微信里和你常用的 Dot 聊天、比较照片、读文件、收提醒。<br>
+  聊天、看图、读文件，也能给电脑派任务，在微信收成果。<br>
   本人扫码绑定，独立私有部署，无需另配模型 API Key。
 </p>
 
 <p align="center">
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.4.0"><img alt="正式版 v1.4.0" src="https://img.shields.io/badge/stable-v1.4.0-09855e?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0"><img alt="正式版 v1.5.0" src="https://img.shields.io/badge/stable-v1.5.0-09855e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#basic">开始使用</a> · <a href="#cloud">关页收信</a> · <a href="#features">全部功能</a> · <a href="docs/delivery.md">微信派工</a> · <a href="#upgrade">升级</a> · <a href="docs/verification.md">排障</a> · <a href="CHANGELOG.md">更新记录</a>
+  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#basic">开始使用</a> · <a href="#cloud">关页收信</a> · <a href="#features">全部功能</a> · <a href="#work">微信派工</a> · <a href="#upgrade">升级</a> · <a href="docs/verification.md">排障</a> · <a href="CHANGELOG.md">更新记录</a>
 </p>
+
+**[v1.5.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0)**　现在可以在微信里让 Dot 分头调研，或让电脑上的 Codex 接着做已有项目。工作完成后，报告、压缩包、视频和音频可以直接发回原私聊。
 
 <a id="basic"></a>
 
 ## 一句话安装
 
-需要微信支持 **ClawBot**，ChatGPT 账号支持 **Dot、私有 Sites、插件和 MCP Events**。选一段复制到你想接入的 **Dot 私聊**。两种方式都安装 [v1.4.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.4.0)，指令已包含来信订阅。
+需要微信支持 **ClawBot**，ChatGPT 账号支持 **Dot、私有 Sites、插件和 MCP Events**。选一段复制到你想接入的 **Dot 私聊**。两种方式都安装 [v1.5.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0)，指令已包含来信订阅。
 
 ### 基础接入 · 保持页面打开
 
 适合先试用，无需其他云账号。关页或设备休眠后，可让 Dot 手动查收。
 
 ```text
-请安装 dot-wechat-ilink-skill v1.4.0，把你接进我的微信，开启私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
+请安装 dot-wechat-ilink-skill v1.5.0，把你接进我的微信，开启私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 读取此版本的 AGENTS.md 和 SKILL.md，部署或复用我的私有站点，订阅来信。
 未绑定时给我扫码入口，需要本人授权时再叫我。
 ```
@@ -42,8 +44,8 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
 适合日常使用。Dot 需要能运行部署命令，你需要自己的 **Cloudflare** 账号。已有基础版也可以直接用这一段。
 
 ```text
-请安装或升级到 dot-wechat-ilink-skill v1.4.0，开启关页后的微信私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
+请安装或升级到 dot-wechat-ilink-skill v1.5.0，开启关页后的微信私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 按此版本 AGENTS.md 和 SKILL.md 的进阶流程部署我的私有站点和 Cloudflare 收信器。
 复用已有连接和任务。需要本人授权或扫码时再叫我，最后核对关页收信和微信回信。
 ```
@@ -56,9 +58,26 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
 2. 确认首页显示 **微信已绑定** 和 **已订阅**。基础模式保持页面打开。云端模式关闭所有绑定页，等 Dot 确认[后台持续查收](docs/verification.md#background)。
 3. 在微信里给 ClawBot 发「请只回复蓝莓 739」。原私聊收到一次「蓝莓 739」就完成了。没收到先检查[订阅和收信状态](docs/verification.md#subscription)，避免重复建任务。
 
+<a id="work"></a>
+
+## 在微信里派工
+
+先在 ChatGPT 向原来的 Dot [一次说明允许它做哪些事](docs/delivery.md)。可单独选择 Dot 内部子代理、电脑上的 Codex 项目、完工通知和文件交付。安装本身不会开放这些权限。
+
+| 微信里这样说 | Dot 会怎么做 |
+| --- | --- |
+| `/dot 让三个子代理分别评估成本、工期和风险，最后给我一个建议。` | 仅使用 Dot 内部后台子代理。实际接单后汇报分工。不可用时停止并说明 |
+| `让 Windows 上的 Codex 在日历项目修复导出空白页，跑完测试告诉我。` | 在已授权的项目派工，返回任务短号。支持已连接的 Windows 和 Mac，目标电脑需在线 |
+| `A7 进度怎么样？` 或 `继续 A7，保留原来的页边距。` | 查询进度或继续原线程。已授权独立跟踪时，任务结束后另发一次结果 |
+| `把 A7 新生成的报告、ZIP 和演示视频发给我。` | 拿到原件后逐一核对大小、格式和 SHA-256，通过后逐份发到本人微信 |
+
+**主动交付支持 [21 种格式](docs/delivery.md#附件范围)**，包括 JPEG、PNG、10 种文档、受限 ZIP、MP4、MOV、WebM、MP3、M4A、WAV、OGG 和 FLAC。图片每张 **12 MiB**，其余每份 **20 MiB**。音视频以文件形式发送。仅有电脑路径时无法交付，需要跟踪流程能拿到原件。
+
+[两条微信测试指令](docs/verification.md#v15) · [电脑权限](references/device-status.md) · [查看版本变化](CHANGELOG.md)
+
 <a id="features"></a>
 
-## v1.4.0 能做什么
+## 日常聊天与提醒
 
 新安装默认只处理本人私聊文字。两种模式都支持以下设置。在私有页面打开 **进阶功能**，逐项勾选需要的权限并保存。需要扩大来信任务权限时，核对 **给 Dot 的授权说明**，复制到原来的 Dot 对话中确认。
 
@@ -74,39 +93,35 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
 | [按需读取原声](references/audio.md) | WAV、MP3 和部分 PCM 需任务支持听音。PCM16 WAV 或 PCM 还能测时长、发声段和停顿。SILK 优先用转写，解码需另行授权 |
 | [语音回复](references/voice-reply.md) · 实验 | 明确要求「用语音回答」。任务需能合成并发送 MP3 或 PCM16 WAV，微信里显示为文件。原声和语音回复均限 **60 秒、3 MiB** |
 | [文档收发](references/deploy.md#file-limits-and-text-pages) | PDF、DOCX 每份最多 **20 MiB**。扩展格式支持 XLSX、PPTX 及 UTF-8 的 TXT、MD、LOG、CSV、TSV、JSON。文本可分页读取，扫描件建议发图片 |
-| [主动提醒](references/deploy.md#owner-reminders) | 保存最多 5 个主题，先发一条新私聊，再在 ChatGPT 单独授权时间和内容。另开附件提醒和对应格式权限，每次发送一张指定图片或一份文档 |
+| [主动提醒](references/deploy.md#owner-reminders) | 保存最多 5 个主题，先发一条新私聊，再在 ChatGPT 单独授权时间和内容。另开附件提醒和对应格式权限，可发送指定的[任务成果](docs/delivery.md) |
 | 订阅与诊断 | 「收发记录」可查自动续订、到期时间、记忆条数、逐张读图、引用与发送状态。「功能测试」提供图片通道检查、示例文档和听音测试文件 |
 
 每条来信或合并后的一组消息只回复一次，可选文字、图片、语音文件或文档。大文件请使用 ChatGPT 附件，内联数据和整份文档返回上限为 3 MiB。微信、任务与客户端还可能有[额外限制](docs/verification.md#sizes)。
-
-## 进阶预览 · 在微信里派工
-
-| 发给 Dot | 预期结果 |
-| --- | --- |
-| `/dot 让两个子代理分别查资料和核对出处` | 限 Dot 内部代理，无法执行时说明原因，不改派 Work 或 Codex |
-| `让 Windows 在日历项目修复导出问题，跑完测试发我 PDF` | 在指定已有项目中派工，接单报短号，可查询、续办和独立汇报 |
-| `把本次演示视频和报告压成 ZIP 发来` | 取得实际文件并核对后，交给本人微信。新增 ZIP、3 种视频和 5 种音频格式，每份最多 20 MiB |
-
-[一次设置与微信用法](docs/delivery.md) · [预览源码](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/delivery-1)
-
-默认安装仍为 **v1.4.0**。派工需原 Dot 单独授权，取决于可用工具。新增格式已通过私有站点预检和模拟发送，手机收件与播放待验证。
 
 <a id="upgrade"></a>
 
 ## 已经装过，怎么升级？
 
-从 v1.2 正式版或 v1.3、v1.4 测试版升级时，把这段话发给 **原来的 Dot**。[原地升级](references/deploy.md#existing-installations)会保留已保存的选项，新增权限默认关闭。
+从旧版、delivery-1 或 v1.5 候选版升级时，把这段话发给 **原来的 Dot**。[原地升级](references/deploy.md#existing-installations)会保留已保存的选项，新增权限默认关闭。
 
 ```text
-请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
-原地升级微信助手和私有站点到 v1.4.0。保留绑定、密钥、数据库、原订阅、提醒任务和已有收信器。
-核对 wechat_status.version 为 1.4.0，检查可用工具并给我设置页。不要另建任务或补发旧消息。
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
+原地升级微信助手和私有站点到 v1.5.0。保留绑定、密钥、数据库、原订阅、提醒任务和已有收信器。
+核对 wechat_status.version 为 1.5.0，检查可用工具并给我设置页。
+确认 outputSupport=delivery-1、21 种主动附件及原派工权限。不要另建任务或补发旧消息。
 ```
 
 <a id="muse"></a>
 <a id="verification"></a>
 
 ## 常见问题
+
+<details>
+<summary>/dot 会扣 ChatGPT 或 Codex 的额度吗？</summary>
+
+按 [OpenAI 用量说明](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits)，Dot 自己承担的工作目前不扣两者共享额度。另行启动的 ChatGPT 或 Codex 任务会计入。`/dot` 是给原 Dot 的执行限制，站点看不到实际扣量。请用原 Dot 的活动记录核对执行方。
+
+</details>
 
 <details>
 <summary>为什么 Muse 扫码后可以直接关页？Dot 每小时只能回复两次吗？</summary>
@@ -127,7 +142,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
 <details>
 <summary>怎样判断收发是否成功？</summary>
 
-在「收发记录」核对时间和结果。微信接口接受发送后，还要在手机上核对回复、图片或文件。结果不明时不要重发。[逐项验收](docs/verification.md#v14)列出了真机测试方法和模拟测试范围。
+在「收发记录」核对时间和结果。微信接口接受发送后，还要在手机上核对回复、图片或文件。结果不明时不要重发。[逐项验收](docs/verification.md#v15)列出了真机测试方法和模拟测试范围。
 
 </details>
 
@@ -145,7 +160,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
 使用 Node.js 22.13 或更新版本，无需登录微信。
 
 ```bash
-git clone --branch v1.4.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch v1.5.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/doctor.mjs
 node scripts/test.mjs

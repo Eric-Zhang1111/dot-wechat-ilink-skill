@@ -2,7 +2,9 @@
 
 [项目首页](../README.md) · [English](#english) · [权限边界](../SECURITY.md)
 
-v1.4.0 可以把你的问题交给原来的 Dot。微信助手提供的状态是**微信绑定、消息投递和云端查收**。其中任何一项正常，都不能说明家里的电脑开着。查看电脑需要原微信来信任务能使用已授权的设备状态来源。
+微信助手能报告**微信绑定、消息投递和云端查收**。这些状态都无法判断电脑是否开着。要在微信里问原来的 Dot，请先确认来信任务能使用已授权的设备状态来源。
+
+本页只配置只读查询。想让电脑上的 Codex 处理已有项目，请在 ChatGPT 中另行确认[微信派工与交付](project-work.md)的范围。仅授权查看状态不会允许启动任务或读写项目。
 
 ## 先核对两处权限
 
@@ -35,13 +37,13 @@ v1.4.0 可以把你的问题交给原来的 Dot。微信助手提供的状态是
 ## 怎样判断真的可用
 
 - 在微信问一次「家里台式机现在在线吗？」。对照桌面版显示的设备与状态，检查时间是否对应本次查询。当前状态不可用时，不能根据上次在线时间推断已关机。
-- 在 ChatGPT 可见、原来信任务不可见时，先在 ChatGPT 中查询。另一种可选方案是由电脑单向上报带时间的在线记录，再由经授权的只读工具查询。v1.4.0 没有安装这种上报程序，也没有开通远程控制。
+- 在 ChatGPT 可见、原来信任务不可见时，先在 ChatGPT 中查询。另一种可选方案是由电脑单向上报带时间的在线记录，再由经授权的只读工具查询。安装微信助手不会部署这种上报程序，也不会开通远程控制。
 - 撤销时，在 ChatGPT 要求原 Dot 移除这条授权。若要撤销 Dot 对整台电脑的访问，还需在该电脑的 **Computers** 中撤销授权。
 
 ## English
 
 WeChat delivery, Dot computer access and the event task's tools are separate checks. On the target computer, review the Dot profile in ChatGPT Desktop under **Computers → Your computer**. Review the scope before enabling local access. Ask the original Dot to check for a read-only status source in both the conversation and the existing WeChat task. A desktop connection alone does not demonstrate that a particular task can query it.
 
-If available, authorize a single alias and only a fresh, direct owner request. Return only the alias, connection status and observation time. Report stale or unavailable data as unknown. Do not run commands, inspect files or screens, or create new tasks. The bridge does not install a device agent.
+If available, authorize a single alias and only a fresh, direct owner request. Return only the alias, connection status and observation time. Report stale or unavailable data as unknown. Do not run commands, inspect files or screens, or create new tasks. The bridge does not install a device agent. Running Codex in an existing project requires a separate [authorization in ChatGPT](project-work.md).
 
 [OpenAI · Dot 与本地电脑](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot) · [插件与权限](https://help.openai.com/en/articles/20001529-dots-privacy-security-and-safety-faqs) · [本地插件的使用范围](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt)

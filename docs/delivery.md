@@ -1,8 +1,8 @@
 # 微信派工与文件交付
 
-[首页](../README.md) · [English](#english) · [扩展源码](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/beda4ecce3441135b9bcd3c95dd1bda744a5f659) · [稳定版 v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0)
+[首页](../README.md) · [English](#english) · [稳定版 v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0) · [两条微信验收指令](verification.md#v15)
 
-**进阶预览 · 自愿启用。** 日常聊天继续使用 v1.4.0。这个扩展为原来的 Dot 增加派工说明、仅用内部子代理的提示、附件预检及主动交付格式。它不提供新的电脑访问权限，也不能给 Dot 增加平台尚未提供的工具。
+在微信里让原来的 Dot 分头调研，或让已授权电脑上的 Codex 接着做已有项目。你可以查进度，也可以让 Dot 在任务结束后单独发来简报和文件。**派工、完成通知和文件交付都需要事先在 ChatGPT 授权。** 安装或升级不会打开电脑权限，也不会增加平台尚未提供的工具。
 
 ## 先选执行方式
 
@@ -14,25 +14,25 @@
 | `A7 进度如何？` | 原 Dot 查询执行记录 | 读取最新状态，不重跑 |
 | `把 A7 这次生成的 PDF 和演示 MP4 发给我。` | 独立获准的完成跟踪流程 | 对应格式已获准且该流程能拿到原件 |
 
-`/dot` 是本项目的微信文字约定。也可写「只用 Dot 子代理」。站点在新正文开头识别到这些表达时，返回 `routeHint=dot_background_only`。执行限制要由原 Dot 的任务遵守。此标记不授予权限，不能从站点层面封锁其他产品，也不能证明用了几个代理。
+`/dot` 是本项目的微信文字约定。也可写「只用 Dot 子代理」。站点在完整、独立的新文字开头识别到这些表达时，返回 `routeHint=dot_background_only`。若文字混入语音，请另发一条独立的文字指令。执行限制要由原 Dot 的任务遵守。此标记不授予权限，不能从站点层面封锁其他产品，也不能证明用了几个代理。
 
 **额度**　按 [OpenAI 当前说明](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits)，Dot 自己承担的工作目前不扣 ChatGPT 与 Codex 共享额度，另行创建的 ChatGPT 或 Codex 任务会计入。后台子代理和新建 Work 线程是[不同的执行方式](https://learn.chatgpt.com/docs/dots/tasks-and-memory)。本站看不到实际扣量，账号仍受各自限制。
 
 ## 在原来的 Dot 中一次设置
 
-先按[首页](../README.md#basic)接好本人微信。普通聊天用户不用升级。下面三段可以单独使用。第一段只安装扩展并启用内部子代理。第二、三段按需选择，使用前改成自己的项目、提醒主题和文件范围。
+先按[首页](../README.md#basic)接好本人微信，已有用户可[原地升级](../README.md#upgrade)。只聊天可以跳过本节。下面三段按需选择，均发给 **ChatGPT 中原来的 Dot**。请先替换示例中的设备、项目、提醒主题和文件范围。
 
 ### 1. 只用 Dot 子代理
 
 ```text
-请在原微信助手上安装派工与交付预览。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/beda4ecce3441135b9bcd3c95dd1bda744a5f659
+请核对原微信助手是否为 v1.5.0 正式版。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 先核对源码，固定同一提交，阅读 AGENTS.md、SKILL.md 和 references/project-work.md。
-原地升级私有站点与个人配置。保留密钥、绑定、收信器、订阅和已有权限，勿另建订阅。
+需要升级时原地更新私有站点与个人配置。保留密钥、绑定、收信器、订阅和已有权限。
 我授权本人微信新私聊明确派工时使用你自己的后台子代理，直到我撤销。
 收到 /dot 或“只用 Dot 子代理”时，限你的内部代理，不得转交 ChatGPT Work、Codex 或电脑。
 无法确认执行来源时直接说明。实际接单后用原消息回复短号和分工，允许我查进度和结果。
-保存并读回原任务，检查 outputSupport=delivery-1 和实际可用工具。不要创建测试任务。
+保存并读回原任务，检查 version=1.5.0、outputSupport=delivery-1 和实际可用工具。不要另建订阅或测试任务。
 ```
 
 ### 2. 可选 · 电脑上的 Codex 项目
@@ -90,18 +90,20 @@ node /path/to/scripts/collect-output.mjs out/report.pdf out/demo.mp4
 
 ## 验证和停用
 
-- 核对 `wechat_status.outputSupport` 为 `delivery-1`，`outboundFormats` 列出当前格式。若工具列表仍是旧版，让原 Dot 刷新工具后再核对。无需重新扫码或订阅。
-- `outputHistory` 保留最近 12 次附件处理的时间、阶段和可用的格式与核对标志。无任务号、路径、文件名或散列。接口接受不等于手机已打开。
-- 已完成模拟微信发送、重复拦截和 9 种新增格式的真实私有站点预检。电脑到微信的完整交接、微信里的 Dot 原生并行、手机预览仍需按实际环境核验。
+- 核对 `wechat_status.outputSupport` 为 `delivery-1`，`outboundFormats` 列出当前格式。该值取决于当前权限。若工具列表仍是旧版，让原 Dot 刷新工具后再核对。无需重新扫码或订阅。
+- `outputHistory` 最多保留最近 12 条主动附件记录，包含时间、阶段及可用的格式和校验标志。`verified:true` 表示文件与提交的 SHA-256 相符，`stage:accepted` 表示微信接口接受请求。站点不记录任务号、设备、路径、文件名、散列或手机打开情况。
+- **子代理实测**　根据测试者转述的原 Dot 完成报告，3 个内部子代理并行执行，未另开 Work 或 Codex。站点无法独立核实代理记录，本次实际用量未知。
+- **文件实测**　9 种新增格式已通过私有站点预检。ZIP、MP4、WAV 各有一次 SHA-256 校验通过且获微信接口接受的记录。测试者另在手机确认 ZIP 解压内容正确、视频按红绿蓝播放、音频有两声提示。详见[分步验收](verification.md#v15)。
 - 在 ChatGPT 对原 Dot 说「关闭微信派工和交付，保留普通聊天」。停止接新任务和后续发件。若还需取消运行中的任务或撤销电脑访问，请分别明确指出。
 
 <a id="english"></a>
 
 ## English
 
-The optional [delivery preview](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/beda4ecce3441135b9bcd3c95dd1bda744a5f659) keeps the stable install at v1.4.0. Ask the original Dot in ChatGPT to review a single preview commit, follow its project workflow, upgrade in place and verify `outputSupport=delivery-1`. Keep the existing binding, receiver, subscription and approvals.
+[v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0) includes optional project work and file delivery. Ask the original Dot in ChatGPT to review one release commit, upgrade in place if needed and verify `version=1.5.0` and `outputSupport=delivery-1`. Keep the existing binding, receiver, subscription and approvals. Authorize each workflow separately in ChatGPT.
 
 - **Dot only.** Authorize internal agents once. Send `/dot Have two internal agents research the options and check the sources.` If unavailable, stop without switching to Work or Codex. [Usage rules](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits) depend on where work runs.
 - **Connected computer.** Separately authorize selected existing Codex projects and operations. Ask for a new run or identify the exact thread to resume. Check progress using the short job ID.
 - **Delivery.** Approve a specific topic, triggers, outputs and the bound owner as sole recipient. After a real acceptance, reply once to the initial message. Use independent authorized tracking for one terminal report. Verify the actual file against the source SHA-256 before sending. A computer path alone cannot transfer files.
-- **Limits.** JPEG and PNG up to 12 MiB. Supported documents, restricted ZIP, MP4, MOV, WebM, MP3, M4A, WAV, OGG and FLAC up to 20 MiB each. Audio and video travel as files. Preflight does not establish handset delivery. Revoke project work and delivery in the original Dot chat.
+- **Limits.** JPEG and PNG up to 12 MiB. Supported documents, restricted ZIP, MP4, MOV, WebM, MP3, M4A, WAV, OGG and FLAC up to 20 MiB each. Audio and video travel as files. Revoke project work and delivery in the original Dot chat.
+- **Live tests.** A tester relayed Dot’s completion report of three internal agents running in parallel with no separate Work or Codex task. Actual usage is unknown. The Site cannot independently verify agent counts, usage or the source computer. WeChat accepted one ZIP, one MP4 and one WAV, each matching its supplied SHA-256. The tester separately confirmed the extracted text, red-green-blue video sequence and two audio tones on the phone.
