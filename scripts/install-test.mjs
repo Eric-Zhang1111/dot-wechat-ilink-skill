@@ -52,7 +52,7 @@ function cli(dir,args=[],error=null,script=testInstaller){
 try {
   for (const dir of ['assets','scripts','references']) fs.mkdirSync(join(temp,dir));
   for(const file of ['scripts/prepare.mjs','scripts/bundle.mjs','assets/bridge.mjs','assets/inline.mjs',
-    'assets/health.mjs','assets/media.mjs','assets/documents.mjs','assets/samples.mjs','assets/notify.mjs','assets/page.html',
+    'assets/health.mjs','assets/media.mjs','assets/documents.mjs','assets/samples.mjs','assets/typing.mjs','assets/quotes.mjs','assets/audio.mjs','assets/voice-reply.mjs','assets/memory.mjs','assets/notify.mjs','assets/page.html',
     'assets/qr.mjs','assets/schema.sql','references/qr-apache.txt','references/qr-mit.txt'])
     fs.copyFileSync(join(root,file),join(temp,file));
   const synthetic=fs.readFileSync(original,'utf8')

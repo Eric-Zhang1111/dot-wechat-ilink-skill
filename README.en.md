@@ -5,147 +5,145 @@
 <h1 align="center">ChatGPT Dot for WeChat</h1>
 
 <p align="center">
-  Talk to your existing Dot from a private WeChat ClawBot chat.<br>
-  Use your ChatGPT account without a separate model API key.
+  Chat with your Dot, compare photos, read files and receive reminders in WeChat.<br>
+  Scan to link your own private Site. No separate model API key required.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Eric-Zhang1111/dot-wechat-ilink-skill?style=flat-square&amp;label=Stars"></a>
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0"><img alt="Release v1.2.0" src="https://img.shields.io/badge/release-v1.2.0-0969da?style=flat-square"></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-13795b?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.4.0"><img alt="Stable v1.4.0" src="https://img.shields.io/badge/stable-v1.4.0-09855e?style=flat-square"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#cloud">Cloud receiver</a> · <a href="#muse">Muse comparison</a> · <a href="#verification">Verification</a> · <a href="references/deploy.md">Deployment</a> · <a href="SECURITY.md">Security</a>
+  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#basic">Get started</a> · <a href="#cloud">Cloud receiver</a> · <a href="#features">Features</a> · <a href="#upgrade">Upgrade</a> · <a href="docs/verification.md">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
-
-**[v1.2.0 stable release](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0)** · [Features and upgrades](#features) · [Main branch](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main) · [Live checks](#verification)
-
-**Version 1.2 adds caption grouping, receiver diagnostics, optional WeChat voice transcripts, PDF and DOCX exchange, an idempotent installer and owner-authorized attachment reminders.** New permissions default to off. Test the [new features](docs/verification.md#v12) with non-sensitive messages. Keep the existing task and its scope unless the owner explicitly requests a change.
-
-Live testing on one account covered grouped captions, original images, voice transcripts, document reading and replies. The owner opened an image and a document reply and received a text reminder. Proactive attachments still need a live delivery check.
-
-> All instructions below install **v1.2.0 stable**. The [v1.3.0 development preview](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0) is available separately.
-
-## Choose how to receive messages
-
-Both options use your existing **ChatGPT Dot**. Choose one prompt and paste it into the Dot you want to connect.
-
-| | [Basic](#basic) | [Advanced cloud receiver](#cloud) |
-| --- | --- | --- |
-| Best for | Trying the integration with a page open | Receiving messages after closing the page |
-| What initiates polling | Your open binding page | A dedicated Worker in your Cloudflare account |
-| What Dot sets up | Your private Site and event subscription | The same Site and subscription, plus the receiver |
-| What you authorize | Plugin access and WeChat sign-in | Also Cloudflare access and Site credential storage |
-
-You need WeChat ClawBot and a ChatGPT account with private Sites, plugins and MCP Events. The installation request includes the subscription step.
 
 <a id="basic"></a>
 
-## Basic setup
+## Install with one prompt
+
+You need **ClawBot** in WeChat and access to **Dot, private Sites, plugins and MCP Events** in ChatGPT. Paste either prompt into a private conversation with the **Dot you want to connect**. Both install [stable v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.4.0) and include the message subscription.
+
+### Basic setup · Keep the page open
+
+Try the integration without another cloud account. If the page closes or your device sleeps, ask Dot to check for messages manually.
 
 ```text
-Connect my WeChat to you with private text replies using dot-wechat-ilink-skill 1.2.0.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0
-Follow the repository instructions, deploy or reuse my private Site, subscribe to messages and give me a private sign-in link if needed.
+Install dot-wechat-ilink-skill v1.4.0 and reply to my private WeChat texts.
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
+Read AGENTS.md and SKILL.md at this tag. Deploy or reuse my private Site and subscribe to messages.
+Give me the private QR sign-in link if unbound. Ask me when authorization is needed.
 ```
-
-1. Open the private page and scan with your WeChat account. A subscribed, unbound Site requests a code automatically if none is active. Compatible clients can also show an experimental sign-in card.
-2. Check for **已绑定** (bound) and **事件已订阅** (subscribed). Keep the page open. Send “Reply with blueberry 739” to ClawBot and check for exactly one matching answer.
-
-Closing the page or putting the device to sleep can interrupt reception. Ask Dot to run `wechat_check` for an occasional manual check.
 
 <a id="cloud"></a>
 
-## Advanced setup · Private Site and cloud receiver
+### Cloud receiver · Keep chatting with the page closed
 
-Use this prompt for a new connection or to upgrade an existing installation. An active binding can be reused.
+For everyday use. Dot needs deployment tools and you need your own **Cloudflare** account. This prompt also works if you already use basic setup.
 
 ```text
-Install or upgrade to dot-wechat-ilink-skill 1.2.0 for private WeChat text replies with the page closed.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0
-Follow the advanced setup to deploy my private Site and a cloud receiver in my Cloudflare account. Reuse existing resources. Ask me for authorization or QR sign-in as needed, then verify background reception and a real reply.
+Install or upgrade to dot-wechat-ilink-skill v1.4.0 for private text replies with the page closed.
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
+Follow the advanced setup in AGENTS.md and SKILL.md at this tag for my private Site and Cloudflare receiver.
+Reuse my connection and task. Ask me for authorization or sign-in as needed, then verify background reception and a reply.
 ```
 
-- **You authorize** Cloudflare access and storage of the Site service credential as an encrypted Worker secret. This credential grants access to private Site service routes. Keep passwords, tokens and login codes out of chat.
-- **Dot checks and deploys** your own Site, subscription and receiver. The maintainer runs no shared inbox. Existing installations keep their binding.
-- **Verify with all pages closed.** Wait for sustained background checks, send a fresh text in WeChat and confirm exactly one matching reply in the original conversation.
+[Automated cloud setup](references/deploy.md#optional-unattended-delivery) is experimental. Confirm your account and separately approve storing the Site service credential as an encrypted Worker secret. This credential grants access to private Site service routes. Cloudflare usage and ChatGPT quotas apply to your own accounts.
 
-> [!NOTE]
-> Advanced deployment is experimental. Dot needs a supported deployment environment, protected credential handling and Cloudflare Workers access. Basic mode remains available without them. Account quotas and charges can apply. Scheduling and model response times vary.
+### Link and test
 
-[Deployment and shutdown](references/deploy.md#optional-unattended-delivery) · [Verification](docs/verification.md#background) · [Setup helper](scripts/cloud-setup.mjs)
-
-<a id="muse"></a>
-
-## How this differs from Muse
-
-WeChat iLink expects a client to keep requesting new messages. The [Muse integration](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill/blob/369a9061897c60ad459dc9deecf831251b1ea07c/SKILL.md#L74-L82) uses a background hook in its runtime about every five seconds. That interval describes scheduling. Reply latency varies.
-
-Here, the private Site polls WeChat when prompted by the open page or by your cloud receiver. The receiver starts a round of sequential checks every minute. Once the Site receives a message, it uses [MCP Events](https://developers.openai.com/plugins/build/mcp-events) to notify Dot. Dot reads the matching text or authorized image and replies in the original chat. Empty polls require no model calls. Polling frequency and task quotas are independent.
-
-Use the installation helper and receiver included in v1.2.0 for a new setup. Reuse an existing healthy receiver. Already bound accounts skip QR generation.
+1. Approve the plugin when prompted. Open the private page from Dot, scan with WeChat and confirm. Some clients also support an experimental in-chat QR card. Skip sign-in if already linked.
+2. Look for **微信已绑定** (linked) and **已订阅** (subscribed). Keep the page open in basic mode. In cloud mode, close all binding pages and wait for Dot to [verify background checks](docs/verification.md#background).
+3. Send “Reply only with blueberry 739” to ClawBot. Look for exactly one “blueberry 739” in that chat. If nothing arrives, [check the subscription and receiver](docs/verification.md#subscription). Avoid duplicate tasks.
 
 <a id="features"></a>
 
-## Features and upgrades
+## Features in v1.4.0
 
-Ask your original Dot to [upgrade the existing private Site](references/deploy.md#existing-installations) to 1.2.0. Keep the same binding, key, database, subscription and cloud receiver. Verify the new tools. Images, text merging and reminders are off until the owner selects **进阶功能** on the private page.
+Fresh installs handle your private text messages only. Both modes support these options. Select and save each permission under **进阶功能** (advanced features). To grant additional permissions, review **给 Dot 的授权说明** and send it to the original Dot in ChatGPT.
 
-| Feature | Behavior and limits |
+| Feature | What to expect |
 | --- | --- |
-| Sign-in card · experimental | In a compatible MCP Apps private chat, click to request a temporary QR. Basic reception still needs an open Site. |
-| Incoming images | Dot can request up to three new JPEG or PNG images per message, each at most 3 MiB. Client vision support varies. |
-| Image replies · experimental | The owner can request a single image response to a pending DM. Text, images and documents share one reply opportunity. [Test image replies](docs/verification.md#outbound). |
-| Merge short messages | Combine up to six consecutive texts and 3,500 characters within three seconds in the same intake. The optional second poll can add two seconds. |
-| Captions | One attachment-bearing message can share a reply with adjacent text over five seconds in one intake. After media, the extra poll can take four seconds. Published refs stay separate. |
-| Voice | Read only WeChat's optional transcript. No recording is downloaded. Ask for text when missing. |
-| PDF and DOCX | Exchange one supported document up to 3 MiB. Default DOCX extraction is limited to 12,000 characters. PDF requires client support for embedded resources. |
-| Receiver | After a 130-second gap the open page tries foreground polling. Check the existing receiver using [diagnostics](references/deploy.md#receiver-diagnostics). No separate outage push is scheduled. |
-| Setup | Run [install.mjs](scripts/install.mjs) to inspect a dedicated Site before applying changes. Unknown or customized builds require review. |
-| Attachment reminders | Enable the topic, matching file type and rich reminders, then authorize one specific ChatGPT attachment per occurrence separately. |
-| Owner reminders | Save a topic, send a new DM and authorize the specific task in ChatGPT. The bridge can attempt overnight delivery without a local four-hour cutoff or hourly cap. WeChat can still reject the saved context. |
+| Conversation memory | Ask a follow-up after a reply. Keep up to six answered plain-text exchanges from the same chat for 24 hours, up to 500 characters per message. Clear them anytime. |
+| Message grouping | Combine up to six parts and 3,500 characters in one round. Text has a three-second window, attachments and captions five seconds. The optional typing indicator depends on WeChat. |
+| [Quoted text](references/quotes.md) | Quote your own text or a Dot reply. Enable short-term matching when WeChat passes only an ID. Paste the text if no excerpt, summary or exact match is available. |
+| [Photos](docs/verification.md#images) | Up to **12 MiB** each. Read JPEG, PNG and selected static WebP or GIF files. Thumbnails are supported. Experimental image replies use JPEG or PNG. |
+| Photo comparisons | Enable images, grouping and **多图一起看**. Send two or three photos together, immediately followed by your question. Dot can compare them if they arrive in one five-second window under one reference. |
+| [Image generation](docs/verification.md#generated) | Enable images and generated replies, then ask Dot to draw something. The task needs an image generator and access to the resulting attachment. |
+| Voice transcripts | Use WeChat's transcript. Enabling transcripts alone skips the recording download. |
+| [Original audio](references/audio.md) | Listening to WAV, MP3 or supported PCM requires an audio-capable task. PCM16 WAV and PCM also support duration, activity and pause measurements. Use transcripts for SILK unless separately authorized to decode. |
+| [Voice replies](references/voice-reply.md) · experimental | Ask for a spoken answer. The task must synthesize and attach an MP3 or PCM16 WAV. WeChat displays a file. Original audio and voice replies are limited to **60 seconds and 3 MiB** each. |
+| [Documents](references/deploy.md#file-limits-and-text-pages) | Exchange PDF or DOCX up to **20 MiB** each. Enable extended formats for XLSX, PPTX and UTF-8 TXT, MD, LOG, CSV, TSV or JSON. Read text in pages. Send scans as images. |
+| [Reminders](references/deploy.md#owner-reminders) | Save up to five topics and send a new private message. In ChatGPT, separately authorize the timing and content. For attachments, enable rich reminders and the file type, then approve one specific file per reminder. |
+| Subscription and diagnostics | **收发记录** shows renewal, expiry, history counts, individual photo reads, quotes and sends. **功能测试** provides image transfer checks, sample files and a listening test. |
 
-Read each image before replying, using its own pending ref and index 0 for the first picture. If the original fails, Dot may receive a labeled thumbnail from that same item. Inspect `wechat_status.lastImage` and the safe error stage first. The owner can request `wechat_media_test` with an active binding and image access enabled. It uploads a tiny synthetic PNG to WeChat’s CDN, downloads it and decrypts it. It reads no stored photos and sends no chat message. Even if `wechat_status.mediaTest.uploaded` is true, immediate readback can return HTTP 400. Check image delivery separately.
+Each message or group gets one reply in one format. Use ChatGPT attachments for large files. Inline data and complete document resources are capped at 3 MiB. WeChat, clients and tasks may impose [additional limits](docs/verification.md#sizes).
 
-The reminder tool has no scheduler. The cloud receiver only polls WeChat. Scheduled reminders need a separate authorized task. Ordinary replies have no built-in two-per-hour limit. Merging can reduce event count. Platform limits still apply.
+<a id="upgrade"></a>
 
-## Verification
+## Upgrade an existing installation
 
-On one account, captions, voice transcripts and document reads worked. The owner received and opened a document reply in WeChat. Proactive attachments still need phone confirmation. In an earlier live test the owner received and opened an image reply in WeChat. The send counter increased by one. A separate test that immediately fetches an uploaded image may still return HTTP 400. Overnight reminder delivery and in-chat sign-in still need confirmation.
+To upgrade from a stable v1.2 release or a v1.3 or v1.4 test build, send this to **your original Dot**. [Upgrades in place](references/deploy.md#existing-installations) keep existing settings. New permissions start off.
 
-Check `wechat_status.outbound` for the latest text, image, document, reminder and attachment reminder attempts. **Accepted** records the upstream response. Confirm receipt in WeChat. Never retry an uncertain result.
+```text
+Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
+to upgrade my WeChat integration and private Site to v1.4.0 in place.
+Keep the binding, key, database, subscription, reminders and receiver.
+Verify wechat_status.version is 1.4.0, check available tools and link my settings page.
+Do not create duplicate tasks or replay old messages.
+```
+
+<a id="muse"></a>
+<a id="verification"></a>
+
+## Common questions
 
 <details>
-<summary>Earlier versions and test scope</summary>
+<summary>How does this differ from Muse? Are replies limited to two per hour?</summary>
 
-One private 0.1.1 installation completed QR sign-in, manual messaging, MCP event subscription and an automatic reply in the original WeChat conversation. Version 1.0.0 retains this flow and prevents an empty message reference from listing unrelated pending messages. Its offline tests cover 41 checks and seven lifecycle scenarios, including restarts, retries and renewal. A clean build and an upgrade from 0.1.1 were also simulated. The updated optional receiver on main has since recorded live background polls, event acknowledgment and a successful send. Use the current timer configuration when upgrading from the v1.0.0 archive. The new deployment helper passed simulated account tests and a Wrangler dry run. A fresh install on an independent account and extended uptime still need testing.
+[Muse](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill/blob/369a9061897c60ad459dc9deecf831251b1ea07c/SKILL.md#L74-L82) runs background checks in its runtime. Here, the open page or cloud receiver prompts your private Site to poll WeChat iLink. MCP Events wakes Dot when a message arrives. The receiver starts a round of sequential checks every minute. Empty polls require no model calls.
+
+The bridge has no two-per-hour reply limit or four-hour reminder cutoff. WeChat can reject an old context. Scheduling and platform quotas still apply. ChatGPT initiates [subscription renewal](references/deploy.md#automatic-subscription-renewal). If delivery expires, ask the original Dot to check the task.
 
 </details>
 
-If you see **等待订阅** (waiting for subscription), check the saved tasks and `wechat_status` before retrying. Do not repeat the login unless the binding has expired. If delivery is uncertain, inspect the original chat before sending anything else.
+<details>
+<summary>Can I check my computer from WeChat?</summary>
 
-For background operation, close all binding pages. Look for two post-close `timer` readings at least two minutes apart with an advancing `poll` and no errors. Then confirm one real round trip in WeChat. A webhook acknowledgment alone does not confirm delivery.
+The bridge has no built-in computer access. The message task needs a separate, authorized read-only status source and your explicit approval in ChatGPT to share selected fields with your own WeChat. See [device status and task permissions](references/device-status.md).
 
-## Privacy
+</details>
 
-Only the bound owner's direct messages to ClawBot are processed. Text is the default. Only eligible photos, documents and voice transcripts sent after opt-in can be accessed. The bridge does not access contacts, group conversations, Moments or unrelated chats. Your private Site encrypts login credentials and pending text at rest. It removes the message body after a successful send. Pending messages expire after 24 hours and are pruned on subsequent writes.
+<details>
+<summary>How do I verify delivery?</summary>
 
-When reminders are enabled, the Site retains the most recent eligible DM context separately in encrypted storage. Changing topics, pausing reception or disconnecting clears it. Send one new DM after enabling or changing topics, resuming or upgrading a Site that already discarded its context. No morning check-in is required while that context remains usable. The bridge keeps the latest 4,096 topic/ID digests per binding to discourage duplicate sends.
+Check timestamps and results in **收发记录**. Even when WeChat accepts a send, verify the reply on your phone and open any attachments. Never retry an uncertain send. [Verification steps](docs/verification.md#v14) distinguish device checks from simulations.
 
-Never publish the Site, login QR, callback URLs, credentials or private chat logs. To disconnect, pause polling, stop the ChatGPT subscription and any timer, select **解除绑定** on the private page, and revoke ClawBot in WeChat.
+</details>
 
-## Development
+## Privacy and shutdown
 
-Node.js 22.13 or newer. No dependency installation or live credentials required.
+The bridge handles only your new private messages to ClawBot. It has no access to other conversations, groups, contacts or Moments. Events carry a message reference. The Site encrypts credentials and pending content at rest. Successfully answered messages leave the pending queue. Unanswered messages expire after 24 hours.
+
+Memory and quote matching have separate permissions. The quote index holds up to 32 new text excerpts of 500 characters each for 24 hours. Pausing clears both caches. Keep the Site, QR codes, verification codes and tokens private.
+
+[Security](SECURITY.md) · [Disconnect](docs/verification.md#disconnect) · [Deployment guide](references/deploy.md) · [Report an issue](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
+
+<details>
+<summary>Development and offline tests</summary>
+
+Use Node.js 22.13 or newer. No WeChat sign-in required.
 
 ```bash
-git clone --branch v1.2.0 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch v1.4.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
+node scripts/doctor.mjs
 node scripts/test.mjs
 ```
 
-[Agent instructions](AGENTS.md) · [Skill](SKILL.md) · [Bridge](assets/bridge.mjs) · [Security](SECURITY.md) · [Issues](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
+[Agent instructions](AGENTS.md) · [Skill](SKILL.md) · [Bridge](assets/bridge.mjs)
+
+</details>
 
 ## Credits and license
 

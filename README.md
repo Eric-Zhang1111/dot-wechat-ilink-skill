@@ -5,181 +5,143 @@
 <h1 align="center">把 ChatGPT Dot 接进微信</h1>
 
 <p align="center">
-  在微信里给 ClawBot 发消息，让你常用的 Dot 自动回复。<br>
-  扫码绑定，私有部署，无需另配模型 API Key。
+  在微信里和你常用的 Dot 聊天、比较照片、读文件、收提醒。<br>
+  本人扫码绑定，独立私有部署，无需另配模型 API Key。
 </p>
 
 <p align="center">
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Eric-Zhang1111/dot-wechat-ilink-skill?style=flat-square&amp;label=Stars"></a>
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0"><img alt="Release v1.2.0" src="https://img.shields.io/badge/release-v1.2.0-0969da?style=flat-square"></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-13795b?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.4.0"><img alt="正式版 v1.4.0" src="https://img.shields.io/badge/stable-v1.4.0-09855e?style=flat-square"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#cloud">云端收信</a> · <a href="#muse">与 Muse 的区别</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="docs/verification.md">测试与排障</a> · <a href="references/deploy.md">部署指南</a>
+  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#basic">开始使用</a> · <a href="#cloud">关页收信</a> · <a href="#features">全部功能</a> · <a href="#upgrade">升级</a> · <a href="docs/verification.md">排障</a> · <a href="CHANGELOG.md">更新记录</a>
 </p>
-
-**[v1.2.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0)** · [新功能](#v12) · [真机验证范围](docs/verification.md#v12) · [原地升级](references/deploy.md#existing-installations)
-
-已在一个真实账号上验证图片读取、图文合并、语音转写和文档读取。图片回复和文字提醒曾实测送达。微信端已收到并打开一份文档回复。主动附件已通过模拟测试，仍需微信端确认。
-
-> 当前稳定版为 **v1.2.0**，下方的安装和升级指令均指向这个版本。想试用新功能，请单独查看 [v1.3.0 开发预览](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.3.0)。
-
-<a id="v12"></a>
-
-## v1.2.0 有什么变化？
-
-先发一张图，紧接着问「这里写了什么？」。同一轮查收到的图片和问题可以交给 Dot 一起回答。PDF 和 Word 文档也支持这样提问。已经在用的账号无需重新绑定。
-
-| 功能 | 使用方法 |
-| --- | --- |
-| 图文和文档合并 | 开启「合并短句和图文」和对应的附件权限。附件和问题尽量紧接着发。每组只合并一条带附件的消息 |
-| 收信诊断 | 查看私有页的「连接状态」。后台超过 130 秒没有成功查收会显示排查建议，打开的页面会尝试接手。关页后没有独立的故障推送 |
-| 微信语音 | 开启「接收语音转写」。只用微信提供的转写文字，没有转写时请改发文字 |
-| 文档收发 | 支持每份不超过 3 MiB 的 PDF 和 DOCX。DOCX 默认读取前 12,000 个字符，PDF 解析取决于客户端。私有页有两份测试文件 |
-| 安装与升级 | [安装脚本](scripts/install.mjs)先检查已有项目，再按差异安装。自定义项目会停下供检查。订阅稍晚生效时页面也能自动出码 |
-| 附件提醒 | 开启附件提醒、对应类型和主题，再在 ChatGPT 单独授权具体任务。一次只发一份指定的 ChatGPT 附件 |
-
-> [!IMPORTANT]
-> 语音转写、文档和附件提醒默认关闭。开启后请在 ChatGPT 里明确告诉原来的 Dot 可以处理哪些内容，保留原订阅。[查看真机测试步骤](docs/verification.md#v12)。
-
-## 选一种接入方式
-
-两种方式都由你常用的 **ChatGPT Dot** 回复。先试用选基础接入，想在关掉页面后继续聊天就选进阶版。
-
-| | [基础接入](#basic) | [进阶 · 云端收信](#cloud) |
-| --- | --- | --- |
-| 关闭绑定页后 | 可以让 Dot 手动查收 | 自动查收 |
-| 谁发起查收 | 打开的绑定页 | 你自己账号下的 Cloudflare Worker |
-| Dot 帮你部署 | 个人私有站点和来信订阅 | 同一套私有站点和订阅，另加专属收信器 |
-| 你需要做的 | 确认插件权限、微信扫码 | 另需授权 Cloudflare 和站点服务凭据存储 |
-
-微信需支持 ClawBot。ChatGPT 需提供私有 Sites、插件和 MCP Events。**任选下面一段发给目标 Dot 即可**，无需再发一段订阅指令。
 
 <a id="basic"></a>
 
-## 基础接入
+## 一句话安装
+
+需要微信支持 **ClawBot**，ChatGPT 账号支持 **Dot、私有 Sites、插件和 MCP Events**。选一段复制到你想接入的 **Dot 私聊**。两种方式都安装 [v1.4.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.4.0)，指令已包含来信订阅。
+
+### 基础接入 · 保持页面打开
+
+适合先试用，无需其他云账号。关页或设备休眠后，可让 Dot 手动查收。
 
 ```text
-帮我安装 dot-wechat-ilink-skill 1.2.0，把你接进微信并开启私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0
-请按仓库说明部署或复用我的私有站点，订阅来信，未绑定时给我扫码入口。
+请安装 dot-wechat-ilink-skill v1.4.0，把你接进我的微信，开启私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
+读取此版本的 AGENTS.md 和 SKILL.md，部署或复用我的私有站点，订阅来信。
+未绑定时给我扫码入口，需要本人授权时再叫我。
 ```
-
-1. 打开 Dot 给你的私有页面，用本人微信扫码并确认。已订阅且没有有效二维码时，页面会自动出码。支持对话内扫码的客户端也可在卡片中点「生成微信二维码」。
-2. 保持私有页面打开，确认「已绑定」和「事件已订阅」。在 ClawBot 私聊发「请只回复蓝莓 739」，检查是否只收到一条对应回复。
-
-页面关闭或设备休眠可能中断收信。偶尔查一次时，也可以直接让 Dot「用微信助手查一次新消息」。若卡在「等待订阅」，请先看[订阅诊断](docs/verification.md#subscription)。
 
 <a id="cloud"></a>
 
-## 进阶 · 自动部署私有站点和云端收信器
+### 云端收信 · 关页后继续聊天
 
-新用户可以直接选这一项。已接入的用户可以用同一段指令升级，**保留原站点、绑定和订阅**。
+适合日常使用。Dot 需要能运行部署命令，你需要自己的 **Cloudflare** 账号。已有基础版也可以直接用这一段。
 
 ```text
-帮我安装或升级到 dot-wechat-ilink-skill 1.2.0，开启关页后的微信私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0
-请按进阶流程自动部署我自己的私有站点和 Cloudflare 云端收信器，复用已有连接。
-需要我授权或扫码时再叫我，最后核对关页收信和微信回信。
+请安装或升级到 dot-wechat-ilink-skill v1.4.0，开启关页后的微信私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
+按此版本 AGENTS.md 和 SKILL.md 的进阶流程部署我的私有站点和 Cloudflare 收信器。
+复用已有连接和任务。需要本人授权或扫码时再叫我，最后核对关页收信和微信回信。
 ```
 
-- **你来授权**　按提示确认自己的 Cloudflare 账号，并单独同意将站点服务凭据保存为该 Worker 的加密 Secret。凭据可访问该私有站点的服务接口。不要把密码、令牌或二维码发给任何人。
-- **Dot 来部署**　核对已有资源，创建或复用私有站点，订阅来信，按需部署独立收信器。每个人使用自己的账号和资源，项目作者不提供共享收信服务器。
-- **关页验收**　关闭所有绑定页，等 Dot 确认后台查收持续更新，再从微信发一句新文字。原私聊只收到一次匹配回复，才算接通。
+[云端自动部署](references/deploy.md#optional-unattended-delivery)为实验功能。请确认使用自己的账号，并单独授权将私有站点的服务凭据保存为 Worker 加密 Secret。该凭据可调用站点服务接口。云资源和 ChatGPT 额度按各自账号计算。
 
-> [!NOTE]
-> 进阶自动部署目前为实验功能。Dot 需要能运行部署命令并安全传递凭据，还需 Cloudflare Workers 权限。没有 Cloudflare 账号时请选择基础接入。云资源和 ChatGPT 使用量按各自账号计算。新触发器可能需要几分钟生效，无法保证秒回或全天无中断。
+### 扫码后，试发一条消息
 
-[进阶部署与停用](references/deploy.md#optional-unattended-delivery) · [实测范围与排障](docs/verification.md#background) · [自动部署脚本](scripts/cloud-setup.mjs)
-
-<a id="muse"></a>
-
-## 为什么 Muse 扫码后就能关页？
-
-微信 iLink 需要有程序持续发起长轮询，等微信把新消息交给它。[Muse 的接入方案](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill/blob/369a9061897c60ad459dc9deecf831251b1ea07c/SKILL.md#L74-L82) 借助运行环境中的后台任务，大约每 5 秒运行一次收信检查脚本。这个间隔描述的是任务调度，不能用来预测回复速度。
-
-在这个项目里，**微信收信和唤醒 Dot 分两步完成**。
-
-1. 私有站点向微信查收消息。基础模式由页面发起，进阶模式由云端收信器每分钟启动一轮，轮内可以连续查收多次。
-2. 站点收到私聊文字或已授权的图片、语音转写、文档后，通过 [MCP Events](https://developers.openai.com/plugins/build/mcp-events) 通知 Dot。Dot 按消息编号读取内容并回复原会话。
-
-「已订阅」说明站点已接受订阅，无法单独证明它正在查收微信。云端收信器补上了关页后持续查收的能力。空轮询无需唤醒模型，查收次数也不等于 Dot 可回复的次数。
-
-<details>
-<summary>已有版本怎么选？</summary>
-
-- 已经能收发的 0.1.1 和 1.0.0 站点可以直接加装云端收信器，绑定仍有效时无需重扫。
-- 新安装请使用 v1.2.0 自带的进阶安装助手和收信器。已有云端收信器工作正常时请直接复用。
-- 已经绑定的账号不会重新申请二维码。
-
-</details>
+1. 按提示批准插件权限，打开 Dot 提供的私有页面，用本人微信扫码确认。部分客户端支持在对话卡片里取码（实验）。绑定有效时跳过扫码。
+2. 确认首页显示 **微信已绑定** 和 **已订阅**。基础模式保持页面打开。云端模式关闭所有绑定页，等 Dot 确认[后台持续查收](docs/verification.md#background)。
+3. 在微信里给 ClawBot 发「请只回复蓝莓 739」。原私聊收到一次「蓝莓 739」就完成了。没收到先检查[订阅和收信状态](docs/verification.md#subscription)，避免重复建任务。
 
 <a id="features"></a>
 
-## 原地升级与功能设置
+## v1.4.0 能做什么
 
-**绑定仍有效时无需重新扫码。** 升级私有站点后，打开「进阶功能」选择需要的项目。图片、合并和主动提醒默认关闭。用下面这段话可以请原来的 Dot 升级。
+新安装默认只处理本人私聊文字。两种模式都支持以下设置。在私有页面打开 **进阶功能**，逐项勾选需要的权限并保存。需要扩大来信任务权限时，核对 **给 Dot 的授权说明**，复制到原来的 Dot 对话中确认。
+
+| 功能 | 用法与边界 |
+| --- | --- |
+| 连续对话 | 等 Dot 回复后直接追问。最多记住同一私聊 6 轮已回复的纯文字问答，每条保留前 500 字符，24 小时过期，可随时清空 |
+| 连发合并 | 同一轮内，3 秒内的短句或 5 秒内的附件与提问可合答。最多 6 条、共 3,500 字符。可开启「正在输入」提示，显示取决于微信 |
+| [引用文字](references/quotes.md) | 引用自己或 Dot 的文字提问。微信只给编号时，可另开短期匹配。若既没有文字或摘要，也匹配不到编号，请粘贴原文 |
+| [图片收发](docs/verification.md#images) | 每张最多 **12 MiB**。可读 JPEG、PNG 和部分静态 WebP、GIF，支持缩略图。实验性回图支持 JPEG、PNG |
+| 多图一起看 | 开启图片、合并和「多图一起看」，一次选 2–3 张图，紧接着问「按顺序比较这几张」。同轮 5 秒内到达时可一起回答 |
+| [生成图片](docs/verification.md#generated) | 开启图片和「生成图片回复」，再明确要求 Dot 画图。来信任务需有生图工具，并能把本次生成的图片作为附件发回 |
+| 语音转写 | 使用微信随附的转写回答。只开启转写时，不下载录音 |
+| [按需读取原声](references/audio.md) | WAV、MP3 和部分 PCM 需任务支持听音。PCM16 WAV 或 PCM 还能测时长、发声段和停顿。SILK 优先用转写，解码需另行授权 |
+| [语音回复](references/voice-reply.md) · 实验 | 明确要求「用语音回答」。任务需能合成并发送 MP3 或 PCM16 WAV，微信里显示为文件。原声和语音回复均限 **60 秒、3 MiB** |
+| [文档收发](references/deploy.md#file-limits-and-text-pages) | PDF、DOCX 每份最多 **20 MiB**。扩展格式支持 XLSX、PPTX 及 UTF-8 的 TXT、MD、LOG、CSV、TSV、JSON。文本可分页读取，扫描件建议发图片 |
+| [主动提醒](references/deploy.md#owner-reminders) | 保存最多 5 个主题，先发一条新私聊，再在 ChatGPT 单独授权时间和内容。另开附件提醒和对应格式权限，每次发送一张指定图片或一份文档 |
+| 订阅与诊断 | 「收发记录」可查自动续订、到期时间、记忆条数、逐张读图、引用与发送状态。「功能测试」提供图片通道检查、示例文档和听音测试文件 |
+
+每条来信或合并后的一组消息只回复一次，可选文字、图片、语音文件或文档。大文件请使用 ChatGPT 附件，内联数据和整份文档返回上限为 3 MiB。微信、任务与客户端还可能有[额外限制](docs/verification.md#sizes)。
+
+<a id="upgrade"></a>
+
+## 已经装过，怎么升级？
+
+从 v1.2 正式版或 v1.3、v1.4 测试版升级时，把这段话发给 **原来的 Dot**。[原地升级](references/deploy.md#existing-installations)会保留已保存的选项，新增权限默认关闭。
 
 ```text
-请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0
-把我的微信助手原地升级到 1.2.0。保留绑定、数据库、密钥、原订阅和已有收信器。
-检查新工具是否可用，给我私有设置页。不要另建任务、重扫或补发旧消息。
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
+原地升级微信助手和私有站点到 v1.4.0。保留绑定、密钥、数据库、原订阅、提醒任务和已有收信器。
+核对 wechat_status.version 为 1.4.0，检查可用工具并给我设置页。不要另建任务或补发旧消息。
 ```
 
-| 功能 | 怎么用 | 目前的限制 |
-| --- | --- | --- |
-| 对话内扫码 · 实验 | 在支持 MCP Apps 的私聊卡片中点击取码 | 卡片展示取决于客户端。基础模式收信仍需要打开私有页面 |
-| 看图回答 | 开启图片后，给 ClawBot 发一张图片 | 每条最多取 3 张 JPEG 或 PNG，每张最多 3 MiB。Dot 需要支持图片结果 |
-| 微信回图 · 实验 | 明确要求 Dot 给一条待回复的私聊回图 | 每条消息只回复一次，可选文字、图片或文档。[如何验证回图](docs/verification.md#outbound) |
-| 连发合并 | 连续发送几条短句，Dot 一起读、一次回 | 同轮纯文字 3 秒，含附件 5 秒。最多 6 条、共 3500 字符。首批末条为文字时最多多等 2 秒，附件最多多等 4 秒 |
-| 主动提醒 | 保存「日程」等主题，发一条新微信，再在 ChatGPT 授权具体提醒 | 只发给本人。项目不限制会话时长和每小时次数，微信仍可能拒收 |
+<a id="muse"></a>
+<a id="verification"></a>
 
-**每小时只能回复两次吗？** 项目没有给日常回复设置这样的上限。合并会减少发给 Dot 的事件数，实际唤醒仍取决于订阅、任务额度和客户端。微信和 ChatGPT 各自的限制仍然适用。
+## 常见问题
 
 <details>
-<summary>怎么让 Dot 按时发提醒？</summary>
+<summary>为什么 Muse 扫码后可以直接关页？Dot 每小时只能回复两次吗？</summary>
 
-例如，在私有页面把「日程」设为允许的主题，保存后先给 ClawBot 发一条私聊。然后在 ChatGPT 告诉 Dot「明天上午 10 点，按北京时间，用日程主题给我的微信发一句『准备组会』，只发一次」。在适用的账户上由 Dot 创建或复用已授权的任务。次日无需为站点定时续期。站点会尝试复用最近一次有效私聊的会话凭据。微信可能拒收，隔夜送达仍待验证。
+[Muse](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill/blob/369a9061897c60ad459dc9deecf831251b1ea07c/SKILL.md#L74-L82) 通过运行环境中的后台任务查收微信。本项目由页面或云端收信器触发私有站点查收微信 iLink 消息，再由 MCP Events 唤醒 Dot。云端收信器每分钟启动一轮，轮内可以连续查收多次。空轮询无需唤醒模型。
 
-首次开启、更改主题列表或恢复收信后，要先给 ClawBot 发一条新私聊。如果旧版本已经清除了会话凭据，升级后也需要发一条。只调整图片或合并选项会保留现有凭据。
-
-云端收信器只负责查收微信。保存主题不会自动创建日程，也不会授权读取邮箱、日历或其他资料。微信拒收、缺少权限或发送结果不明时，停止发送，在 ChatGPT 核对。清空主题可关闭渠道，相关定时任务需单独停用。
+项目没有每小时两次的回复上限，也没有给提醒设置四小时截止线。微信可能拒绝旧会话，平台调度和任务额度也会影响回复。ChatGPT 发起[自动续订](references/deploy.md#automatic-subscription-renewal)，订阅到期后请让原来的 Dot 核对已有任务。
 
 </details>
 
 <details>
-<summary>Dot 说收到了图片，却看不到画面？</summary>
+<summary>微信里的 Dot 能查看我授权过的电脑吗？</summary>
 
-请让 Dot 在回复前读取图片这条消息，第一张图用 `index=0`。合并后的图片和提问共用同一编号。分开到达时只用带图的编号。原图无法读取时，可能会返回同一张图的缩略图。先查[图片诊断](docs/verification.md#images)，不用反复发图。
-
-需要检查传输时，可在 ChatGPT 请求 Dot 运行 `wechat_media_test`。绑定有效且已开启图片时，它会向微信 CDN 上传一张固定的小测试图，再下载并解密，全程不读你的历史照片，也不发聊天消息。测试图上传后立即回读可能返回 HTTP 400，不能据此判断微信回图失败。请[单独验证真实回图](docs/verification.md#outbound)。
+微信助手没有内置电脑访问功能。来信任务能否查询电脑状态，取决于该任务能否调用已授权的只读状态来源，以及你是否在 ChatGPT 明确允许将指定信息发回本人微信。详见[电脑状态与任务权限](references/device-status.md)。
 
 </details>
 
-[逐项验收与排障](docs/verification.md#v12) · [原地升级](references/deploy.md#existing-installations) · [图片与凭据处理](SECURITY.md)
+<details>
+<summary>怎样判断收发是否成功？</summary>
 
-## 哪些消息会交给 Dot？
+在「收发记录」核对时间和结果。微信接口接受发送后，还要在手机上核对回复、图片或文件。结果不明时不要重发。[逐项验收](docs/verification.md#v14)列出了真机测试方法和模拟测试范围。
 
-默认只处理**你本人发给 ClawBot 的私聊文字**。启用图片、文档或语音转写后，只有对应权限开启后新发且时间有效的内容才可按需读取。事件仅包含消息编号。项目不读取微信里的其他会话、群聊、通讯录或朋友圈，也不支持主动群发。
+</details>
 
-- 登录凭据、图片引用和待回复正文加密存放在自己的私有站点。发送成功后移除正文，未回复内容在 24 小时后过期，下次写入时清理。
-- 开启提醒后，站点单独加密保留最近的有效会话凭据。暂停、修改主题列表或解绑会清除凭据。每次绑定保留最近 4096 个提醒编号与主题的组合摘要，用于防止重复发送。
-- 不要公开绑定页、二维码、验证码或令牌。涉及私人资料和对外操作，请回 ChatGPT 确认。
-- 临时停用可点「暂停收信」。彻底解绑请[按步骤撤销授权](docs/verification.md#disconnect)。
+## 隐私与停用
 
-## 开发与验证
+只处理本人发给 ClawBot 的新私聊。项目不读取其他聊天、群聊、通讯录或朋友圈。事件只携带消息编号。登录凭据和待回复内容在个人站点加密保存，发送成功后移除待回复内容，未回复内容在 24 小时后过期。
 
-使用 Node.js 22.13 或更新版本。离线测试无需安装依赖，也不需要登录微信。
+连续对话与引用匹配分别授权。引用索引最多保存 32 条新文字片段，每条 500 字符，24 小时过期。暂停收信会清空两项缓存。请勿公开私有页面、登录二维码、验证码或令牌。
+
+[安全说明](SECURITY.md) · [停用并解绑](docs/verification.md#disconnect) · [部署指南](references/deploy.md) · [反馈问题](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
+
+<details>
+<summary>开发与离线测试</summary>
+
+使用 Node.js 22.13 或更新版本，无需登录微信。
 
 ```bash
-git clone --branch v1.2.0 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch v1.4.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/doctor.mjs
 node scripts/test.mjs
 ```
 
-[安装流程](AGENTS.md) · [Skill 定义](SKILL.md) · [微信与 MCP 实现](assets/bridge.mjs) · [安全说明](SECURITY.md) · [反馈问题](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
+[安装流程](AGENTS.md) · [Skill 定义](SKILL.md) · [微信与 MCP 实现](assets/bridge.mjs)
+
+</details>
 
 ## 致谢与许可
 
