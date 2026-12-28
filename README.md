@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#basic">开始使用</a> · <a href="#cloud">关页收信</a> · <a href="#features">全部功能</a> · <a href="#upgrade">升级</a> · <a href="docs/verification.md">排障</a> · <a href="CHANGELOG.md">更新记录</a>
+  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#basic">开始使用</a> · <a href="#cloud">关页收信</a> · <a href="#features">全部功能</a> · <a href="docs/delivery.md">微信派工</a> · <a href="#upgrade">升级</a> · <a href="docs/verification.md">排障</a> · <a href="CHANGELOG.md">更新记录</a>
 </p>
 
 <a id="basic"></a>
@@ -78,6 +78,18 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0
 | 订阅与诊断 | 「收发记录」可查自动续订、到期时间、记忆条数、逐张读图、引用与发送状态。「功能测试」提供图片通道检查、示例文档和听音测试文件 |
 
 每条来信或合并后的一组消息只回复一次，可选文字、图片、语音文件或文档。大文件请使用 ChatGPT 附件，内联数据和整份文档返回上限为 3 MiB。微信、任务与客户端还可能有[额外限制](docs/verification.md#sizes)。
+
+## 进阶预览 · 在微信里派工
+
+| 发给 Dot | 预期结果 |
+| --- | --- |
+| `/dot 让两个子代理分别查资料和核对出处` | 限 Dot 内部代理，无法执行时说明原因，不改派 Work 或 Codex |
+| `让 Windows 在日历项目修复导出问题，跑完测试发我 PDF` | 在指定已有项目中派工，接单报短号，可查询、续办和独立汇报 |
+| `把本次演示视频和报告压成 ZIP 发来` | 取得实际文件并核对后，交给本人微信。新增 ZIP、3 种视频和 5 种音频格式，每份最多 20 MiB |
+
+[一次设置与微信用法](docs/delivery.md) · [预览源码](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/delivery-1)
+
+默认安装仍为 **v1.4.0**。派工需原 Dot 单独授权，取决于可用工具。新增格式已通过私有站点预检和模拟发送，手机收件与播放待验证。
 
 <a id="upgrade"></a>
 

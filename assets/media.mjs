@@ -175,7 +175,7 @@ function mediaGIF(buf){
 
 // Bound container structure and dimensions before sending bytes to an image decoder.
 // This is a format check, not a full pixel decoder.
-function mediaMime(buf, incoming=null) {
+export function mediaMime(buf, incoming=null) {
   // Stop only at a structural end marker reached by the parser, never a byte
   // pattern inside an EXIF thumbnail or a compressed segment. A phone may
   // append a second exposure or motion data. Never return that extra payload.

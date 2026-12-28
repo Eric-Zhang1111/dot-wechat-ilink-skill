@@ -389,7 +389,7 @@ globalThis.fetch=originalFetch;
 const card=await tool('wechat_bind_begin');
 await tool('wechat_bind_scan',{nonce:card._meta.nonce});
 assert.deepEqual(tools.filter(t=>t._meta?.['openai/fileParams']).map(t=>t.name).sort(),
- ['wechat_notify_media','wechat_reply_document','wechat_reply_generated_image','wechat_reply_image','wechat_reply_voice']);
+ ['wechat_check_output','wechat_notify_media','wechat_reply_document','wechat_reply_generated_image','wechat_reply_image','wechat_reply_voice']);
 const v12={...opts,voice:true,documents:true,rich:true};
 const off=await status();
 assert.ok(!off.voice&&!off.documents&&!off.rich&&!off.merge);
@@ -526,6 +526,98 @@ const mediaNotice={topic:prompt.topic,id:'owner-media',file:fileDoc,kind:'docume
 await result('wechat_notify_media',mediaNotice);
 assert.equal(sent.at(-1).item_list[0].type,4);
 assert.equal((await status()).outbound.mediaReminder.stage,'accepted');
+// Independent completion tracker, simulated private handoff, same real Worker
+// as production. Checking an output never reserves an ID or uploads to iLink.
+{
+ const {examples,archive}=await import('./output-fixtures.mjs');
+ const {createHash}=await import('node:crypto');
+ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const files={...examples,zip:archive([['报告/摘要.txt','hello'],['报告/声音.wav',examples.wav]])};
+ const mime={zip:'application/x-zip-compressed',mp4:'video/mp4',mov:'video/quicktime',webm:'video/webm',
+  mp3:'audio/mpeg',m4a:'audio/x-m4a',wav:'audio/x-wav',ogg:'audio/ogg',flac:'audio/flac'};
+ const priorFetch=globalThis.fetch, url=file.download_url+'-handoff';
+ let current=files.zip;
+ globalThis.fetch=async(u,i)=>u===url?new Response(current):priorFetch(u,i);
+ const spec=ext=>({kind:'document',file:{...file,download_url:url,file_name:'任务产物.'+ext,mime_type:mime[ext]},
+  sha256:hash(files[ext]),outputName:'任务产物.'+ext});
+ const run=(id,record)=>({topic:prompt.topic,id,...record});
+ assert.ok(!(await status()).outboundFormats.includes('zip'));
+ await denied('wechat_check_output',spec('zip'),'extended_disabled');
+ await post('/settings',{...v12,extended:true});
+ assert.equal((await status()).outputSupport,'delivery-1');
+ assert.equal((await status()).outboundFormats.length,21);
+ assert.equal((await status()).formats.length,10);
+ await denied('wechat_check_output',spec('zip'),'identity','other');
+ await denied('wechat_check_output',{...spec('zip'),outputName:'path/file.zip'},'document_attachment_failed');
+ await denied('wechat_check_output',{...spec('zip'),sha256:undefined},'notify_input');
+ await denied('wechat_check_output',{...spec('zip'),outputName:'unsafe.mp4'},'output_metadata');
+ const before=sent.length, startUploads=uploads;
+ const stale={...spec('zip'),sha256:'1'.repeat(64)};
+ await denied('wechat_check_output',stale,'output_mismatch');
+ await denied('wechat_notify_media',run('mismatch',stale),'notify_prepare');
+ assert.equal((await status()).outbound.mediaReminder.stage,'output_mismatch');
+ await denied('wechat_notify_media',run('mismatch',spec('zip')),'notify_duplicate');
+ current=Buffer.from('wrong');
+ await denied('wechat_notify_media',run('format',spec('zip')),'notify_prepare');
+ assert.equal((await status()).outbound.mediaReminder.stage,'output_format');
+ assert.equal(uploads,startUploads);assert.equal(sent.length,before);
+ for(const [ext,bytes] of Object.entries(files)){
+  current=bytes;
+  const meta=spec(ext),notice=run('output-'+ext,meta);
+  const pre=sent.length,marks=uploads;
+  const checked=await result('wechat_check_output',meta);
+  assert.deepEqual(checked,{format:ext,bytes:bytes.length,verified:true,sent:false});
+  assert.equal(sent.length,pre);assert.equal(uploads,marks);
+  assert.deepEqual(await result('wechat_notify_media',notice),{accepted:true});
+  const msg=sent.at(-1), item=msg.item_list[0];
+  assert.equal(msg.to_user_id,'owner');assert.equal(item.type,4);
+  assert.equal(item.file_item.file_name,meta.outputName);
+  assert.equal(item.file_item.len,String(bytes.length));
+  const record=(await status()).outputHistory[0];
+  assert.deepEqual(record,{at:clock,stage:'accepted',format:ext,verified:true});
+  assert(!JSON.stringify(await status()).includes(meta.sha256));
+  await denied('wechat_notify_media',notice,'notify_duplicate');
+  assert.equal(sent.length,pre+1);assert.equal(uploads,marks+1);
+ }
+ const prior=await status();
+ assert.equal(prior.outputHistory.length,12);
+ assert.ok(!JSON.stringify(prior).includes('任务产物'));
+ current=files.zip;
+ const generic={...spec('zip'),file:{...file,download_url:url,mime_type:'application/octet-stream'}};
+ assert.equal((await result('wechat_check_output',generic)).verified,true);
+ const pending=await fresh();
+ await denied('wechat_reply_document',{ref:pending,file:spec('zip').file},'document_attachment_failed');
+ await result('wechat_reply',{ref:pending,text:'Normal replies remain available.'});
+ await post('/settings',{...v12,extended:false});
+ const sample=await worker.fetch(new Request(root+'/samples/dot-test.pdf',{headers:{'oai-authenticated-user-id':'me'}}),env);
+ current=Buffer.from(await sample.arrayBuffer());
+ const pdfMeta={...spec('zip'),file:{...file,download_url:url,file_name:'unnamed',mime_type:'application/pdf; charset=binary'},
+   sha256:hash(current),outputName:'summary.pdf'};
+ assert.equal((await result('wechat_check_output',pdfMeta)).format,'pdf');
+ assert.ok((await result('wechat_notify_media',run('pdf-meta',pdfMeta))).accepted);
+ const startCount=sent.length;
+ whileTicket=async()=>{clock+=3000;await batch([dm('more-output','another message')])};
+ await denied('wechat_notify_media',run('output-race',pdfMeta),'notify_context_changed');
+ whileTicket=null;
+ assert.equal(sent.length,startCount);
+ assert.equal((await status()).outputHistory[0].stage,'notify_context_changed');
+ await denied('wechat_notify_media',run('output-race',pdfMeta),'notify_duplicate');
+ globalThis.fetch=priorFetch;
+ passed('9 proactive file types, preflight without sending, original digest and type, same owner, no replay, 12 private receipts, replies unaffected');
+}
+
+{
+ for(const [i,txt] of ['只用 Dot 子代理，分成两组。','/dot 查公开资料','DOT 并行：做两份提纲','只用 Dot 自己的 subagents 复核','请在 Codex 里继续','请解释 /dot 是什么','/dotfiles'].entries()){
+   clock+=7000;
+   await batch([dm('route-'+i,txt)]);
+   const pending=events.at(-1).data.ref;
+   const [entry]=await inbox(pending);
+   assert.equal(entry.body,txt);
+   assert.equal(entry.routeHint,i<4?'dot_background_only':undefined);
+   await result('wechat_reply',{ref:pending,text:'OK'});
+ }
+ passed('Dot-only routing restriction on fresh text, no permission or automatic delegation');
+}
 const beforeInvalid=sent.length;
 const invalidFile={...mediaNotice,id:'bad-file',file:{...fileDoc,file_name:'wrong.jpg'}};
 await denied('wechat_notify_media',invalidFile,'notify_prepare');
