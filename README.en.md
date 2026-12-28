@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#basic">Get started</a> · <a href="#cloud">Cloud receiver</a> · <a href="#features">Features</a> · <a href="#upgrade">Upgrade</a> · <a href="docs/verification.md">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a>
+  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#basic">Get started</a> · <a href="#cloud">Cloud receiver</a> · <a href="#features">Features</a> · <a href="docs/delivery.md#english">Project tasks</a> · <a href="#upgrade">Upgrade</a> · <a href="docs/verification.md">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <a id="basic"></a>
@@ -78,6 +78,14 @@ Fresh installs handle your private text messages only. Both modes support these 
 | Subscription and diagnostics | **收发记录** shows renewal, expiry, history counts, individual photo reads, quotes and sends. **功能测试** provides image transfer checks, sample files and a listening test. |
 
 Each message or group gets one reply in one format. Use ChatGPT attachments for large files. Inline data and complete document resources are capped at 3 MiB. WeChat, clients and tasks may impose [additional limits](docs/verification.md#sizes).
+
+## Preview · Delegate from WeChat
+
+Use `/dot` to request only Dot's internal agents, with no fallback to Work or Codex. Separately approved tasks can start or continue work in a connected computer's existing Codex project, report progress and deliver verified outputs. The preview adds restricted ZIP and eight audio/video formats as files up to 20 MiB each.
+
+[Setup and examples](docs/delivery.md#english) · [Preview source](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/delivery-1)
+
+The default installation stays at **v1.4.0**. Tool availability and owner approval are required. The new formats passed private Site preflight and simulated sends. Device delivery and playback remain unverified.
 
 <a id="upgrade"></a>
 

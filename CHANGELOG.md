@@ -2,6 +2,12 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## [进阶预览 · 微信派工与交付](docs/delivery.md) · 2026-12-28
+
+- 区分 Dot 内部子代理和已有 Codex 项目。支持开工回执、短号查进度、续办与独立完成跟踪的授权流程。
+- 增加电脑成果清单、附件预检、SHA-256 核对、最近 12 次附件处理记录，以及 9 种只用于主动交付的新格式。
+- 预览代码单独维护。稳定安装入口、已有绑定与聊天权限保持不变。
+
 ## [v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.4.0) · 2026-12-28
 
 从 v1.2 正式版或 v1.3、v1.4 预览版[原地升级](README.md#upgrade)。保留已绑定的微信、原来信任务和收信器，按需开启新增能力。
