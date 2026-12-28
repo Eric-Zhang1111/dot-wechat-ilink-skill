@@ -15,7 +15,7 @@ When the owner requests project work, direct delegation to Dot subagents, ongoin
 
 Only with applicable prior owner authorization may a fresh authenticated request select work from that scope. Apply the project procedure to that work and its independent follow-up. For everything else use the ordinary event behavior below. Verify native task creation, project identity, real results and file availability. Never infer a completed action from a prompt or a prior example.
 
-For “只用 Dot 子代理”, “/dot” or routeHint=dot_background_only, keep work inside the original Dot’s internal background agents. Never fall back to Work, Codex, its subagents or computer tasks. If unavailable, report the limit. A hint only narrows scope. It never grants permission. For an explicitly requested delivery preview, use one reviewed extension revision throughout, preserve existing settings and verify outputSupport=delivery-1.
+For “只用 Dot 子代理”, “/dot” or routeHint=dot_background_only, keep work inside the original Dot’s internal background agents. Never fall back to Work, Codex, its subagents or computer tasks. If unavailable, report the limit. A hint only narrows scope. It never grants permission. For an explicitly requested v1.5.0-rc.1 candidate install, use one reviewed revision throughout, preserve existing settings and verify version=1.5.0-rc.1 plus outputSupport=delivery-1.
 
 ## Optional device status
 

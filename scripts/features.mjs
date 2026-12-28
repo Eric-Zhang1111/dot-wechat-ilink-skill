@@ -544,6 +544,8 @@ assert.equal((await status()).outbound.mediaReminder.stage,'accepted');
  assert.ok(!(await status()).outboundFormats.includes('zip'));
  await denied('wechat_check_output',spec('zip'),'extended_disabled');
  await post('/settings',{...v12,extended:true});
+ assert.equal((await status()).version,'1.5.0-rc.1');
+ assert.deepEqual((await status()).routeHints,['dot_background_only']);
  assert.equal((await status()).outputSupport,'delivery-1');
  assert.equal((await status()).outboundFormats.length,21);
  assert.equal((await status()).formats.length,10);
@@ -607,7 +609,7 @@ assert.equal((await status()).outbound.mediaReminder.stage,'accepted');
 }
 
 {
- for(const [i,txt] of ['只用 Dot 子代理，分成两组。','/dot 查公开资料','DOT 并行：做两份提纲','只用 Dot 自己的 subagents 复核','请在 Codex 里继续','请解释 /dot 是什么','/dotfiles'].entries()){
+ for(const [i,txt] of ['只用 Dot 子代理，分成两组。','/dot D150 请同时派两个内部子代理，完成后各自报告。','DOT 并行：做两份提纲','只用 Dot 自己的 subagents 复核','请在 Codex 里继续','请解释 /dot 是什么','/dotfiles'].entries()){
    clock+=7000;
    await batch([dm('route-'+i,txt)]);
    const pending=events.at(-1).data.ref;
@@ -1068,7 +1070,7 @@ assert.equal((await one(earlier)).history.length,2);
 assert.equal((await one(quote14)).quote,'paper kite');
 assert.equal((await one(quote14)).history,undefined);
 assert.equal((await status()).lastQuote.detail,'placeholder');
-assert.equal((await status()).lastQuote.version,'1.4.0');
+assert.equal((await status()).lastQuote.version,'1.5.0-rc.1');
 await replyOnce(quote14,'quote-only');
 const beforeFailed=(await status()).memoryCount;
 sendFail=true;await denied('wechat_reply',{ref:earlier,text:'not-confirmed'},'uncertain');sendFail=false;

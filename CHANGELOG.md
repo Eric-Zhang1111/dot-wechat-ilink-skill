@@ -2,7 +2,9 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
-## [进阶预览 · 微信派工与交付](docs/delivery.md) · 2026-12-28
+## [v1.5.0-rc.1 · 微信派工与交付](docs/delivery.md) · 2026-12-28
+
+- 安装程序已识别原有 delivery-1 构建，保留绑定、订阅和原授权范围。新增[微信真机验收步骤](docs/verification.md#v15)。
 
 - 区分 Dot 内部子代理和已有 Codex 项目。支持开工回执、短号查进度、续办与独立完成跟踪的授权流程。
 - 增加电脑成果清单、附件预检、SHA-256 核对、最近 12 次附件处理记录，以及 9 种只用于主动交付的新格式。

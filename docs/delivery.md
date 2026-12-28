@@ -1,8 +1,8 @@
 # 微信派工与文件交付
 
-[首页](../README.md) · [English](#english) · [扩展源码](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/delivery-1) · [稳定版 v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0)
+[首页](../README.md) · [English](#english) · [扩展源码](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.5.0-rc.1) · [稳定版 v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.4.0)
 
-**进阶预览 · 自愿启用。** 日常聊天继续使用 v1.4.0。这个扩展为原来的 Dot 增加派工说明、仅用内部子代理的提示、附件预检及主动交付格式。它不提供新的电脑访问权限，也不能给 Dot 增加平台尚未提供的工具。
+**v1.5.0-rc.1 · [两条微信验收指令](verification.md#v15)**　 日常聊天继续使用 v1.4.0。这个扩展为原来的 Dot 增加派工说明、仅用内部子代理的提示、附件预检及主动交付格式。它不提供新的电脑访问权限，也不能给 Dot 增加平台尚未提供的工具。
 
 ## 先选执行方式
 
@@ -25,14 +25,14 @@
 ### 1. 只用 Dot 子代理
 
 ```text
-请在原微信助手上安装派工与交付预览。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/delivery-1
+请在原微信助手上安装 v1.5.0-rc.1 派工与交付候选版。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.5.0-rc.1
 先核对源码，固定同一提交，阅读 AGENTS.md、SKILL.md 和 references/project-work.md。
 原地升级私有站点与个人配置。保留密钥、绑定、收信器、订阅和已有权限，勿另建订阅。
 我授权本人微信新私聊明确派工时使用你自己的后台子代理，直到我撤销。
 收到 /dot 或“只用 Dot 子代理”时，限你的内部代理，不得转交 ChatGPT Work、Codex 或电脑。
 无法确认执行来源时直接说明。实际接单后用原消息回复短号和分工，允许我查进度和结果。
-保存并读回原任务，检查 outputSupport=delivery-1 和实际可用工具。不要创建测试任务。
+保存并读回原任务，检查 version=1.5.0-rc.1、outputSupport=delivery-1 和实际可用工具。不要创建测试任务。
 ```
 
 ### 2. 可选 · 电脑上的 Codex 项目
@@ -99,7 +99,7 @@ node /path/to/scripts/collect-output.mjs out/report.pdf out/demo.mp4
 
 ## English
 
-The optional [delivery preview](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/delivery-1) keeps the stable install at v1.4.0. Ask the original Dot in ChatGPT to review a single preview commit, follow its project workflow, upgrade in place and verify `outputSupport=delivery-1`. Keep the existing binding, receiver, subscription and approvals.
+The optional [v1.5.0-rc.1 candidate](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.5.0-rc.1) keeps the stable install at v1.4.0. Ask the original Dot in ChatGPT to review a single preview commit, follow its project workflow, upgrade in place and verify `outputSupport=delivery-1`. Keep the existing binding, receiver, subscription and approvals.
 
 - **Dot only.** Authorize internal agents once. Send `/dot Have two internal agents research the options and check the sources.` If unavailable, stop without switching to Work or Codex. [Usage rules](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits) depend on where work runs.
 - **Connected computer.** Separately authorize selected existing Codex projects and operations. Ask for a new run or identify the exact thread to resume. Check progress using the short job ID.

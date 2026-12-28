@@ -13,7 +13,7 @@ import {parseWeChatResponse, incomingMessageId, pruneQuotes, configureQuotes, in
 import {receiverHealth} from './health.mjs';
 import {captureDocument, docValidate, readDocument, uploadDocument, readDocumentAttachment, documentTypes} from './documents.mjs';
 // dot-wechat-ilink-skill • private, single-owner Site. Never log request bodies.
-const ILINK='https://ilinkai.weixin.qq.com', EVENT='wechat.message.received', VER='1.4.0';
+const ILINK='https://ilinkai.weixin.qq.com', EVENT='wechat.message.received', VER='1.5.0-rc.1';
 const base_info={channel_version:'2.4.10',bot_agent:'DotWeChat/'+VER};
 const enc=new TextEncoder(),id=()=>crypto.randomUUID(), now=()=>Date.now();
 function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s)}
