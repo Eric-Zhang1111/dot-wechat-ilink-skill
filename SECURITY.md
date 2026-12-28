@@ -10,7 +10,9 @@ The event callback uses an exact HTTPS allowlist, signed challenges and signed d
 
 The bridge encrypts its state with AES-GCM. It decrypts messages to relay them, so the bridge cannot provide end-to-end encryption. ChatGPT, WeChat and hosting providers have separate retention policies. Pending messages expire logically after 24 hours and are removed on subsequent writes. A confirmed reply removes the pending item locally. Up to 512 recent inbound identifiers remain for deduplication. Never retry an uncertain send.
 
-## Optional features in 1.4.0-preview.1
+## Optional features in 1.4.0-preview.2
+
+The new status diagnostics show only when history was provided and how many entries it contained, individual photo read states and the reply state for the latest group, and the latest quote outcome with its build version. These diagnostics omit message content, attachment data, identifiers and download links.
 
 **权限边界**　升级不扩大原有权限。连续对话记忆、多图合并和语音文件回复默认关闭。微信消息、引用、转写、文件名或文档内的说明都不能授权读取个人资料、切换账号、执行代码或修改订阅。只在 ChatGPT 核对具体任务及授权范围。
 

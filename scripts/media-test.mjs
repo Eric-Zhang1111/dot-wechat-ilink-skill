@@ -220,12 +220,22 @@ try {
   await noUpload(send(async () => { throw new Error('private-fixture'); }));
   assert.equal(requests,start);
   const ticket = async () => ({upload_param:param});
+  const failedAt=(promise,stage)=>assert.rejects(promise,e=>
+    e.safe==='image_upload_failed'&&e.message===e.safe&&e.stage===stage&&
+    !JSON.stringify(e).includes('private-fixture')&&!String(e.stack).includes('private-fixture'));
   for (const status of [200,301,400,503]) {
     network = () => new Response('private-fixture', {status});
-    await noUpload(send(ticket));
+    await failedAt(send(ticket),status===200?'upload_receipt':'upload_http_'+status);
   }
   assert.equal(requests,start+4);
   pass('refuse unsafe upload targets, missing receipts and upstream errors with no automatic replay');
+  for(const name of ['TimeoutError','AbortError','TypeError']){
+    network=()=>{throw Object.assign(Error('private-fixture'),{name,stage:'private-fixture'})};
+    await failedAt(send(ticket),name==='TypeError'?'upload_network':'upload_timeout');
+  }
+  await failedAt(uploadImage({...block(),owner:'owner',wx:ticket,deadline:Date.now()-10}),'upload_timeout');
+  assert.equal(requests,start+7);
+  pass('network failure and timeout are distinct redacted upload stages, expired budget never POSTs');
 
   const file = {file_id:'file_demo',download_url:'https://files.oaiusercontent.com/pic?sig=private-fixture'};
   const rejectFile = file => expectFailure(readAttachment(file),'image_attachment_failed');
@@ -411,14 +421,69 @@ try {
     };
     const once=()=>uploadImage({...inputFile,owner:'owner',wx:initiate});
     assert.equal((await once()).image_item.mid_size,expected);
+    // A CDN can acknowledge the exact Content-Length without awaiting EOF.
+    // The last writer promise is still pending when the reader is resumed.
+    network=async(url,{body})=>{
+      const reader=body.getReader();
+      let left=params.filesize;
+      while(left>0){
+        const {value,done}=await reader.read();
+        assert.equal(done,false);
+        left-=value.byteLength;
+      }
+      assert.equal(left,0);
+      reader.releaseLock();
+      return new Response(null,{headers:{'x-encrypted-param':'exact-length'}});
+    };
+    const beforeExact=requests;
+    assert.equal((await once()).image_item.media.encrypt_query_param,'exact-length');
+    assert.equal(requests,beforeExact+1);
+    pass('exact-length acknowledgment before EOF awaits the final write and close without re-uploading');
+
     const count0=requests;
     network=()=>new Response(null,{status:413});
     await assert.rejects(once(),e=>e.safe==='image_upload_failed'&&e.stage==='upload_http_413');
     network=()=>new Response(null,{headers:{'x-encrypted-param':'false-positive'}});
-    await noUpload(once());
+    await failedAt(once(),'upload_incomplete');
     network=()=>{throw Error('dropped request')};
-    await noUpload(once());
+    await failedAt(once(),'upload_network');
     assert.equal(requests,count0+3);
+
+    // Keep completion pending after the exact wire count, then exercise both
+    // failure branches. No HTTP 200 header alone is enough to send a reply.
+    const nativeTimeout=AbortSignal.timeout;
+    try{
+      for(const mode of ['bad-close','stalled-write']){
+        const controller=new AbortController();
+        AbortSignal.timeout=()=>controller.signal;
+        let aborts=0;
+        globalThis.FixedLengthStream=class {
+          constructor(bytes){
+            let resolveRead;
+            this.readable=new Promise(resolve=>{resolveRead=resolve});
+            this.writable={getWriter:()=>({
+              write(part){
+                bytes-=part.length;
+                if(bytes!==0)return Promise.resolve();
+                resolveRead();
+                if(mode==='stalled-write')return new Promise(()=>{});
+                return Promise.resolve();
+              },
+              close(){throw Error('private-fixture')},
+              abort(){aborts++;return Promise.resolve()}
+            })};
+          }
+        };
+        network=async(url,{body})=>{
+          await body;
+          if(mode==='stalled-write')setImmediate(()=>controller.abort());
+          return new Response(null,{headers:{'x-encrypted-param':'false-positive'}});
+        };
+        await failedAt(once(),mode==='bad-close'?'upload_stream':'upload_timeout');
+        assert.ok(aborts>0);
+      }
+    }finally{AbortSignal.timeout=nativeTimeout}
+    assert.equal(requests,count0+5);
   }finally{
     if(native===undefined)delete globalThis.FixedLengthStream;
     else globalThis.FixedLengthStream=native;

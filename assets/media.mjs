@@ -277,7 +277,7 @@ async function mediaDownload(url, limit, diagnostic=false, deadline=Infinity,dec
   const wechat=url.startsWith(MEDIA_CDN);
   const signal=AbortSignal.timeout(Math.max(1,Math.min(20000,deadline-Date.now())));
   const get=target=>fetch(target,{method:'GET',redirect:'error',signal,cache:'no-store',
-    headers:wechat?{'Accept':'*/*','Accept-Encoding':'identity','User-Agent':'DotWeChat/1.3'}:{}});
+    headers:wechat?{'Accept':'*/*','Accept-Encoding':'identity','User-Agent':'DotWeChat/1.4'}:{}});
   let response=await get(url);
   const alternative=wechat&&response.status===400&&mediaAlternative(url);
   if(alternative){
@@ -447,40 +447,62 @@ export async function uploadImage({ data, mimeType, owner, wx, deadline=Infinity
 // the buffer path for small attachments and hosts without this stream.
 // https://developers.cloudflare.com/workers/runtime-apis/streams/transformstream/#fixedlengthstream
 async function mediaPost(url,raw,key,length,deadline){
-  const cipher=createCipheriv('aes-128-ecb',key,null);
   const signal=AbortSignal.timeout(Math.min(20000,Math.max(1,deadline-Date.now())));
-  const post=body=>fetch(url,{method:'POST',body,
-    headers:{'Content-Type':'application/octet-stream'},redirect:'error',signal});
+  const timedOut=err=>signal.aborted||Date.now()>=deadline||
+    err?.name==='TimeoutError'||err?.name==='AbortError';
+  const post=async body=>{
+    try{
+      return await fetch(url,{method:'POST',body,
+        headers:{'Content-Type':'application/octet-stream'},redirect:'error',signal});
+    }catch(err){mediaProblem(timedOut(err)?'upload_timeout':'upload_network')}
+  };
+  const cipher=createCipheriv('aes-128-ecb',key,null);
   if(raw.length<=IMAGE_INLINE_LIMIT||typeof globalThis.FixedLengthStream!=='function')
     return post(mediaTransform(raw,cipher,true));
-  const {readable,writable}=new globalThis.FixedLengthStream(length);
-  const writer=writable.getWriter();
-  let finished=false;
+  let readable,writer;
+  try{
+    const stream=new globalThis.FixedLengthStream(length);
+    readable=stream.readable;writer=stream.writable.getWriter();
+  }catch{mediaProblem('upload_stream')}
+  let finalQueued=false,finished=false;
   const transfer=(async()=>{
     try{
       for(let pos=0;pos<raw.length;pos+=131072){
-        if(signal.aborted||Date.now()>=deadline)mediaProblem('timeout');
+        if(timedOut())mediaProblem('upload_timeout');
         await writer.write(cipher.update(raw.subarray(pos,pos+131072)));
       }
-      await writer.write(cipher.final());
-      finished=true;
+      if(timedOut())mediaProblem('upload_timeout');
+      const last=writer.write(cipher.final());
+      finalQueued=true;
+      await last;
       await writer.close();
+      finished=true;
     }catch(err){
       writer.abort().catch(()=>{});
-      throw err;
+      mediaProblem(timedOut(err)?'upload_timeout':'upload_stream');
     }
   })();
-  // The peer may reject early without draining the upload. Never retry a
-  // partially transmitted body, and never accept a receipt for an incomplete one.
   transfer.catch(()=>{});
   try{
     const res=await post(readable);
     if(res.status===200){
-      if(!finished){
-        await res.body?.cancel().catch(()=>{});
-        throw Error('incomplete_upload');
+      // A peer can answer after reading exactly Content-Length, before
+      // write(last) and close() settle. Only accept after both succeed.
+      // An early success that never drains the final write must not hang.
+      let onAbort;
+      try{
+        if(timedOut())mediaProblem('upload_timeout');
+        if(!finalQueued)mediaProblem('upload_incomplete');
+        if(!finished)await Promise.race([transfer,new Promise((_,reject)=>{
+          onAbort=()=>reject(mediaFailure('image_unavailable','upload_timeout'));
+          signal.addEventListener('abort',onAbort,{once:true});
+        })]);
+      }catch(err){
+        res.body?.cancel().catch(()=>{});
+        throw err;
+      }finally{
+        if(onAbort)signal.removeEventListener('abort',onAbort);
       }
-      await transfer;
     }
     return res;
   }finally{
@@ -504,10 +526,14 @@ async function mediaUpload(raw,owner,wx,deadline,mediaType) {
     stage='upload_host';
     const url = mediaURL('upload', ticket.upload_full_url, ticket.upload_param, filekey);
     stage='upload';
-    mediaRequire(Date.now()<deadline);
+    if(Date.now()>=deadline)mediaProblem('upload_timeout');
     const response=await mediaPost(url,raw,key,encryptedSize,deadline);
     await response.body?.cancel().catch(() => {});
-    if(response.status!==200){stage='upload_http_'+response.status;mediaRequire(false)}
+    if(response.status!==200){
+      if(Number.isInteger(response.status)&&response.status>=100&&response.status<=599)
+        stage='upload_http_'+response.status;
+      mediaRequire(false);
+    }
     stage='upload_receipt';
     const download = mediaParam(response.headers.get('x-encrypted-param'));
     mediaURL('download', null, download);
@@ -518,7 +544,11 @@ async function mediaUpload(raw,owner,wx,deadline,mediaType) {
       },
       encryptedSize
     };
-  } catch { throw mediaFailure(mediaType===1?'image_upload_failed':'document_upload_failed',stage); }
+  } catch(err) {
+    if(stage==='upload'&&['upload_timeout','upload_network','upload_stream','upload_incomplete'].includes(err?.stage))
+      stage=err.stage;
+    throw mediaFailure(mediaType===1?'image_upload_failed':'document_upload_failed',stage);
+  }
 }
 
 // Download a transient ChatGPT file input. Do not persist the link or forward it to iLink.

@@ -118,7 +118,7 @@ try{
   await reject(wav,{fail:'attachment'},1,'voice_attachment_failed','attachment');
   await reject(wav,{fail:'ticket'},2,'voice_upload_failed','ticket');
   await reject(wav,{fail:'host'},2,'voice_upload_failed','upload_host');
-  await reject(wav,{fail:'upload'},3,'voice_upload_failed','upload');
+  await reject(wav,{fail:'upload'},3,'voice_upload_failed','upload_http_400');
   await reject(wav,{fail:'receipt'},3,'voice_upload_failed','upload_receipt');
   console.log('OK: revocation before/after download, ticket and upload, deadlines, redaction, no retries or sends');
 }finally{

@@ -68,7 +68,8 @@ export async function prepareVoiceReply({login,file,check,deadline,wx}){
   }catch(err){
     if(denied)throw denied;
     if(Date.now()>=deadline)voiceReject('voice_timeout','timeout');
-    const stage=['encrypt','ticket','upload_host','upload_receipt'].includes(err?.stage)?err.stage:'upload';
+    const stage=typeof err?.stage==='string'&&(['encrypt','ticket','upload_host','upload_receipt','upload_network',
+      'upload_timeout','upload_stream','upload_incomplete'].includes(err.stage)||/^upload_http_[1-5][0-9]{2}$/.test(err.stage))?err.stage:'upload';
     voiceReject('voice_upload_failed',stage);
   }
   await guard();

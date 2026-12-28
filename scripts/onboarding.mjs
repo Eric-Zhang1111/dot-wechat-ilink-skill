@@ -285,3 +285,17 @@ assert.equal(voiceOnly.nodes.handoff.hidden,false);
 assert.equal(voiceOnly.nodes.save.disabled,false);
 assert.deepEqual(voiceOnly.paths(),['/state','/poll','/pause','/resume']);
 console.log('OK: renewal status is read-only, pausing hides task grants and keeps resume on the main screen');
+
+const receipts14=await open({bound:true,version:'1.4.0-preview.2',memory:true,images:true,gallery:true,merge:true,
+  lastHistory:{entries:4,at:1000},lastGallery:{at:1000,slots:['original','thumbnail','failed'],reply:'accepted'},
+  lastQuote:{at:1000,stage:'non_text'},outbound:{generated:{at:1000,stage:'upload_incomplete'}}});
+assert.match(receipts14.nodes.historyCheck.textContent,/4 条历史文字/);
+assert.match(receipts14.nodes.galleryCheck.textContent,/图 1 原图.*图 2 缩略图.*图 3 失败.*回复已接受/);
+assert.match(receipts14.nodes.quoteCheck.textContent,/旧版记录/);
+assert.match(receipts14.nodes.sentGenerated.textContent,/未确认完整上传/);
+assert.equal(receipts14.nodes.checks.hidden,false);
+const current14=await open({bound:true,version:'1.4.0-preview.2',lastQuote:{version:'1.4.0-preview.2',at:2000,stage:'cached'}});
+assert.doesNotMatch(current14.nodes.quoteCheck.textContent,/旧版记录/);
+assert.match(current14.nodes.quoteCheck.textContent,/已按编号匹配/);
+assert.equal(current14.nodes.historyCheck.textContent,'');
+console.log('OK: separate dated gallery and history receipts, older quotes labeled and transfer failures explained');

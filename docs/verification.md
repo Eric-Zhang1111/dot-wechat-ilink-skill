@@ -13,9 +13,16 @@
 <a id="features"></a>
 <a id="v14"></a>
 
-## 1.4.0-preview.1 验收
+## 1.4.0-preview.2 验收
 
-[当前预览分支](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0)通过 19 套离线测试，含 50 个模拟收发场景、14 组订阅与生命周期测试、12 组页面检查以及两套 Worker 运行时测试。手机宽度和桌面布局使用模拟状态复核。尚需用真实微信和原有任务验证下表。
+[当前预览分支](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0)通过 20 套测试，含 53 个模拟收发场景、14 组订阅与生命周期测试、13 组页面检查和两套 Worker 运行时测试。用相同的 10 个分组与记忆用例对照，preview.1 通过 4 个，preview.2 通过全部 10 个。运行时使用模拟网络，实际微信收发另行核验。
+
+**如何核对后台。** 在「收发记录」确认时间对应本次测试。上一版的一个账号已有记忆写入、语音接口接收和平台续订成功的记录。旧版无法追溯多图每张是否读到，手机播放也需要本人确认。
+
+- `lastHistory.entries` 表示按指定来信取回的背景条数。`memoryCount` 只表示存储条数。
+- `lastGallery.slots` 依次记录原图 `original`、缩略图 `thumbnail`、失败 `failed` 或未读 `unread`。`reply` 显示待回复、接口接受或结果待核实。只保留最新一组，不能证明模型答对。
+- `lastQuote.version` 和时间用于区分新旧结果。`no_body` 表示引用没有可处理的正文，`ineligible` 表示不满足时间或授权要求。`lastQuoteReply` 仅反映文字回复能否供以后匹配。
+- `upload_timeout`、`upload_stream`、`upload_network`、`upload_incomplete`、`upload_http_…` 分别记录超时、流中断、网络异常、未确认写完或 HTTP 错误。发送结果不明时不要重发。
 
 **先检查设置。** 升级保留原绑定、订阅、授权和云端收信器。新增开关默认关闭。在「进阶功能」按需选择并保存，展开「给 Dot 的授权说明」，核对后复制给原来的 Dot。只修改现有来信任务，检查 `wechat_reply_voice` 和 `wechat_audio` 的 `analysis` 模式是否可见。每项都用新消息，等回复后再做下一项。不要重扫、创建第二个任务或补发历史消息。
 
@@ -58,7 +65,7 @@
 | `id_only`、`cache_miss` | 只有编号或未匹配。确认两项开关和消息时间，请本人提供原文 |
 | `ambiguous`、`partial_unavailable`、`non_text`、`unavailable` 或无字段 | 选段无法确认、引用为非文字内容或微信未提供可用引用。不要猜测，也不要遍历其他消息或下载被引用的附件 |
 
-`wechat_status.lastQuote` 只显示最近一次引用的时间、阶段和可选的诊断类别。私人站点的短期匹配功能另行加密保留最多 32 条新纯文字片段，每条最多 500 字符，24 小时后过期。关闭短期匹配或暂停收信会清除索引。它不能查阅微信历史聊天。
+`wechat_status.lastQuote` 显示最近一次引用的时间、阶段和可选的诊断类别。自 1.4.0-preview.2 起还会显示记录时的版本。私人站点的短期匹配功能另行加密保留最多 32 条新纯文字片段，每条最多 500 字符，24 小时后过期。关闭短期匹配或暂停收信会清除索引。它不能查阅微信历史聊天。
 
 <a id="generated"></a>
 

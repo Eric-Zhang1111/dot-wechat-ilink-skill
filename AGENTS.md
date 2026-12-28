@@ -1,6 +1,6 @@
 # Installing for the current Dot
 
-This checkout is **1.4.0-preview.1** on [preview/v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0). [Main](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main) remains on stable [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0). Use one reviewed revision for the entire installation. Inspect SKILL.md first. Use the supported personal skill manager for SKILL.md, agents, assets, scripts and references, or work from the reviewed checkout.
+This checkout is **1.4.0-preview.2** on [preview/v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0). [Main](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main) remains on stable [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0). Use one reviewed revision for the entire installation. Inspect SKILL.md first. Use the supported personal skill manager for SKILL.md, agents, assets, scripts and references, or work from the reviewed checkout.
 
 **升级只更新本人原站点。** 保留微信绑定、密钥、数据库、已有订阅和收信器。新增连续对话记忆、多图合并和语音文件回复默认关闭。原有语音、文档和附件提醒沿用本人设置。未经本人在 ChatGPT 明确授权，不扩展旧任务权限，也不另建订阅。
 

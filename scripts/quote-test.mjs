@@ -223,3 +223,74 @@ assert.equal(bounded.quoteIndex,undefined);
 assert.equal(bounded.lastQuote,undefined);
 assert.equal(late.quoteSession,undefined);
 console.log('OK: 32-record bound, 24 h expiry for cached and pending excerpts, pause clears the index');
+
+// Both levels can carry create_time_ms (Tencent/openclaw-weixin types.ts).
+// Only new outer items qualify. Quoted originals and update times are irrelevant.
+const timed=fixture(true,true);
+const timedDM=(id,parts,stamp=undefined)=>dm('',null,{message_id:id,item_list:parts,create_time_ms:stamp});
+const word=(value,ms,extra={})=>({type:1,create_time_ms:ms,text_item:{text:value},...extra});
+const timedSource=timedDM('t1',[word('timed original',at-900)]);
+const timedAsk=timedDM('t2',[word('timed question',at-100,{ref_msg:shell('t1')})]);
+const eligible=incomingQuote(timed,timedSource,at);
+assert.equal(eligible.quoteSession,'current');
+assert.equal(timed.quoteIndex.rows[0].at,at-900);
+assert.equal(incomingQuote(timed,timedAsk,at).quote,'timed original');
+assert.equal(timedAsk.create_time_ms,undefined);
+assert.equal(timedSource.create_time_ms,undefined);
+assert.deepEqual(timed.lastQuote,{at,stage:'cached',detail:'placeholder'});
+const preview=word('question',at-20,{ref_msg:{message_item:word('quoted words',at-9900)}});
+assert.equal(incomingQuote(timed,timedDM('t3',[preview]),at).quote,'quoted words');
+const beforeRejected=structuredClone(timed);
+for(const stamp of [null,at+1,at-1000,'1800000099900',NaN,at-1.25]){
+ assert.deepEqual(incomingQuote(timed,timedDM('rejected',[preview],stamp),at),{});
+}
+for(const stamp of [undefined,null,at+1,at-1000,'1800000099900',NaN,at-1.25]){
+ const invalid={...preview,create_time_ms:stamp,update_time_ms:at-1};
+ assert.deepEqual(incomingQuote(timed,timedDM('bad-first',[invalid,preview]),at),{});
+ assert.deepEqual(incomingQuote(timed,timedDM('bad-last',[preview,invalid]),at),{});
+ assert.deepEqual(incomingQuote(timed,timedDM('no-nested-fallback',[invalid]),at),{});
+}
+assert.deepEqual(timed,beforeRejected);
+const aged=fixture(true,true);
+aged.quoteSince=aged.quoteCacheSince=at-2*ttl;
+assert.deepEqual(incomingQuote(aged,timedDM('stale',[{...preview,create_time_ms:at-ttl}]),at),{});
+assert.equal(aged.lastQuote,undefined);
+assert.equal(aged.quoteIndex,undefined);
+const cacheLater=fixture(true,false);
+configureQuotes(cacheLater,true,true,at-300);
+assert.deepEqual(incomingQuote(cacheLater,timedSource,at),{});
+assert.equal(cacheLater.quoteIndex,undefined);
+assert.equal(incomingQuote(cacheLater,timedAsk,at).quoteStage,'cache_miss');
+console.log('OK: item-only creation times respect consent, expiry and validity without changing the enclosing DM');
+
+// A standard WeixinMessage has an array of items and an optional envelope ID.
+// Only that exact envelope ID can represent the combined display body.
+const joined=fixture(true,true);
+const fragments=[word('first',at-200,{msg_id:'part-a'}),word('second',at-750,{msg_id:'part-b'})];
+const joinedPending=incomingQuote(joined,timedDM('v1:18446744073709551614',fragments),at);
+assert.equal(joined.quoteIndex.rows[0].at,at-750);
+assert.equal(joined.quoteIndex.rows.length,1);
+assert.deepEqual(joined.quoteIndex.rows[0].ids,['v1:18446744073709551614']);
+const whole=cached(joined,'v1:18446744073709551614');
+assert.equal(whole.quote,'first\nsecond');
+assert.equal(whole.quoteFrom,'owner');
+for(const id of ['part-a','part-b','18446744073709551614']){
+ assert.equal(cached(joined,id).quoteStage,'cache_miss');
+}
+const partialJoined=inspect({svr_id:'v1:18446744073709551614',title:'do not leak',
+ partial_text:{start:'first',end:'second',startindex:0,endindex:0,quotemd5:sum('first\nsecond')}},joined);
+assert.equal(partialJoined.quote,undefined);
+assert.equal(partialJoined.quoteStage,'partial_unavailable');
+assert.equal(joined.lastQuote.detail,'multipart');
+rememberQuoteReply(joined,joinedPending,'reply to both','bot-target',at);
+assert.equal(cached(joined,'bot-target').quote,'reply to both');
+const withoutId=fixture(true,true);
+incomingQuote(withoutId,timedDM(undefined,fragments),at);
+assert.equal(withoutId.quoteIndex,undefined);
+for(const extra of [{type:2,image_item:{}},{type:4,file_item:{}},{type:3,voice_item:{}},
+ {type:1,text_item:{text:'not plain'},image_item:{}},{type:11,tool_call_start_item:{}}]){
+ const mixed=incomingQuote(withoutId,timedDM('blocked',[...fragments,extra],at),at);
+ assert.equal(mixed.quoteSession,undefined);
+ assert.equal(withoutId.quoteIndex,undefined)
+}
+console.log('OK: multi-part text uses the envelope ID only and never reveals a selection or mixed media');

@@ -19,7 +19,7 @@
   <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#cloud">Cloud receiver</a> · <a href="#muse">Muse comparison</a> · <a href="#verification">Verification</a> · <a href="references/deploy.md">Deployment</a> · <a href="SECURITY.md">Security</a>
 </p>
 
-**[1.4.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0)** · [v1.2.0 stable release](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0) · [Upgrade in place](#features) · [v1.4 checks](docs/verification.md#v14)
+**[1.4.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0)** · [v1.2.0 stable release](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0) · [Upgrade in place](#features) · [v1.4 checks](docs/verification.md#v14)
 
 ## What's new in v1.4
 
@@ -32,10 +32,10 @@ Ask a follow-up, compare three photos or request a spoken answer. The private Si
 | Ask for a [voice reply](references/voice-reply.md) | If the task can synthesize speech and attach its output, Dot sends one playable MP3 or PCM16 WAV file, up to 60 seconds and 3 MiB. Native voice bubbles remain unreliable. |
 | Check automatic renewal | The Site shows the last refresh and expiry, and retries verification once on selected transient errors. ChatGPT initiates renewal. If the subscription expires, ask the original Dot to check its task. |
 
-**[Results on one account](#verification).** The tester received an AI-generated image in [v1.3](docs/verification.md#v13). Quotes still failed and the task could not listen to audio directly. This preview improves quote matching and can estimate sound activity and pauses from a WAV or PCM recording. [Verify v1.4 in WeChat](docs/verification.md#v14).
+**What changed.** Photos keep their positions even when one fails to load. Conversation history follows arrival order, and [quotes](references/quotes.md) support more text formats. One account recorded a successful subscription refresh and a voice file accepted by WeChat on the previous preview. Check individual photo reads, history and recent quotes under **收发记录**. [How to verify](docs/verification.md#v14).
 
 > [!IMPORTANT]
-> The prompts below install **1.4.0-preview.1**. Upgrades preserve existing settings and the subscription. New memory, multi-photo grouping and voice replies start off. For stable instructions, see [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0).
+> The prompts below install **1.4.0-preview.2**. Upgrades preserve existing settings and the subscription. New memory, multi-photo grouping and voice replies start off. For stable instructions, see [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0).
 
 ## Choose how to receive messages
 
@@ -55,7 +55,7 @@ You need WeChat ClawBot and a ChatGPT account with private Sites, plugins and MC
 ## Basic setup
 
 ```text
-Connect my WeChat to you with private text replies using dot-wechat-ilink-skill 1.4.0-preview.1.
+Connect my WeChat to you with private text replies using dot-wechat-ilink-skill 1.4.0-preview.2.
 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0
 Follow the repository instructions, deploy or reuse my private Site, subscribe to messages and give me a private sign-in link if needed.
 ```
@@ -72,7 +72,7 @@ Closing the page or putting the device to sleep can interrupt reception. Ask Dot
 Use this prompt for a new connection or to upgrade an existing installation. An active binding can be reused.
 
 ```text
-Install or upgrade to dot-wechat-ilink-skill 1.4.0-preview.1 for private WeChat text replies with the page closed.
+Install or upgrade to dot-wechat-ilink-skill 1.4.0-preview.2 for private WeChat text replies with the page closed.
 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0
 Follow the advanced setup to deploy my private Site and a cloud receiver in my Cloudflare account. Reuse existing resources. Ask me for authorization or QR sign-in as needed, then verify background reception and a real reply.
 ```
@@ -100,7 +100,7 @@ Use the receiver included with the reviewed checkout. Keep the existing v1.2.0 r
 
 ## Features and upgrades
 
-Ask your original Dot to [upgrade the existing private Site](references/deploy.md#existing-installations) to [1.4.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0). Keep the binding, key, database, subscription and healthy receiver. Verify the new tools. Save the options you want under **进阶功能**. Review **给 Dot 的授权说明** and send it to your original Dot to authorize changes to that same task.
+Ask your original Dot to [upgrade the existing private Site](references/deploy.md#existing-installations) to [1.4.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0). Keep the binding, key, database, subscription and healthy receiver. Verify the new tools. Save the options you want under **进阶功能**. Review **给 Dot 的授权说明** and send it to your original Dot to authorize changes to that same task.
 
 | Feature | Behavior and limits |
 | --- | --- |

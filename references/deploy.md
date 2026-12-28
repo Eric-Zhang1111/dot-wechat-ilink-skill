@@ -4,7 +4,7 @@ Use only the owner's resources. The templates are public. Keep each deployed Sit
 
 ## Preflight
 
-This procedure targets **1.4.0-preview.1** on [preview/v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0). [Main](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main) remains on stable [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0). Keep the entire installation on one reviewed revision. Use Node.js 22.13+ at the repository root.
+This procedure targets **1.4.0-preview.2** on [preview/v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0). [Main](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main) remains on stable [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0). Keep the entire installation on one reviewed revision. Use Node.js 22.13+ at the repository root.
 
 ```sh
 node scripts/doctor.mjs
@@ -70,7 +70,7 @@ Check `wechat_status` and the saved Dot task first. Existing foreground and clou
 1. If an upgrade is requested, confirm the original owner-private project and preserve its Site identity, access policy, D1 binding, BRIDGE_KEY, subscription and any existing receiver. Save the previous source privately and review local customizations.
 2. Apply the [installation helper](#installation-helper) to the existing checkout. Review the diff. Do not run the initial migration or change unrelated resources.
 3. Run the Site build and validation, publish privately, then check `version`, binding, subscription, saved task and the available MCP tools. Verify one fresh owner message without replaying pending messages. If the upgrade fails, restore and validate the previous Worker source in the same project.
-4. Verify `1.4.0-preview.1` and the tool schemas after publication. Retain the previous voice, document, media and reminder settings. Check that `memory`, `gallery` and `voiceReply` are off when upgrading from v1.3 or earlier. The current build lists 17 tools including two card-only actions. Check the `analysis` mode on `wechat_audio` and the `file` input on `wechat_reply_voice`. `extended`, `quote` and `typing` also start off when upgrading from v1.2.0. Leave the existing task alone unless the owner explicitly authorizes expanded handling in ChatGPT. Update only that task in place. Do not create a subscription per media type.
+4. Verify `1.4.0-preview.2` and the tool schemas after publication. Retain the previous voice, document, media and reminder settings. Check that `memory`, `gallery` and `voiceReply` are off when upgrading from v1.3 or earlier. The current build lists 17 tools including two card-only actions. Check the `analysis` mode on `wechat_audio` and the `file` input on `wechat_reply_voice`. `extended`, `quote` and `typing` also start off when upgrading from v1.2.0. Leave the existing task alone unless the owner explicitly authorizes expanded handling in ChatGPT. Update only that task in place. Do not create a subscription per media type.
 
 ## Optional features
 
@@ -104,7 +104,7 @@ Use `wechat_inbox({ref})` for the authenticated event's exact pending ref. The r
 | `typing` | Request a short-lived indicator for the bound owner after the task's event endpoint accepts a new private message event. No extra chat message is sent. |
 | `merge` | With an active subscription, group adjacent messages in the same session and intake. Up to six parts and 3,500 characters can share one ref. The total window is three seconds for plain text and five seconds when one enabled image-bearing or document-bearing message accompanies text. Voice is excluded. |
 
-With galleries enabled, up to three follow-up polls share a five-second budget to collect image messages and their caption. Stop on a new session, unrelated content, a completed caption, timeout or missing cursor. Normally one optional follow-up poll can wait up to four seconds after a media message or two seconds after text. The time windows use WeChat's `create_time_ms`. Poll boundaries can still split a conversation. Handle different refs independently. The `merged` counter tracks absorbed messages, while `combined` tracks groups that combined text and media.
+With galleries enabled, up to three follow-up polls collect images and their caption. One extra poll can bridge a cursor advance carrying no new items. All follow-ups share the same five-second budget. Stop on a new session, unrelated content, a completed caption, timeout or missing cursor. Normally one optional follow-up poll can wait up to four seconds after a media message or two seconds after text. The time windows use WeChat's `create_time_ms`. Poll boundaries can still split a conversation. Handle different refs independently. The `merged` counter tracks absorbed messages, while `combined` tracks groups that combined text and media.
 
 ### Quoted text and typing
 

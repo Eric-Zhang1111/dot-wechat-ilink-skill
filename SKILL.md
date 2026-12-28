@@ -5,7 +5,7 @@ description: Set up or troubleshoot a personal WeChat iLink ClawBot channel to t
 
 # Dot 微信助手
 
-Use the existing Dot. No replacement model, ChatGPT session cookie, or model API key is needed. Support only the bound owner's private chat with ClawBot. This checkout is **1.4.0-preview.1** on [preview/v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0). [Main](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main) remains on stable [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0). Text is the default. Optional behavior requires owner consent. Keep the Site owner-private. Never claim the bridge can read the user's other chats.
+Use the existing Dot. No replacement model, ChatGPT session cookie, or model API key is needed. Support only the bound owner's private chat with ClawBot. This checkout is **1.4.0-preview.2** on [preview/v1.4.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0). [Main](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/main) remains on stable [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0). Text is the default. Optional behavior requires owner consent. Keep the Site owner-private. Never claim the bridge can read the user's other chats.
 
 **使用范围**　只处理本人发给 ClawBot 的私聊。连续对话记忆、多图合并和语音文件回复默认关闭。保留已有的语音转写、文档和附件提醒设置。升级时复用原订阅。仅在本人明确要求并授权时，原地扩展旧任务的处理范围。不要为新增消息类型另建订阅。
 

@@ -2,7 +2,15 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
-## [1.4.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0) · 预览版
+## [1.4.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0) · 预览版
+
+- 按来信顺序排列对话记忆，修复回复先后次序不同造成的错位。
+- 多图合并能跳过末尾的重复消息和一次只有游标推进的空批次。缺图保留原位置，避免误认第二张为第一张。
+- [引用](references/quotes.md)兼容只有外层内容项带时间的来信，以及同一消息中的多段纯文字。只按可核实的原文或编号匹配。
+- 修复大附件上传时过早判断写入失败的问题。区分超时、网络、写入和 HTTP 错误，发送结果不明时不重发。
+- 「收发记录」显示返回的记忆条数、多图各位置的读取结果和引用记录版本。[20 套检查](docs/verification.md#v14)覆盖上述改动。原地升级保留已保存的权限和任务。
+
+## [1.4.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/4c7be47ce6272433078fdd0194500df176f785bd) · 预览版
 
 - 私有页面把绑定和收信状态放在首屏。进阶功能、收发记录、测试工具、连接管理与帮助分开显示。授权说明仅根据已保存的选项生成。
 - 按需开启连续对话记忆，同一私聊加密保留最多 6 轮新纯文字问答，每条 500 字符以内，最长 24 小时，可清空。

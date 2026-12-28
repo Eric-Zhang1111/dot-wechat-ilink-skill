@@ -19,7 +19,7 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#cloud">云端收信</a> · <a href="#muse">与 Muse 的区别</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="docs/verification.md">测试与排障</a> · <a href="references/deploy.md">部署指南</a>
 </p>
 
-**[1.4.0-preview.1 预览版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0)** · [v1.2.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0) · [原地升级](#features) · [预览版验收](docs/verification.md#v14)
+**[1.4.0-preview.2 预览版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0)** · [v1.2.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.2.0) · [原地升级](#features) · [预览版验收](docs/verification.md#v14)
 
 ## v1.4 新增了什么？
 
@@ -32,7 +32,7 @@
 | [听语音回复](references/voice-reply.md) | 明确要求 Dot 说出来。任务能合成并传递附件时，回复一份可播放的 MP3 或 WAV，最长 60 秒、最大 3 MiB。微信中显示为文件 |
 | 检查自动续订 | 在「收发记录」查看上次续订和到期时间。ChatGPT 发起续订，站点保留原订阅并对部分临时故障重试一次。平台未续订时，到期停止投递 |
 
-**上一版的实测反馈**　一个账号已收到 Dot 新生成的图片。引用仍失败，来信任务也无法直接听音。本版修复了[微信只提供消息编号的引用](references/quotes.md)被忽略的问题，并提供 [WAV 波形分析](references/audio.md)，能估算有几段声音、哪次停顿最长。声音的含义仍需要任务具备听音能力。[查看真机验收步骤](docs/verification.md#v14)
+**这次修了什么**　多图遇到重复消息或空批次时更容易合到一起，缺图会保留原位置。连续对话按来信排序，[引用](references/quotes.md)支持更多文字格式。上一版已在一个账号上记录到订阅刷新和语音文件发送回执。打开「收发记录」可核对逐张读图、对话背景和最近引用。[查看验收方法](docs/verification.md#v14)
 
 > [!IMPORTANT]
 > 下方指令安装预览版。升级保留旧设置，连续对话、多图合并和语音回复默认关闭。需要时在「进阶功能」里打开，保存后展开「给 Dot 的授权说明」，确认内容再发给原来的 Dot。想用正式版请看 [v1.2.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.2.0)。
@@ -55,7 +55,7 @@
 ## 基础接入
 
 ```text
-帮我安装 dot-wechat-ilink-skill 1.4.0-preview.1，把你接进微信并开启私聊文字自动回复。
+帮我安装 dot-wechat-ilink-skill 1.4.0-preview.2，把你接进微信并开启私聊文字自动回复。
 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0
 请按仓库说明部署或复用我的私有站点，订阅来信，未绑定时给我扫码入口。
 ```
@@ -72,7 +72,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0
 新用户可以直接选这一项。已接入的用户可以用同一段指令升级，**保留原站点、绑定和订阅**。
 
 ```text
-帮我安装或升级到 dot-wechat-ilink-skill 1.4.0-preview.1，开启关页后的微信私聊文字自动回复。
+帮我安装或升级到 dot-wechat-ilink-skill 1.4.0-preview.2，开启关页后的微信私聊文字自动回复。
 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0
 请按进阶流程自动部署我自己的私有站点和 Cloudflare 云端收信器，复用已有连接。
 需要我授权或扫码时再叫我，最后核对关页收信和微信回信。
@@ -117,7 +117,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0
 
 ```text
 请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.4.0
-把我的微信助手原地升级到 1.4.0-preview.1。保留绑定、数据库、密钥、原订阅和已有收信器。
+把我的微信助手原地升级到 1.4.0-preview.2。保留绑定、数据库、密钥、原订阅和已有收信器。
 检查新工具是否可用，给我私有设置页。不要另建任务、重扫或补发旧消息。
 ```
 

@@ -84,7 +84,7 @@ export function configureQuotes(s,quote,cache,at,reset=false){
 }
 
 // Retain collision markers instead of picking a direction by recency.
-function quoteStore(s,session,ids,raw,from,created,at){
+function quoteStore(s,session,ids,raw,from,created,at,multipart=false){
  const scope=quoteScope(s);
  if(!scope||session===null||!ids.length||!s.quoteCache||!s.quote||s.paused||
     !Number.isSafeInteger(created)||created<=at-quoteLife||created>at||
@@ -98,7 +98,8 @@ function quoteStore(s,session,ids,raw,from,created,at){
   delete row.from;delete row.text;delete row.key;row.at=at
  }
  if(conflicts.length)return 'collision';
- rows.push({key:crypto.randomUUID(),session,ids,at:created,from,text:snippet,truncated:snippet.length<raw.length});
+ rows.push({key:crypto.randomUUID(),session,ids,at:created,from,text:snippet,truncated:snippet.length<raw.length,
+  ...(multipart?{multipart:true}:{})});
  if(rows.length>quoteMax)rows.splice(0,rows.length-quoteMax);
  return 'stored'
 }
@@ -187,11 +188,10 @@ function quoteReference(parts){
  return target||(seen?{quoteStage:'unavailable',detail:placeholder?'placeholder':undefined}:null)
 }
 
-function quoteResolve(s,m,ref,at){
+function quoteResolve(s,m,ref,at,enabled){
  if(ref.quoteStage)return ref;
  const {id,inline,title,partial,detail}=ref;
  const session=quoteSession(m);
- const enabled=s.quoteCache&&m.create_time_ms>s.quoteCacheSince&&m.create_time_ms>at-quoteLife;
  let row;
  if(!inline&&enabled&&id&&session!==null&&s.quoteIndex&&s.quoteIndex.scope===quoteScope(s)){
   row=s.quoteIndex.rows.find(r=>r.session===session&&r.ids.includes(id)&&r.at>at-quoteLife&&r.at<=at)
@@ -199,6 +199,8 @@ function quoteResolve(s,m,ref,at){
  let value=inline||(row?.key&&row.text);
  let stage=inline?'inline':'cached';
  if(partial!=null){
+  // A separator inserted for display cannot establish a selection boundary.
+  if(row?.multipart)return {quoteStage:'partial_unavailable',detail:'multipart'};
   // A missing suffix might contain a second interpretation of the
   // boundary index. With an incomplete source require a matching checksum.
   if(row&&row.truncated!==false&&row.text?.length>=quoteChars-1&&!partial.quotemd5)
@@ -212,24 +214,45 @@ function quoteResolve(s,m,ref,at){
  return {quote:quoteExcerpt(value.trim()),quoteStage:stage,detail,...(row?.key?{quoteFrom:row.from,quoteRecord:row.key}:{})}
 }
 
+// WeixinMessage and MessageItem both have optional creation times. If the
+// former is absent, require a valid time on every outer item and use the
+// oldest for consent and expiry. Never look at a quoted item's timestamp.
+function quoteCreated(m,at){
+ if(m.create_time_ms!==undefined)return m.create_time_ms;
+ if(!Array.isArray(m.item_list)||!m.item_list.length)return;
+ let first=at;
+ for(const part of m.item_list){
+  const time=part?.create_time_ms;
+  if(!Number.isSafeInteger(time)||time<=at-quoteLife||time>at)return;
+  first=Math.min(first,time)
+ }
+ return first
+}
+
 // The parent verifies ownership, private chat, duplicate IDs and eligibility.
 // Index each individual text before caption grouping. No attachment names,
 // transcripts, quoted contents or notification text are added to this index.
 export function incomingQuote(s,m,at){
- if(!s.quote||!Number.isSafeInteger(s.quoteSince)||s.paused||!quoteScope(s)||!Number.isSafeInteger(m.create_time_ms)||
-    m.create_time_ms<=s.quoteSince||m.create_time_ms>at)return {};
+ if(!s.quote||!Number.isSafeInteger(s.quoteSince)||s.paused||!quoteScope(s))return {};
+ const created=quoteCreated(m,at);
+ if(!Number.isSafeInteger(created)||created<=s.quoteSince||created>at)return {};
+ // This fallback must not activate memory, media, reminders or other grants.
+ const enabled=s.quoteCache&&created>s.quoteCacheSince&&created>at-quoteLife;
  const ref=quoteReference(m.item_list);
- const {detail,...fields}=ref?quoteResolve(s,m,ref,at):{};
+ const {detail,...fields}=ref?quoteResolve(s,m,ref,at,enabled):{};
  if(ref)s.lastQuote={at,stage:fields.quoteStage,...(detail?{detail}:{})};
  const session=quoteSession(m);
- if(s.quoteCache&&m.create_time_ms>s.quoteCacheSince&&m.create_time_ms>at-quoteLife&&session!==null){
+ if(enabled&&session!==null){
   // A duplicate placeholder may carry a reference alongside the text.
-  // Keep only single-text messages. Never index a mixed caption or tool.
-  const part=m.item_list.find(i=>i?.type===1);
-  if(part&&quoteKind(part)==='text'&&typeof part.text_item?.text==='string'&&part.text_item.text.trim()&&
-     m.item_list.every(i=>i===part||quoteKind(i)==='empty'&&i?.text_item==null&&i?.ref_msg)){
-   const ids=[...new Set([quoteId(m.message_id),quoteId(part.msg_id)].filter(Boolean))];
-   quoteStore(s,session,ids,part.text_item.text,'owner',m.create_time_ms,at);
+  // For a multi-part text use the same display order as the inbox. An item
+  // alias must never make a whole multi-part message available for lookup.
+  const parts=m.item_list.filter(i=>i?.type===1);
+  if(parts.length&&m.item_list.every(i=>i?.type===1?
+    quoteKind(i)==='text'&&typeof i.text_item?.text==='string'&&i.text_item.text.trim():
+    quoteKind(i)==='empty'&&i?.text_item==null&&i?.ref_msg)){
+   const multipart=parts.length>1;
+   const ids=[...new Set([quoteId(m.message_id),!multipart&&quoteId(parts[0].msg_id)].filter(Boolean))];
+   quoteStore(s,session,ids,parts.map(i=>i.text_item.text).join('\n'),'owner',created,at,multipart);
    fields.quoteSession=session;fields.quoteScope=quoteScope(s)
   }
  }
