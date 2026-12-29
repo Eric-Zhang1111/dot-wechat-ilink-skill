@@ -14,7 +14,16 @@
 
 ### 1. 部署自己的微信助手
 
-点上方部署链接。确认导入的是本项目的 `v2-cloud`，按 Cloudflare 提示登录并允许它在你的 Git 账号里复制模板。建议将副本设为私有。选用新的 Worker 和全新的 D1 数据库（绑定名 `DB`）。不要覆盖已有服务。
+点上方部署链接。确认导入本项目的 `v2-cloud`。已在 Cloudflare 实际打开此模板，表单会自动填入项目、数据库和构建命令。
+
+| 部署页选项 | 建议操作 |
+| --- | --- |
+| Git account | 首次点 New GitHub connection 或 New GitLab connection，授权复制模板，勾选 Create private Git repository。副本的生产分支推送会触发部署，请限制写入权限。 |
+| Project name | 保留 `dot-wechat-cloud`，重名时换个新名字。 |
+| Select D1 database | 保留 Create new 和自动区域。默认数据库名为 `dot-wechat-private`，重名时换个新名字。不要复用已有数据库。 |
+| Build command / Deploy command | 保留 `npm run build` 和 `npm run deploy`。 |
+| Enable Preview builds | 试用期间建议关闭，避免无关分支触发预览构建。 |
+| Protect with Cloudflare Access | 保持关闭。ChatGPT 需要通过 HTTPS 访问插件入口和授权发现接口，私聊操作由助手自身的 OAuth 保护。 |
 
 在 `OWNER_KEY` 一栏，用密码管理器生成并保存一个全新的 **32 位随机字母数字串**。它是这台助手的管理密码。只填在 Cloudflare 的 Worker Secret 和自己核对过的部署页面，不要发给 Dot、项目作者或任何其他人。不要使用任何账号的登录密码、令牌或旧站点凭据。
 
@@ -68,7 +77,7 @@
 
 此版本不创建 ChatGPT Site，不接收旧站点凭据。旧版本的外部凭据部署步骤已停用。已有用户可参考[原站点收信方式](background.md)。V1.8 的图片、文件、提醒和电脑派工等功能未接入本次 V2 试用。
 
-**本地验证范围**　使用实际打包产物、Cloudflare 本地运行时和本地 D1，测试了授权及刷新、订阅验证、扫码卡片和网页备选入口、两轮后台查收、去重、并发回复、暂停、撤销、恢复和解绑。微信以及 ChatGPT 回调均为测试替身。真实模板导入、账号授权、微信扫码、订阅续期、持续时延及免费额度仍需实测。
+**本地验证范围**　使用实际打包产物、Cloudflare 本地运行时和本地 D1，测试了授权及刷新、订阅验证、扫码卡片和网页备选入口、两轮后台查收、去重、并发回复、暂停、撤销、恢复和解绑。微信以及 ChatGPT 回调均为测试替身。真实部署页已识别试用分支、D1 和密钥配置。尚未提交云端部署。跨账号授权、微信扫码、真实订阅续期、持续时延及免费额度仍需实测。
 
 <details>
 <summary>开发者复现</summary>

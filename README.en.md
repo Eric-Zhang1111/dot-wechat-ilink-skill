@@ -19,6 +19,6 @@ Check that you can add a custom MCP server in [ChatGPT Plugins](https://chatgpt.
 
 ## Preview coverage
 
-Version 2.0.0-alpha.2 supports the owner's private text only. One cron invocation per minute runs a bounded series of long polls. Latency and usage vary. The real bundle passed isolated tests with simulated WeChat and ChatGPT endpoints. Live account installation and delivery still need testing.
+Version 2.0.0-alpha.2 supports the owner's private text only. One cron invocation per minute runs a bounded series of long polls. Latency and usage vary. The real bundle passed isolated tests with simulated WeChat and ChatGPT endpoints. The live Cloudflare form recognized the branch, D1 binding and owner secret. Actual deployment and live delivery still need testing.
 
 This independent Worker replaces the Site for this trial. It does not import existing credentials or enable media, reminders or computer tasks. Do not follow legacy instructions that transfer a Site credential outside the issuing Site.
