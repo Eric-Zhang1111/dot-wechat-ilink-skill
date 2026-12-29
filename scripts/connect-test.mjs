@@ -60,10 +60,6 @@ for(const [name,patch] of [
   ['check_pending',{replyQueue:{exhausted:1}}],
   ['verify_reply',{notifications:{topics:[fake]},messages:[{text:fake}],version:fake}]
 ])await check(name,{...existing,status:{...status,...patch}});
-for(const state of ['unavailable','ready','choose_account','authorizing','partial','deployed_unverified','blocked','deploying']){
-  const expected=state==='unavailable'?'probe_background':['ready','authorizing','choose_account'].includes(state)?'browser_setup':'inspect_cloud';
-  await check(expected,{...existing,mode:'cloud',status:{...status,cloudSetup:{state}}});
-}
 await check('verify_background',cloud);
 await check('verify_reply',{...cloud,backgroundVerified:true});
 await check('cloud_ready',{...cloud,backgroundVerified:true,replyVerified:true});

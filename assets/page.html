@@ -58,13 +58,6 @@ h1,#healthTitle{display:block;font-size:clamp(24px,4vw,29px);line-height:1.35;le
 #overview b{font-size:16px;font-weight:550;font-variant-numeric:tabular-nums}
 #overview .ready{color:var(--green)}
 #overview .ready:before{content:"";display:inline-block;border-radius:100%;width:7px;height:7px;margin-right:6px;vertical-align:2px;background:#0cb970}
-#cloudPanel{padding:17px 21px}
-#cloudTitle{font-size:17px;line-height:1.45;margin:0}
-#cloudAction,#cloudAccounts button{width:100%;margin-top:12px;overflow-wrap:anywhere}
-#cloudAccounts button{text-align:left}
-#cloudCancel{margin:8px auto 0;display:block;border:0}
-#cloudTab{display:inline-block;padding:10px 0;color:var(--green)}
-#cloudWarning{color:#825217}
 summary{list-style:none;min-height:64px;line-height:1.4;font-weight:550;position:relative}
 summary::-webkit-details-marker{display:none}
 summary:after{content:"";width:7px;height:7px;flex:none;border:solid #85948a;border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin:0 4px 0 1px}
@@ -100,6 +93,11 @@ details[open]>summary:after{transform:rotate(135deg);margin-top:-3px}
 .actions{margin-top:13px}
 .actions small,#saved,#copied{font-size:13px}
 #save{flex:none}
+#cloudPanel{padding:17px 19px}
+#cloudTitle{font-size:17px;line-height:1.45;margin:0}
+#cloudAction,#cloudText{display:block;width:100%;margin-top:12px}
+#cloudText{font-size:15px;min-height:10em;resize:vertical}
+#cloudResult{margin-top:6px}
 #topics{resize:vertical}
 #topicBudget.problem{color:var(--red)}
 #policyState,#policyDraft{font-size:13px;margin-bottom:6px}
@@ -129,7 +127,7 @@ footer{font-size:12px;padding:3px 4px}
  #overview{padding:13px 0}
  #overview b{font-size:15px}
  #overview small{font-size:12px}
- .menu,#cloudPanel{padding-inline:16px}
+ .menu{padding-inline:16px}
  summary{min-height:58px;gap:10px}
  .meta{font-size:12px}
  .row b{max-width:58%}
@@ -172,15 +170,11 @@ footer{font-size:12px;padding:3px 4px}
  <small id="lastSchedule" hidden></small>
 </section>
 <section class="panel" id="cloudPanel" aria-labelledby="cloudTitle" hidden>
- <div role="status" aria-atomic="true">
-  <h2 id="cloudTitle">关页收信</h2>
-  <p id="cloudInfo"></p>
-  <p id="cloudWarning" hidden></p>
- </div>
- <div id="cloudAccounts"></div>
- <button id="cloudAction" class="primary" aria-describedby="cloudInfo" hidden></button>
- <button id="cloudCancel" hidden>取消授权流程</button>
- <a href="/#cloud" id="cloudTab" target="_blank" rel="noopener noreferrer" hidden>在新标签页中继续</a>
+ <h2 id="cloudTitle">关页收信</h2>
+ <p id="cloudInfo"></p>
+ <button id="cloudAction" class="primary" aria-describedby="cloudInfo" hidden>复制定时查收指令</button>
+ <small id="cloudResult" role="status" hidden></small>
+ <textarea id="cloudText" aria-label="给原来的 Dot 的查收指令" readonly hidden></textarea>
 </section>
 <section class="panel menu" aria-label="微信设置">
  <details id="features" hidden>
@@ -360,188 +354,11 @@ footer{font-size:12px;padding:3px 4px}
 const $=x=>document.getElementById(x),delay=n=>new Promise(r=>setTimeout(r,n));
 let generation=0,nonce='',polling=false,live=false,background=false;
 const errors={receiver_changed:'收信状态已变化，请重新核对。',qr_active:'已有二维码，请使用原码或点击「换一个二维码」。',subscription_required:'请先在原来的 Dot 对话中完成订阅授权。',expired:'微信登录已过期，请让原来的 Dot 检查连接。',stale:'二维码已过期，请重新生成。',busy:'上一项操作还在进行，稍后再试。',host:'微信要求更换登录地址，安全检查未通过。',network:'暂时无法连接微信，请稍后重试。',qr:'微信没有返回可用二维码，请重试。',wechat_rejected:'微信未接受请求，请检查 ClawBot 可用性。',missing_owner:'微信没有返回本人身份，已停止绑定。',identity:'请使用原来的 ChatGPT 账号。',full:'待处理消息过多，请先核对并处理已有消息，或等它们在 24 小时后过期。',timeout:'微信响应超时，请稍后重试。'};
-errors.cloud_busy='部署正在进行，请等本次操作结束后再解除绑定。';
-errors.cloud_draft='请先保存或取消未完成的设置，再前往 Cloudflare 授权。';
 function warn(e){$('alert').textContent=e?(errors[e]||'暂时无法完成操作，请稍后重试。错误代码 '+e):''}
 async function api(path,data={}){
- const r=await fetch('/'+path,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-Dot-UI':'1'},body:JSON.stringify(data)});
+ const r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Dot-UI':'1'},body:JSON.stringify(data)});
  const o=await r.json().catch(()=>({}));if(!r.ok||!Object.keys(o).length)throw o.error||'HTTP '+r.status;return o
 }
-// Only a top-level private session may launch OAuth. Remove the response
-// fragment before the first request, even if reading the tab proof fails.
-const cloud=(()=>{
- const key='dot-cloud-proof',panel=$('cloudPanel'),action=$('cloudAction'),cancel=$('cloudCancel');
- const secure=globalThis.location?.protocol==='https:'&&!!globalThis.window;
- const browser=secure&&globalThis.window===globalThis.top;
- const connected=s=>s?.bound&&subscribed(s)&&!s.paused&&!s.timer&&!expired(s);
- const eligible=s=>browser&&connected(s);
- let visible=globalThis.location?.hash==='#cloud',started=false,revision=0,hold=0,busy=false;
- const consent='授权后，将用 Workers 脚本写入权限在你的 Cloudflare 账号创建无公网入口的定时 Worker。可访问本站服务的凭据会保存为该 Worker 的加密 Secret。运行会占用账号额度。';
- const reasons={
-  setup:'本站尚未配置一键部署。请让原来的 Dot 检查站点配置。',
-  oauth_config:'请让原来的 Dot 核对授权应用和回调地址。',
-  oauth_exchange:'未能确认 Cloudflare 授权，请在原浏览器重新授权。',
-  oauth_scope:'请先核对授权范围，仅需 Workers 脚本写入权限。',
-  oauth_accounts:'未能读取可用账号，请检查 Cloudflare 账号权限。',
-  consent:'你尚未同意授权。',stale:'授权请求已失效。',expired:'授权已过期。',
-  changed:'站点状态有变化，请先核对收信方式。',binding:'请先核对微信绑定与来信订阅。',
-  queue:'请等当前回复完成，核对发送状态后再开启。',
-  schedule:'请先让原 Dot 核对已有定时查收，避免重复运行。'
- };
- function takeReturn(){
-  const hash=globalThis.location?.hash||'';
-  if(!/(?:^#|&)(?:cloud-return|code|state|error|iss)=/.test(hash)||hash.startsWith('#setup'))return;
-  visible=true;
-  try{
-   history.replaceState(null,'',location.pathname);
-   if(!browser)return null;
-   const proof=sessionStorage.getItem(key);
-   sessionStorage.removeItem(key);
-   if(!proof||hash.length>32768)return null;
-   const p=new URLSearchParams(hash.replace(/^#(?:cloud-return=)?/,''));
-   if(p.has('iss')&&(p.getAll('iss').length!==1||p.get('iss')!=='https://dash.cloudflare.com'))return null;
-   if(p.getAll('state').length!==1||!p.get('state')||p.getAll('code').length+p.getAll('error').length!==1)return null;
-   if(p.get('code'))return {proof,state:p.get('state'),code:p.get('code')};
-   if(p.get('error'))return {proof,state:p.get('state'),error:p.get('error')}
-  }catch{}
-  return null
- }
- let callback=takeReturn();
- function render(result,kind){
-  const {state,stage,revokeFailed,flowId}=result;
-  panel.hidden=state==='unavailable'&&!visible&&!revokeFailed;
-  const choices=$('cloudAccounts');
-  choices.replaceChildren();
-  action.hidden=cancel.hidden=true;
-  action.onclick=cancel.onclick=null;
-  const warning=$('cloudWarning');
-  warning.hidden=!revokeFailed;
-  warning.textContent=revokeFailed?'未确认临时授权已撤销，请在 Cloudflare 账号中检查并撤销本次应用授权。':'';
-  if(panel.hidden)return;
-  const button=(title,kind,body)=>{
-   action.textContent=title;action.hidden=false;
-   action.onclick=()=>run(kind,body)
-  };
-  if((state==='choose_account'||state==='authorizing')&&flowId){
-   cancel.hidden=false;
-   cancel.onclick=()=>run('cancel',{flowId})
-  }
-  const reason=Object.hasOwn(reasons,stage)?reasons[stage]:'';
-  let title='关页收信',info='';
-  switch(state){
-   case 'ready':
-   case 'blocked':
-    if(state==='blocked')title='暂未开启关页收信';
-    if(state==='blocked'&&(['schedule','setup','oauth_config','binding','queue'].includes(stage)||
-       (kind!=='status'&&['stale','changed'].includes(stage)))){
-     info=reason;button('重新检查','status');break
-    }
-    info=(state==='blocked'?(reason||'请先检查 Cloudflare 权限和部署条件。'):'')+consent;
-    button('授权 Cloudflare 并开启关页收信','start',{approved:true});
-    break;
-   case 'unavailable':info=reason||'一键部署暂不可用。保持本页打开仍可收信。';break;
-   case 'authorizing':info='已有授权请求，请在原浏览器完成。也可以取消后再开始。';break;
-   case 'choose_account':
-    if(!flowId){info='请求已失效，请重新检查。';button('重新检查','status');break}
-    title='选择 Cloudflare 账号';
-    info='检测到多个账号。选定一个后，请在 Cloudflare 再确认一次授权。'+consent;
-    for(const a of result.accounts||[]){
-     const b=document.createElement('button');
-     b.textContent=a.name+' · 尾号 '+a.id.slice(-4);
-     b.onclick=()=>run('select',{flowId,accountId:a.id});
-     choices.append(b)
-    }
-    break;
-   case 'pending':info='正在处理授权，请保持本页打开。';break;
-   case 'deployed_unverified':
-    title='收信器已部署，等待首次查收';
-    info='首次生效可能需要 15 分钟。看到上方收信方式变为「云端」后，关闭所有绑定页，再去微信发一条消息测试回复。';
-    break;
-   case 'existing':info='已有收信器，请让原 Dot 核对运行状态，无需重复部署。';break;
-   case 'partial':
-    title='部署尚未确认';
-    info='Cloudflare 可能已创建部分资源。请先核对现有 Worker、Secret 和定时触发器，勿重复部署。';
-    break;
-   case 'browser':
-    info='无法确认本次授权。请用原浏览器打开私有页面并允许本标签页临时存储，再检查授权状态。';
-    button('检查授权状态','status');break;
-   default:
-    info=state==='deploying'?'正在部署，稍后可检查状态。':'暂时无法确认部署结果，请先检查状态。';
-    button('检查部署状态','status')
-  }
-  $('cloudTitle').textContent=title;
-  $('cloudInfo').textContent=info
- }
- async function run(kind,body){
-  if(busy||!eligible(serverView))return;
-  if((kind==='start'||kind==='select')&&(editing||saving||reviewKey)){
-   warn('cloud_draft');return
-  }
-  const seq=++revision;
-  busy=true;
-  if(kind!=='status')render({state:'pending'});
-  else action.hidden=true;
-  try{
-   if(kind==='cancel')try{sessionStorage.removeItem(key)}catch{}
-   const r=await api('cloud/'+kind,body);
-   if(seq!==revision||!eligible(serverView))return;
-   if((kind==='start'||kind==='select')&&r.state==='authorizing'&&r.url){
-    try{
-     const target=new URL(r.url);
-     if(target.origin!=='https://dash.cloudflare.com'||target.pathname!=='/oauth2/auth'||target.username||target.password||
-        target.hash||!target.searchParams.get('state')||typeof r.proof!=='string'||!r.proof)throw Error();
-     sessionStorage.setItem(key,r.proof);
-     if(sessionStorage.getItem(key)!==r.proof)throw Error();
-     location.assign(target.href);
-     return
-    }catch{
-     try{sessionStorage.removeItem(key)}catch{}
-     render({state:'browser'});return
-    }
-   }
-   if(r.state==='deployed_unverified'&&kind==='finish')hold=Date.now()+130000;
-   render(r,kind)
-  }catch{
-   if(seq===revision)render({state:'unknown'})
-  }finally{
-   if(seq===revision)busy=false
-  }
- }
- function show(s){
-  if(secure&&!browser&&visible){
-   panel.hidden=!connected(s);
-   $('cloudInfo').textContent='请在浏览器的新标签页中打开本站，完成 Cloudflare 授权。';
-   $('cloudTab').hidden=false;
-   return
-  }
-  if(!eligible(s)){
-   callback=undefined;
-   if(started){
-    ++revision;hold=0;started=busy=false;
-    $('cloudAccounts').replaceChildren();
-    panel.hidden=true;
-    if(!$('cloudWarning').hidden){
-     $('cloudTitle').textContent='请检查 Cloudflare 授权';
-     $('cloudInfo').textContent='';
-     action.hidden=cancel.hidden=true;
-     panel.hidden=false
-    }
-   }
-   return
-  }
-  if(started)return;
-  started=true;
-  const result=callback;callback=undefined;
-  if(result===null)render({state:'browser'});
-  else run(result?'finish':'status',result)
- }
- // Returning via Back can restore the pre-OAuth page from the browser cache.
- globalThis.addEventListener?.('pageshow',event=>{
-  if(event.persisted&&started)run('status')
- });
- // Yield the foreground lease briefly so the first Worker tick can succeed.
- return {show,waiting:()=>busy||Date.now()<hold}
-})();
 function hideQR(){$('qr').hidden=true;$('qr').removeAttribute('src');$('verify').hidden=true;$('code').value=''}
 function showCheck(c){
  $('regRow').hidden=!c;
@@ -945,6 +762,49 @@ $('recheck').onclick=async()=>{
  try{const s=await api('state');if(g===generation)show(s)}catch{warn('network')}
  finally{$('recheck').disabled=false}
 };
+// The fragment displays local status only. No Site data goes into the copied
+// request and no task or access is created by this page.
+const schedulePrompt='请先检查我本人的微信助手私有站点、原有的来信订阅、已有定时任务和收信器。保留现有连接，不重复创建。确认没有其他收信器后，检查 ChatGPT 云端定时任务能否调用本站的 wechat_receive。若支持每小时查收一次，请说明延迟和额度，等我确认后再设置。每次仅调用一次 wechat_receive({})，由原订阅处理回复，不额外发消息。若无法核实或不支持，保留前台模式。不要传出站点凭据或部署外部服务。';
+const scheduleReview='请只核对我本人微信助手私有站点已有的定时查收任务、最近两次执行记录和 wechat_status.schedule，告诉我关页查收是否已生效。不要新建或修改任务，不要主动查收、发送消息或传出站点凭据。';
+let cloudCopy='';
+function showCloud(s){
+ const open=globalThis.location?.hash==='#cloud';
+ $('cloudPanel').hidden=!open;
+ let info='',prompt='';
+ if(open){
+  if(!s.bound)info='先完成微信绑定，再查看关页收信方式。';
+  else if(s.error||expired(s)||s.paused||!subscribed(s))info='请先检查上方连接状态。已有收信设置保持不变。';
+  else if(s.timer||background){
+   info=background?(s.timerSource==='device'?'已有设备查收，请保持设备在线。':'云端最近已查收，沿用现有收信器。'):
+    '有旧收信器记录，请让原来的 Dot 先核对运行状态。';
+  }else if(s.schedule){
+   info='有查收记录，仍需核对定时任务是否在运行。';
+   prompt=scheduleReview
+  }else{
+   info='目前由本页查收。可把指令发给原来的 Dot，检查是否支持每小时定时查收。消息会有延迟，确认额度后才会启用。';
+   prompt=schedulePrompt
+  }
+ }
+ $('cloudInfo').textContent=info;
+ $('cloudAction').hidden=!prompt;
+ $('cloudAction').textContent=s.schedule?'复制核对指令':'复制定时查收指令';
+ if(prompt!==cloudCopy){
+  cloudCopy=prompt;
+  $('cloudResult').hidden=$('cloudText').hidden=true;
+  $('cloudResult').textContent=$('cloudText').value=''
+ }
+}
+$('cloudAction').onclick=async()=>{
+ const text=cloudCopy;
+ if(!text||globalThis.location?.hash!=='#cloud')return;
+ let copied=false;
+ try{await navigator.clipboard.writeText(text);copied=true}catch{}
+ if(text!==cloudCopy)return;
+ $('cloudResult').hidden=false;
+ $('cloudResult').textContent=copied?'已复制。请发给原来的 Dot，本页没有创建任务。':'请手动复制下方指令，发给原来的 Dot。';
+ $('cloudText').hidden=copied;
+ if(!copied){$('cloudText').value=text;$('cloudText').focus();$('cloudText').select()}
+};
 function show(s){
  background=s.receiver?.background==='recent'&&!s.error;
  live=s.bound&&!s.paused&&!expired(s);
@@ -984,11 +844,11 @@ function show(s){
   $('hint').textContent=subscribed(s)?'用微信扫一扫绑定 ClawBot，和原来的 Dot 聊天。':'请让原来的 Dot 完成订阅，本页会自动加载二维码。'
  }
  showHealth(s);
- cloud.show(s);
+ showCloud(s);
  warn(expired(s)?null:s.error||(s.delivery&&!(s.delivery>=200&&s.delivery<300)?'回调 '+s.delivery:null));
  if(live&&!polling)loop()
 }
-async function loop(){polling=true;while(live){const g=generation;try{const s=await api(background||cloud.waiting()?'state':'poll');if(g===generation)show(s);await delay(background?15000:cloud.waiting()?6000:s.error?9000:s.idle?4000:1400)}catch(e){warn(e);await delay(8000)}}polling=false}
+async function loop(){polling=true;while(live){const g=generation;try{const s=await api(background?'state':'poll');if(g===generation)show(s);await delay(background?15000:s.error?9000:s.idle?4000:1400)}catch(e){warn(e);await delay(8000)}}polling=false}
 // An owner may open a private link suggested by Dot. Only literal feature
 // names are accepted. A link can prepare a review but never submit a request.
 const setupOptions={
@@ -1047,7 +907,7 @@ function setupFromLink(s){
  openReview(draft,changes,true);
  return true
 }
-globalThis.addEventListener?.('hashchange',()=>{if(serverView)setupFromLink(serverView)});
+globalThis.addEventListener?.('hashchange',()=>{if(serverView){showCloud(serverView);setupFromLink(serverView)}});
 async function state(first=false){try{
  const s=await api('state');show(s);
  if(first&&setupFromLink(s))return;

@@ -36,8 +36,6 @@ const guidance={
   subscribe_once:'仅在确认未订阅且原 Dot 没有来信任务时，订阅一次微信来信，再读回任务和站点状态。',
   manual:'保留手动模式。不自动订阅、恢复、扫码或部署收信器。',
   inspect_schedule:'检测到定时查收历史。核对原任务及最近一次实际运行，不重复创建收信器。定时查收不能证明持续在线。',
-  browser_setup:'用本人私有站点的 /#cloud 入口继续 Cloudflare 网页授权。不要运行 Wrangler 或添加其他查收任务。',
-  inspect_cloud:'先核对私有页的授权或部署状态和原 Worker。结果未确认前不要重复授权或新建收信器。',
   probe_background:'先检查已有收信器。没有时优先探测本人可用、可持续的免注册后台方案。缺少能力或授权时保留前台收信。',
   check_receiver:'后台查收记录已过期。检查原收信器及权限，不重复部署。',
   bind:'提供一个已核对的本人私有页入口。请用微信扫码确认，保持页面打开，再发一句你好。',
@@ -48,7 +46,7 @@ const guidance={
   scheduled_ready:'已核对两次独立定时查收和本人私聊回复。消息可能需等到下次执行。',
   cloud_ready:'已核对关页查收和本人私聊回复，保留当前连接。'
 };
-const ownerSteps=['browser_setup','resume','reconnect','bind','verify_reply','confirm_send','verify_background'];
+const ownerSteps=['resume','reconnect','bind','verify_reply','confirm_send','verify_background'];
 
 // install() enforces starter / prior bundle fingerprints, schema checks,
 // per-file replacement guards and rollback. Never run code from the target.
@@ -139,10 +137,6 @@ export async function connect(input={},options={}){
     }
     if(report.receiver.background!=='recent'){
       if(status.schedule&&!input.scheduleInactive)return next('inspect_schedule');
-      const setup=status.cloudSetup;
-      if(setup?.revokeFailed)return next('inspect_cloud');
-      if(['ready','choose_account','authorizing'].includes(setup?.state))return next('browser_setup');
-      if(setup?.state && setup.state!=='unavailable')return next('inspect_cloud');
       return next('probe_background');
     }
     if(!input.backgroundVerified)return next('verify_background');

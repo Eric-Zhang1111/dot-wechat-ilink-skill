@@ -434,7 +434,7 @@ Cloudflare 的定时触发器[首次启用可能需要几分钟](https://develop
 
 ### 定时器已部署但没有收信记录
 
-如果旧配置在第一次请求时就报告网络错误，检查专用 Worker 的 `compatibility_date`。自 `2026-12-22` 起，Cloudflare Workers 默认支持 [拒绝重定向](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#reject-redirects-in-fetch)。旧配置可能在发出请求之前就失败。请更新现有 Worker 的兼容设置，保留原有站点、密钥和订阅，无需重新扫码。出现 HTTP 401 或 403 时检查服务授权，不要公开站点或在 Issue 中粘贴凭据。
+如果旧配置在第一次请求时就报告网络错误，检查专用 Worker 的 `compatibility_date`。自 `2026-12-22` 起，Cloudflare Workers 默认支持 [拒绝重定向](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#reject-redirects-in-fetch)。旧配置可能在发出请求之前就失败。请核对原配置，不要重新部署或复制凭据。出现 HTTP 401 或 403 时检查服务授权，不要公开站点或在 Issue 中粘贴凭据。
 
 ### 进阶安装停在哪一步？
 
@@ -447,7 +447,7 @@ Cloudflare 的定时触发器[首次启用可能需要几分钟](https://develop
 
 ### v1.0.0 发布后的独立后台程序验证
 
-使用真实的独立 Worker 和已有私有站点，已观察到跨分钟后台查收、来信事件回执和成功发送计数增加。当时的自动出码流程使用模拟数据测试。新的[进阶自动部署助手](../scripts/cloud-setup.mjs) 已通过模拟账号测试和 Wrangler 本地打包预检。该助手在另一位用户账号上的全新部署、跨天续订和持续高频对话仍需验证。
+历史记录仅证明旧版曾观察到跨分钟查收和来信事件回执。预览分支已停用旧版部署助手。请勿用旧版转交站点凭据。
 
 ## 验收步骤
 

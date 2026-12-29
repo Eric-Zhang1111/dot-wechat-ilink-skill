@@ -1,4 +1,3 @@
-import {cloudSummary, cloudReserved, cloudControl} from './cloud.mjs';
 import {validAV} from './outbound-av.mjs';
 import {validZip} from './outbound-zip.mjs';
 import {outputExtras, outputFormats, outputRead, uploadOutput} from './outbound.mjs';
@@ -114,7 +113,7 @@ async function scan(e,{nonce,code}){
  if(status==='confirmed'||(status==='binded'&&r.bot_token)){
   ok(r.bot_token&&r.ilink_user_id,'missing_owner');
   const login={host:wxHost(r.baseurl||s.qr.host||ILINK),owner:r.ilink_user_id,token:r.bot_token,bot:r.ilink_bot_id,generation:id(),cursor:''};
-  await change(e,a=>{ok(a.qr?.nonce===nonce,'stale');a.login=login;if(!e.CLOUD_SITE_SERVICE)delete a.cloudDisabled;delete a.qr;delete a.error;delete a.timer;delete a.timerSource;delete a.schedule});status='confirmed'
+  await change(e,a=>{ok(a.qr?.nonce===nonce,'stale');a.login=login;delete a.qr;delete a.error;delete a.timer;delete a.timerSource;delete a.schedule});status='confirmed'
  }
  if(status==='expired'||status==='canceled')await change(e,a=>{if(a.qr?.nonce===nonce)delete a.qr});
  if(['need_verifycode','need_verify','verify','verify_code'].includes(status))status='code';
@@ -458,10 +457,10 @@ async function poll(e,background=false,ctx,scheduledOwner=null){
   if(scheduledOwner){
    ok(s.who===scheduledOwner&&s.login&&!s.paused&&s.sub?.stream,'receive_inactive');
    // A configured timer, even a stale one, needs review before changing modes.
-   ok(!s.timer&&!cloudReserved(s),'receiver_exists')
+   ok(!s.timer,'receiver_exists')
   }
   if(background){
-   if(!s.sub?.stream || (background==='device'&&cloudReserved(s)))return true;
+   if(!s.sub?.stream)return true;
    const source=background==='device'?'device':'worker';
    if((s.timer&&pollSource(s).timerSource!==source)||(s.schedule&&s.schedule>=now()-130000))return true
   }
@@ -472,7 +471,7 @@ async function poll(e,background=false,ctx,scheduledOwner=null){
  const nonce=id();
  const job=await change(e,s=>{
   if(busy(s))return null;
-  s.lease={nonce,until:now()+48000,background:!!(background||scheduledOwner)};
+  s.lease={nonce,until:now()+48000};
   return {login:s.login,stream:s.sub?.stream,timer:s.timer,follow:s.merge&&s.sub?{seen:s.seen,imagesSince:s.imagesSince,documentsSince:s.documentsSince,gallerySince:s.gallerySince}:null}
  });
  if(!job)return {idle:true,...view((await read(e)).s)};
@@ -1041,7 +1040,7 @@ async function rpc(e,b,who,ctx){
   if(inlineTools.some(t=>t.name===p.name))return response(await inlineCall(p.name,a,{
    status:view(s),begin:()=>begin(e,who,true),scan:args=>scan(e,args)
   }));
-  if(p.name==='wechat_status')out={...view(s),cloudSetup:cloudSummary(s,e)};
+  if(p.name==='wechat_status')out=view(s);
   else if(p.name==='wechat_receive'){
    ok(Object.keys(a).length===0,'invalid');
    const result=await poll(e,false,ctx,who);
@@ -1191,12 +1190,6 @@ export default {async fetch(req,e,ctx){
   if(!who||req.headers.get('X-Dot-UI')!=='1'||req.headers.get('Origin')!==u.origin)return json({},403);
   const s=(await read(e)).s;ok(!s.who||s.who===who,'identity');
   if(path==='/state')return json(view(s));
-  if(/^\/cloud\/(status|start|finish|select|cancel)$/.test(path)){
-   if(!s.who||s.who!==who||req.headers.get('content-type')?.split(';')[0].toLowerCase()!=='application/json')return json({},403);
-   const body=await req.text();if(body.length>16384)return json({},413);
-   return json(await cloudControl({e,origin:u.origin,who,action:path.slice(7),input:JSON.parse(body),
-     readState:async()=>(await read(e)).s,edit:fn=>change(e,fn),source:CLOUD_TIMER_SOURCE}))
-  }
   if(path==='/begin')return json(await begin(e,who,(await req.json()).auto===true));
   if(path==='/scan')return json(await scan(e,await req.json()));
   if(path==='/poll')return json(await poll(e,false,ctx));
@@ -1205,9 +1198,7 @@ export default {async fetch(req,e,ctx){
    return json(await change(e,a=>{
     ok(a.who===who&&a.login&&!a.paused&&Number.isSafeInteger(timer)&&timer>0&&
        a.timer===timer&&now()-timer>130000,'receiver_changed');
-    delete a.timer;delete a.timerSource;
-    if(['existing','partial','deployed_unverified'].includes(a.cloud?.state))delete a.cloud;
-    return view(a)
+    delete a.timer;delete a.timerSource;return view(a)
    }))
   }
   if(path==='/media-test'){
@@ -1232,7 +1223,6 @@ export default {async fetch(req,e,ctx){
   if(path==='/pause'||path==='/resume'){
    const result=await change(e,a=>{
    ok(a.who===who,'identity');
-   if(path==='/pause'&&['authorizing','choose_account','exchanging'].includes(a.cloud?.state))delete a.cloud;
    a.paused=path==='/pause';delete a.lease;
    configureQuotes(a,!!a.quote,!!a.quoteCache,now(),true);
    noteIncoming(a,null,now());a.settingsAt=Math.max(now(),(a.settingsAt||0)+1);if(a.images)a.imageGrant=id();if(a.documents)a.documentGrant=id();if(a.rich)a.richGrant=id();
@@ -1249,16 +1239,7 @@ export default {async fetch(req,e,ctx){
    if(s.typingActive)await signalTyping(e,who,ctx,stopTyping,null);
    return json(result)
   }
-  if(path==='/disconnect')return json(await change(e,a=>{
-   ok(!a.who||a.who===who,'identity');
-   ok(a.cloud?.state!=='deploying'||a.cloud.until<=now(),'cloud_busy');
-   const subEpoch=(a.subEpoch||0)+1;
-   // Do not let a later visitor inherit authority to export a Site credential.
-   const disabled=a.cloudDisabled||!!e.CLOUD_SITE_SERVICE;
-   for(const k in a)delete a[k];
-   Object.assign(a,empty(),{subEpoch},disabled?{cloudDisabled:true}:{});
-   return view(a)
-  }));
+  if(path==='/disconnect')return json(await change(e,a=>{ok(!a.who||a.who===who,'identity');const subEpoch=(a.subEpoch||0)+1;for(const k in a)delete a[k];Object.assign(a,empty(),{subEpoch});return view(a)}));
   return json({},404)
  }catch(err){return json({error:err.safe||'unavailable'},400)}
 }};

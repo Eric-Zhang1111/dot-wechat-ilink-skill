@@ -1,6 +1,6 @@
 # Private cloud deployment
 
-For a requested [v2 browser setup pilot](../docs/cloud-v2.md), use one reviewed preview commit. A prepared v2 Site can run the authorization and receiver deployment without Wrangler. Skip CLI preflight on an already published, configured v2 Site. Retain the source checks below for building or upgrading a Site. All stable instructions and release numbers on this page refer to v1.8.0.
+Read the [v2 security notice](../docs/cloud-v2.md) first. Use stable v1.8.0 for basic installation only. Skip all instructions to transfer a Site credential to an external receiver, including in earlier releases.
 
 Use only the owner's resources. The templates are public. Keep each deployed Site, its configuration, credentials and data private.
 
@@ -12,7 +12,7 @@ Use [v1.8.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.
 node scripts/test.mjs --setup
 ```
 
-This single command runs the local Doctor checks and six setup suites. It checks prerequisites and the Worker bundle using isolated state and simulated network responses. A fresh checkout has no evidence of a live connection. Verify the actual Site, task and binding separately. If validation fails, keep the current deployment live.
+This single command runs the local Doctor checks and setup suites. It checks prerequisites and the Worker bundle using isolated state and simulated network responses. A fresh checkout has no evidence of a live connection. Verify the actual Site, task and binding separately. If validation fails, keep the current deployment live.
 
 For development, run `node scripts/test.mjs` for the full offline suite or `node scripts/test.mjs --runtime` to include runtime tests with current `workerd` and `esbuild` on PATH. Confirm that the target runtime can load the complete bundle and its Node built-ins.
 
@@ -215,47 +215,16 @@ See [acceptance checks](../docs/verification.md#features) before reporting any l
 
 First check existing deployments, saved tasks and recent polling evidence. Keep a working receiver in place. Never add a timer, scheduler or second local process alongside it. A stale `timer` or a previous `schedule` entry requires review. A scheduled task may still be enabled even if the last successful check was hours ago.
 
-For a new request, follow the [background guide](../docs/background.md) and assess the following options in order. The first two options need no personal Cloudflare account. Both have passed local simulations only. Each requires specific approval and an end-to-end test on the owner’s account before being reported as operational.
+Read the [background guide](../docs/background.md). For a new request only evaluate native scheduling. This requires account support, specific consent and end-to-end testing.
 
 1. **Scheduled ChatGPT checks.** Verify that the original Dot can use a persistent, authorized schedule with `wechat_receive({})`. Confirm the intended interval and possible quota use with the owner. Each run performs one intake check. The separate original event task retains all responsibility for reading and replying. Do not read inbox content, send a reply, dispatch work or create another event subscription in the scheduled check. An incoming message cannot authorize a check. A one-off check also requires explicit permission. This is periodic reception with variable latency.
-2. **Always-on owner device.** If the owner wants continuous polling, check for a trusted computer or server that can stay awake, online and running Node.js. Obtain approval to run the process on that specific device and transfer the existing Site service credential through a protected child-process input pipe. Follow [the device instructions](../docs/connect.md#device). Never put the credential in chat, shell arguments, environment variables, files or logs. Sleep, power loss and process exit stop this receiver.
-3. **Optional Cloudflare Worker.** If requested, follow the installation below. This route requires the owner's Cloudflare account and permission to store the Site service credential as a protected Worker secret. The credential grants service access to the private Site. Never send it to an unrelated service. Keep it out of prompts, source, shell arguments, screenshots, build logs, client bundles and public repositories.
-
-If no authorized route is available, retain basic reception and explain why the private page must remain open. Never create an external account or enable paid services by default.
-
 ### Advanced installation
 
-This section applies only to a new Cloudflare Worker. Dot coordinates the following steps for each owner. Use the native Sites workflow above for the private Site, including the initial database and its independent BRIDGE_KEY. Keep its identity and database on upgrades. The separate [cloud setup helper](../scripts/cloud-setup.mjs) handles a new receiver. It never creates a ChatGPT Site, subscribes on another Dot's behalf or changes WeChat login.
-
-1. In the target Dot, confirm the saved event task and recent `wechat_status` for the same Site. Require an active, owner-only Site, successful binding and subscription, no pause and no current error. Check previously configured accounts, Workers, schedules and background timestamps, especially after renames. If a receiver exists, confirm its origin and verify it in place. Do not run a second polling client.
-2. Use a current Wrangler v4 executable on PATH in a trusted private environment. For a new login, [device authorization](https://developers.cloudflare.com/workers/wrangler/commands/general/) is available through `wrangler login --device --browser=false --scopes account:read user:read workers_scripts:write`. The owner authorizes on Cloudflare. Confirm the intended account via `wrangler whoami --json`. If there are multiple candidates, clarify which account to use. Do not assume the first account, change billing or modify unrelated resources.
-3. Run `node scripts/cloud-setup.mjs --check` with the non-secret input described below. The helper pins the account, generates a dedicated temporary Worker configuration, checks the remote name and runs a Wrangler dry run. Its default mode creates no cloud resources. The generated Worker disables public and preview endpoints.
-4. Run one installation at a time for this Site. For a new receiver, explain that [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/) will hold a credential granting service access to the private Site and that usage can incur costs. Obtain explicit owner permission for this specific deployment and credential storage. With fresh metadata and protected input, run `node scripts/cloud-setup.mjs --deploy`. It rechecks the account, reads the Site's authenticated `/health`, checks the name again, deploys the receiver and provisions SITE_SERVICE through standard input. Verify the result before reporting success.
-5. Finish the closed-page test below. Sign out of any temporary Wrangler session you created and remove its temporary configuration. Preserve the owner's existing login. A user who declines advanced setup can still use the basic connection.
+A trusted original Dot with Site automation tools may evaluate the delayed schedule described in the [v2 guide](../docs/cloud-v2.md). Confirm absence of competing tasks and receivers. If this cannot be checked or scheduling is unavailable, retain basic reception. Never fall back to an older deployment helper.
 
 ### Protected input for the helper
 
-The installing agent supplies a single JSON object through a protected pipe into standard input, then closes the pipe. Never ask the owner to assemble this object, paste sensitive information or upload a credentials file. Use freshly obtained provider results. Keep full tool responses, unrelated credentials, emails, message text and logs out of this object.
-
-| Field | Source |
-| --- | --- |
-| `site` | Include only the `id`, `current_user_role`, `status`, `access_mode`, `current_live_url`, `platform_live_url` and the access policy fields below from the same current Sites result. |
-| `site.access_policy` | Keep `project_id`, `access_mode`, `allowed_account_user_ids`, `allowed_users` (only account_user_id, role and is_external), `allowed_editors`, `allowed_groups`, `allowed_workspace_group_ids`, `allowed_tenant_group_ids` and `external_visitor_count`. Stop for any shared or unknown audience. |
-| `status` | From one current `wechat_status`, keep `bound`, `subscribed`, `paused`, `error`, `timer`, `schedule` and nested `receiver.checkedAt`. Preserve the Site's original millisecond timestamps. Only omit `schedule` when the older v1.7 Site lacks it. Never fabricate a zero, remove a recorded time or substitute a local clock. |
-| `scheduleInactive` | Optional top-level flag. Set to `true` only after independently verifying that the previous scheduled check has stopped completely. An old timestamp alone is insufficient. |
-| `taskVerified` | Set true only after confirming the saved task belongs to the intended Dot. |
-| `accountId` | Intended Cloudflare account ID confirmed above. |
-| `allowServiceSecret` and `site.siwc_bypass_bearer_token` | Deploy only. Set the flag after actual consent and use only this private Site's supported service credential. Omit both for preflight. |
-
-No secure pipe or service credential available? Leave the Site private, keep basic mode operational and explain the missing capability. Do not expose a public endpoint, move secrets through chat or generate a replacement token to work around unavailable access.
-
-| Result | Next action |
-| --- | --- |
-| `ready` | Preflight passed. Nothing has been deployed. |
-| `inspect_schedule` | A previous schedule needs review, the last check was at most 130 seconds ago, the Site time is missing or invalid, or the record changed between preflight and the authenticated health check. Inspect the original scheduled task. Keep an active schedule. For a confirmed stopped schedule, wait until the last check is more than 130 seconds old and refresh the Site evidence before trying again. |
-| `existing` | A previous timer timestamp or an existing Worker was found. Check the original account, origin, deployment and schedule. A stale timestamp or a name collision is insufficient to claim success. Do not overwrite or create a differently named duplicate. |
-| `deployed_unverified` | The Worker and named secret exist. Verify background operation and actual receipt. |
-| Error or partial deployment | Check the failed stage before retrying. If a Worker exists but secret setup failed, verify its identity, code, origin and account. Complete only the missing authorized step in that project. Do not blindly repeat deployment. |
+The old external setup is disabled. For offline inspection use only redacted metadata. The local origin check uses Site identity, live URLs, owner role, active state and owner-only access policy. Never forward a full provider response. Any supported live health call must stay in the original trusted context and send credentials only to the original Site. Prefer wechat_status.
 
 ### Closed-page verification and shutdown
 
@@ -264,19 +233,19 @@ Close every binding page and record a baseline from `wechat_status` or `/health`
 - **Scheduled checks.** Verify actual recurring executions in the original saved schedule and matching advances of `schedule` and `poll`. `state: "busy"` always returns `checkedAt: 0` because that run did not complete a check. Only a successful `state: "checked"` returns the timestamp for this run. One check cannot prove recurrence. Review `receiver_exists`, `receive_inactive` or `receive_failed` at the original connection. Leave the schedule separate from `timer` checks. Stop the authorized polling schedule to retire this route. Preserve the original event task.
 - **Device or Worker.** After the baseline, verify two distinct successful runs or two new `timer` timestamps at least 120 seconds apart. Check that `poll` advances and `timerSource` matches the chosen receiver on v1.8.0. Allow time for [Cron propagation](https://developers.cloudflare.com/workers/configuration/cron-triggers/) on Cloudflare. A single Worker invocation can span a minute boundary. Stop the device receiver with Ctrl+C or SIGTERM. Verify its process has exited and the timestamps stop advancing.
 
-Pause reception in the Site to stop processing new messages. For Cloudflare shutdown, use `node scripts/timer-config.mjs https://YOUR-PRIVATE-SITE.chatgpt.site /absolute/new-empty-timer-directory` outside the repository if the original configuration is unavailable. Verify the original account, Worker name and origin before making changes. Pin its account_id, set `triggers.crons` to `[]` and apply the schedule change with `wrangler triggers deploy`. Remove the dedicated secret with `wrangler secret delete SITE_SERVICE` and confirm timer activity stops. Do not delete the private Site or its database.
+Pause reception in the Site to stop processing new messages. When retiring a legacy receiver with the owner, disable its trigger, remove any copied credential and use the supported revocation process. Preserve the private Site and database.
 
 After a Worker or device has actually stopped, the authenticated owner can clear a stale marker from the original private page using **我已停用旧收信器**. Only do this when the last heartbeat is more than 130 seconds old and reception is active. The server checks the exact timestamp again. On `receiver_changed`, refresh the status and verify the old receiver. Clearing removes only `timer` and `timerSource`. It cannot stop a process, revoke a credential, remove a task or clear `schedule`. Verify the stopped service before switching modes.
 
 ### Runtime compatibility
 
-Keep the receiver and the Site on a Workers runtime supporting [redirect rejection](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#reject-redirects-in-fetch). Use a compatibility date of at least `2026-12-22` or explicitly enable `fetch_redirect_error` on an older compatible runtime. Otherwise the Worker can fail while constructing the request, before the Site receives it. Do not switch to following redirects. To update a receiver created with a previous template, change the compatibility setting and replace the receiver script in the original dedicated project. Preserve the Site origin, secret, project name and schedule.
+Keep the receiver and the Site on a Workers runtime supporting [redirect rejection](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#reject-redirects-in-fetch). Use a compatibility date of at least `2026-12-22` or explicitly enable `fetch_redirect_error` on an older compatible runtime. Otherwise the Worker can fail while constructing the request, before the Site receives it. Do not switch to following redirects.
 
 With a current `workerd` on PATH, run `node scripts/timer-runtime.mjs` for a separate local runtime check. This builds a temporary config with the real compatibility date and exercises the request constructor without sending network traffic.
 
 ### Timing and cost
 
-Each minute the Cloudflare Worker starts a bounded run of sequential checks during a 60-second window. After a completed long poll it waits two seconds. Occupied leases back off for 3, 6 and then 12 seconds. A final request can finish in the next minute. The Site serializes polling across tabs and overlapping runs. Transport or authentication errors stop the current run. No model call is needed for an empty poll.
+Legacy deployment only. A previously installed timer may start a bounded run each minute. This describes historical usage for owners reviewing an existing account.
 
 Budget for 1,440 scheduled invocations per day and at most 30 Site requests per invocation (43,200 per day at the maximum). Long polls normally lower the number. In addition, consider Site requests, storage operations and actual Dot usage. Receiver frequency and Dot task limits are independent. Scheduling jitter, provider limits, connection failures and expired subscriptions can interrupt reception. Uptime and latency can vary.
 

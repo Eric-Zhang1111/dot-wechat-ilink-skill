@@ -1,10 +1,8 @@
 # Security and privacy
 
-## v2 browser deployment pilot
+## Site credentials
 
-Read the [pilot prerequisites and trust boundaries](docs/cloud-v2.md) before testing. A private Site holding its service credential may install it on the owner's selected Worker. The Workers write scope is broader than a single Worker. Trust the Site source, verified operator, the exact callback and every account administrator before authorizing it. Keep credentials out of public pages and issue reports. The optional redirect page runs only on a dedicated origin, checks an explicit list of approved Site digests, and receives no Cloudflare bearer or Site service credential. Never accept an arbitrary return origin. There is no open enrollment.
-
-The browser keeps a single-use tab proof. The private server stores short-lived PKCE session state in encrypted storage, exchanges the code once, and requests revocation after use. Cloudflare access and refresh grants are never persisted. If revocation fails or a request is interrupted, review authorized applications on Cloudflare. A partial deployment may still have a secret or trigger. Inspect the exact Worker instead of assuming a retry is safe. Always stop the receiver before changing Site ownership, audience or credentials. An application grant, the Worker secret and the Site's service credential have separate lifecycles.
+Only send the service credential to the Site that issued it, using the supported header in the authorized context. Never transfer it to an external Worker, device or installer, even as an encrypted secret. Cloudflare grants cannot extend Site permissions. See [v2 status](docs/cloud-v2.md). Older tags and the first preview contain obsolete guidance. Skip all external credential setup in those revisions.
 
 Install the stable release [v1.8.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0). Keep the entire installation on one reviewed revision. For an authorized upgrade from v1.8.0-preview.1 or an older recognized build, follow the [in-place upgrade procedure](references/deploy.md#existing-installations). Review [what was tested](docs/verification.md#v18) before relying on optional features.
 
@@ -19,10 +17,7 @@ The event callback uses an exact HTTPS allowlist, signed challenges and signed d
 A normal connection needs no personal Cloudflare account. Basic reception depends on an open page. Scheduled ChatGPT checks and the owner-device receiver have passed local simulations only. Neither has been verified end to end on a real account. For [closed-page reception](docs/background.md), preserve an existing receiver or schedule and verify it before considering any new one. A stale timestamp requires investigation. Only after confirming a Worker or device is stopped and its last heartbeat is over 130 seconds old may the owner use **我已停用旧收信器** on the private page. Clearing the marker does not stop a process, delete a schedule or revoke access. Do not run competing pollers.
 
 - **Scheduled ChatGPT check.** First check whether the original Dot has an authorized scheduler and access to `wechat_receive({})`. Obtain separate consent for the chosen schedule or single check. Each invocation polls once and can trigger the existing event subscription. The caller receives a state and time only. Do not read the inbox, reply, create tasks or run computer jobs in that check. Scheduling can use quota, introduce delays or be unavailable.
-- **Owner device.** With explicit consent for a named, trusted, continuously connected computer or server, a trusted host can start [the local receiver](docs/connect.md#device) and pass the Site service credential through a protected child-process input pipe. Never use chat, arguments, environment variables, plaintext files or clipboard. Stop the process when no longer needed. A sleeping device cannot receive messages.
-- **Cloudflare timer.** The optional Worker needs the owner's Cloudflare account and separate approval for deployment and credential storage. Store the Site service credential only as a protected Worker secret. Stop its schedule and remove the secret when retiring the receiver.
-
-A Site service credential grants access to the private Site's service interface. Send it only to the verified destination. Revoke it through the supported provider workflow if exposed or retired. When a protected channel is unavailable, keep the original connection and report the limitation.
+- **Existing receivers.** Review their scope with the owner. If a credential was copied outside its authorized context, stop the corresponding trigger, remove its stored copy and revoke or rotate the affected credential through the provider's supported process. Coordinate this with the owner because it can interrupt reception. Keep the original database, encryption key and subscription. Do not copy or print secrets for diagnosis.
 
 ## What the bridge stores
 

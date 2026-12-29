@@ -53,7 +53,7 @@ try {
   for (const dir of ['assets','scripts','references']) fs.mkdirSync(join(temp,dir));
   for(const file of ['scripts/prepare.mjs','scripts/bundle.mjs','assets/bridge.mjs','assets/inline.mjs',
     'assets/outbound-av.mjs','assets/outbound-zip.mjs','assets/outbound.mjs','assets/health.mjs','assets/media.mjs','assets/documents.mjs','assets/samples.mjs','assets/typing.mjs','assets/quotes.mjs','assets/audio.mjs','assets/voice-reply.mjs','assets/memory.mjs','assets/tasks.mjs','assets/notify.mjs','assets/page.html',
-    'assets/cloud.mjs','assets/cloud-oauth.mjs','assets/provision.mjs','assets/timer.mjs','assets/qr.mjs','assets/schema.sql','references/qr-apache.txt','references/qr-mit.txt'])
+    'assets/qr.mjs','assets/schema.sql','references/qr-apache.txt','references/qr-mit.txt'])
     fs.copyFileSync(join(root,file),join(temp,file));
   const synthetic=fs.readFileSync(original,'utf8')
     .replace(/const starter='[0-9a-f]{64}';/,"const starter='"+sha(starter)+"';")

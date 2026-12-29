@@ -1,6 +1,6 @@
-> **v2.0.0-alpha.1 开发分支**　[查看 Cloudflare 网页授权试点](docs/cloud-v2.md)
+> **v2.0.0-alpha.1 开发预览**　[关页收信进展与安全说明](docs/cloud-v2.md)
 >
-> 已配置的私有站点可从扫码页授权部署。不要求 Dot 使用终端或 Wrangler。当前只做了隔离测试，公共授权尚未开通。下面的普通安装指令继续使用 [v1.8.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0)。
+> 目前可用 v1.8.0 接入基础私聊。请跳过旧版外部收信器部署，不要把私有站点凭据交给 Cloudflare 或其他设备。一键授权后持续收信仍在开发。
 
 <p align="center">
   <img src="docs/connection.svg" width="246" alt="微信 ClawBot 通过 iLink 连接 ChatGPT Dot">
@@ -29,28 +29,28 @@
 在 ChatGPT 私聊你要接入的 **Dot**，发下面这句话。已绑定的用户请找原来的 Dot [原地升级](#upgrade)。
 
 ```text
-按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0 接入我的微信并自动回复文字，已绑定就保留设置原地升级，顺便检查能否免注册关页收信。
+按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0 接入我的微信并自动回复文字。已绑定就沿用。不要导出站点凭据或部署外部收信器。检查能否定时查收，先告诉我频率和用量。
 ```
 
 - **首次使用**　Dot [检查并准备私有站点和来信任务](docs/connect.md)。按提示授权，打开私有入口，用本人微信扫码确认。给 ClawBot 发一句「你好」核对回复。
 - **已经绑定**　有效绑定无需重扫，已有收信器继续用。
 - **想改设置**　直接告诉 Dot「帮我打开多图对比和语音转写」。在[私有页](docs/preferences.md)核对变更，一次确认保存。Dot 再按已有授权核对任务。
 
-**基础模式要保持绑定页打开。** 想关页收信又不注册 Cloudflare，可以尝试 ChatGPT 定时查收，或让自己的常开设备收信。两种方式都需单独授权，目前只做过本地测试。
+**基础模式要保持绑定页打开。** 已有绑定的用户无需重扫。支持站点工具的账号可评估定时查收，可能延迟并消耗任务额度。
 
 <a id="cloud"></a>
 
 <details>
 <summary><strong>关页收信怎么选？</strong></summary>
 
-Dot 优先复用已有收信器。没有可用收信器时，再评估下面两种[免注册方案](docs/background.md)。两种方案均待微信真机验证。
+先让原 Dot 核对已有收信器。没有后台进程时，可请它检查[定时查收](docs/background.md)是否适用于你的账号。
 
 | 方式 | 适用条件 |
 | --- | --- |
 | ChatGPT 定时查收 | 账号能创建定时任务，任务能调用 `wechat_receive`。按平台允许的频率，每次只查一次。可能计入任务额度，消息要等到下次查收 |
-| [本人常开设备](docs/connect.md#device) | 通过安全管道向本人设备上的收信进程提供站点服务凭据。设备需保持联网和唤醒，进程退出或设备休眠即中断 |
+| 已有收信器 | 只核对状态。升级不新增、迁移或复制凭据 |
 
-另可选[自己的 Cloudflare Worker](references/deploy.md#optional-unattended-delivery)。自动部署仍在实验中，需要部署工具、云账号和单独授权。Worker 用加密 Secret 保存可访问私有站点服务接口的凭据。资源计入你的账号。
+本分支已停用旧版 Cloudflare 部署。授权云账号不改变私有站点凭据的使用范围。
 
 关掉所有绑定页面后，请 Dot 核对查收记录是否持续更新，再用新私聊确认只收到一次匹配的回复。
 

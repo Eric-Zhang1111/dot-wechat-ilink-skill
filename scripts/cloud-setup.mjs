@@ -1,10 +1,10 @@
-// Advanced setup only. Never persist a Site response, credentials or CLI output.
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+// Compatibility check only. No child processes, network, service credentials,
+// cloud account lookups or mutations. An idle snapshot does not prove absence.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const disabled = 'Legacy deployment is disabled. Use --check for offline inspection only.';
 class SetupError extends Error {}
 function requireState(ok, message) {
   if (!ok) throw new SetupError(message);
@@ -34,113 +34,40 @@ export function privateOrigin(site) {
 function checkStatus(s) {
   requireState(s?.bound === true && s.subscribed === true && s.paused === false &&
     s.error === null && Number.isSafeInteger(s.timer) && s.timer >= 0,
-    'Check the binding, subscription, pause state and last error before setup.');
+    'Check the binding, subscription, pause state and last error before checking the receiver.');
 }
 
-function needsScheduleReview(s, confirmed, previous = s) {
-  // v1.7 predates schedule. A change after preflight invalidates the review.
-  if ((s.schedule ?? 0) !== (previous.schedule ?? 0)) return true;
+function needsScheduleReview(s, confirmed) {
+  // v1.7 predates the schedule field. A past check alone never proves a stop.
   if (s.schedule === undefined || s.schedule === 0) return false;
   const at = s.receiver?.checkedAt;
   return confirmed !== true || !Number.isSafeInteger(s.schedule) || s.schedule < 0 ||
     !Number.isSafeInteger(at) || at - s.schedule <= 130_000;
 }
 
-async function readHealth(origin, token) {
-  const response = await fetch(origin + '/health', {
-    method:'POST', redirect:'error', signal:AbortSignal.timeout(15000),
-    headers:{'X-Dot-Timer':'1','OAI-Sites-Authorization':'Bearer ' + token}
-  });
-  requireState(response.ok, 'Private Site health check failed.');
-  return response.json();
-}
-
-const wrangler = (args, opts) => spawnSync('wrangler', args, {
-  ...opts, encoding:'utf8', timeout:120000, windowsHide:true, shell:false
-});
-
-export async function setup(input, {deploy=false, run=wrangler, health=readHealth}={}) {
-  const {site, accountId, status, taskVerified, allowServiceSecret, scheduleInactive} = input ?? {};
-  const origin = privateOrigin(site);
+export async function setup(input, options = {}) {
+  // Reject old programmatic callers before reading any snapshot or adapter.
+  requireState(!options?.deploy, disabled);
+  const {site, status, taskVerified, scheduleInactive} = input ?? {};
+  privateOrigin(site);
   checkStatus(status);
   requireState(taskVerified === true, 'Confirm the saved task in the intended Dot.');
   if (needsScheduleReview(status, scheduleInactive)) return {state:'inspect_schedule'};
   if (status.timer > 0) return {state:'existing'};
-  requireState(typeof accountId === 'string' && /^[a-f0-9]{32}$/.test(accountId),
-    'Select a specific Cloudflare account.');
-  const token = site.siwc_bypass_bearer_token;
-  if (deploy) requireState(allowServiceSecret === true && typeof token === 'string' &&
-    token.length >= 16 && !/\s/.test(token), 'Owner consent and protected service input required.');
-
-  const cwd = mkdtempSync(join(tmpdir(),'dot-receiver-'));
-  let stage = 'configuration';
-  try {
-    const configPath = join(cwd,'wrangler.json');
-    const prepare = fileURLToPath(new URL('./timer-config.mjs', import.meta.url));
-    requireState(spawnSync(process.execPath,[prepare,origin,cwd],{stdio:'ignore'}).status === 0,
-      'Receiver preparation failed.');
-    const config = JSON.parse(readFileSync(configPath,'utf8'));
-    config.account_id = accountId;
-    writeFileSync(configPath,JSON.stringify(config));
-    const env = {...process.env, CLOUDFLARE_ACCOUNT_ID:accountId, WRANGLER_SEND_METRICS:'false',
-      WRANGLER_LOG_PATH:join(cwd,'logs'), WRANGLER_HIDE_BANNER:'true', NO_COLOR:'1', CI:'true'};
-    delete env.SITE_SERVICE;
-    const invoke = (args, data) => run(args, {cwd,env,input:data});
-    const command = async (args, data) => {
-      const r = await invoke(args,data);
-      requireState(r.status === 0, 'Wrangler failed during ' + stage + '. Inspect the deployment before retrying.');
-      return r.stdout;
-    };
-    stage = 'account verification';
-    const identity = parse(await command(['whoami','--json']), 'Cannot verify Cloudflare login.');
-    requireState(identity?.loggedIn === true && identity.accounts?.some(a => a.id === accountId),
-      'Selected account is not available to this Wrangler login.');
-    const exists = async () => {
-      stage = 'receiver lookup';
-      const r = await invoke(['deployments','list','--json']);
-      if (r.status === 0) return true;
-      // Cloudflare returns 10007 for a missing script. Other failures are not absence.
-      requireState(r.status === 1 && /This Worker does not exist on your account\.\s*\[code:\s*10007\]/.test(r.stderr),
-        'Cannot confirm the receiver name is unused. Check Cloudflare access.');
-      return false;
-    };
-    if (await exists()) return {state:'existing'};
-    stage = 'build';
-    await command(['deploy','--dry-run']);
-    if (!deploy) return {state:'ready'};
-
-    stage = 'private Site health check';
-    const latest = await health(origin,token);
-    requireState(latest?.available === true,'Private Site health check failed.');
-    checkStatus(latest);
-    if (needsScheduleReview(latest, scheduleInactive, status)) return {state:'inspect_schedule'};
-    if (latest.timer > 0 || await exists()) return {state:'existing'};
-    stage = 'worker creation';
-    await command(['deploy']);
-    stage = 'secret installation';
-    await command(['secret','put','SITE_SERVICE'],token);
-    stage = 'secret verification';
-    const keys = parse(await command(['secret','list','--format','json']), 'Cannot verify the receiver secret.');
-    requireState(Array.isArray(keys) && keys.some(k => k.name === 'SITE_SERVICE' && k.type === 'secret_text'),
-      'Receiver secret is unconfirmed. Inspect the existing Worker before retrying.');
-    return {state:'deployed_unverified'};
-  } catch (e) {
-    if (e instanceof SetupError) throw e;
-    throw new SetupError('Setup stopped during ' + stage + '. Check the existing resources before retrying.');
-  } finally {
-    rmSync(cwd,{recursive:true,force:true});
-  }
+  return {state:'inspection_only'};
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const mode = process.argv[2] ?? '--check';
-    requireState(!process.stdin.isTTY && process.argv.length <= 3 && ['--check','--deploy'].includes(mode),
-      'Use protected JSON input and --check or --deploy.');
-    const input = parse(readFileSync(0,'utf8'), 'Invalid protected setup input.');
-    console.log(JSON.stringify(await setup(input,{deploy:mode === '--deploy'})));
+    // A deprecated caller may already have a private payload waiting on stdin.
+    // Never open that stream on the retired path.
+    requireState(!process.argv.slice(2).includes('--deploy'), disabled);
+    requireState(process.argv.length <= 3 && (process.argv[2] ?? '--check') === '--check' &&
+      !process.stdin.isTTY, 'Use --check with a redacted status snapshot only.');
+    const input = parse(readFileSync(0,'utf8'), 'Invalid status snapshot.');
+    console.log(JSON.stringify(await setup(input)));
   } catch (e) {
-    console.error(e instanceof SetupError ? e.message : 'Setup failed. Inspect the existing resources.');
+    console.error(e instanceof SetupError ? e.message : 'Cannot inspect the receiver snapshot.');
     process.exitCode = 1;
   }
 }

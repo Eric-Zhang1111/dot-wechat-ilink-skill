@@ -1,6 +1,6 @@
-> **v2.0.0-alpha.1 development branch** · [Browser-based Cloudflare setup pilot](docs/cloud-v2.md)
+> **v2.0.0-alpha.1 development preview** · [Background reception and security](docs/cloud-v2.md)
 >
-> A prepared private Site can deploy the receiver without a shell or Wrangler on Dot. The OAuth integration has only been tested with simulated accounts. Public enrollment is closed. The instructions below still install [stable v1.8.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0).
+> Use v1.8.0 for basic private chat. Skip the old external receiver setup. Keep Site credentials on their original path. One-click continuous reception remains in development.
 
 <p align="center">
   <img src="docs/connection.svg" width="246" alt="WeChat ClawBot connects to ChatGPT Dot over iLink">
@@ -29,28 +29,28 @@
 Send this to **your Dot in a private ChatGPT chat**. Use the same message to [upgrade an existing connection](#upgrade).
 
 ```text
-Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0 to connect to my WeChat and reply to my texts. If already connected, upgrade in place and keep my settings. Check whether I can close the page without a Cloudflare account.
+Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0 to connect to my WeChat and reply to my texts. Reuse an existing connection. Keep Site credentials private and skip external receivers. Check schedule support and tell me the interval and usage first.
 ```
 
 - **First time?** Dot [checks and prepares your private Site and task](docs/connect.md). Approve the prompts, open your private link and scan with your own WeChat account. Say “Hi” to ClawBot and check for a reply.
 - **Already connected?** Use your original Dot. An active binding skips the scan. Existing receivers stay in place.
 - **Want different settings?** Ask Dot to enable photo comparisons and voice transcripts, for example. Review the [proposed changes](docs/preferences.md) on your private page and confirm once. Dot checks the task against your approvals.
 
-**Basic reception requires the binding page to stay open.** Scheduled ChatGPT checks and an always-on device are two alternatives that require no Cloudflare account. Both need separate approval and have only been tested locally.
+**Basic reception requires the binding page to stay open.** Scheduled checks need separate approval and may consume quota. The new setup has only been tested locally.
 
 <a id="cloud"></a>
 
 <details>
 <summary><strong>How can I receive messages with the page closed?</strong></summary>
 
-Dot reuses an existing receiver first. If none is available, consider these [Cloudflare-free options](docs/background.md). Both still need live WeChat tests.
+Ask Dot to check the existing receiver first. If none exists, consider [scheduled checks](docs/background.md).
 
 | Method | Requirements |
 | --- | --- |
 | ChatGPT scheduled checks | Your account must support scheduled tasks with access to `wechat_receive`. Each run checks once at a supported interval. Tasks may consume quota. Messages wait until the next check. |
-| [Your own device](docs/connect.md#device) | A secure pipe must pass the Site service credential to the receiver process. Keep the device awake and online. Closing the process or putting the device to sleep stops reception. |
+| Existing receiver | Check its status without changing the setup or copying secrets. |
 
-An optional [Cloudflare Worker](references/deploy.md#optional-unattended-delivery) needs deployment tools, your own cloud account and separate consent. Automated setup is experimental. The Worker stores a credential with access to private Site service routes as an encrypted secret. Your account covers resource usage.
+This branch disables legacy Cloudflare setup. Cloudflare consent cannot authorize a transfer of Site credentials.
 
 Close all binding pages, ask Dot to confirm that checks continue and verify a single matching reply to a new WeChat message.
 
