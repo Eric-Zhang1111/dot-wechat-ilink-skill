@@ -4,7 +4,7 @@ Use only the owner's resources. The templates are public. Keep each deployed Sit
 
 ## Preflight
 
-Use [v1.6.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0) for stable installs and upgrades. Preserve an existing newer preview unless its owner explicitly requests a migration. Never overwrite a newer or unknown Worker. Keep the entire installation on one reviewed revision. Use Node.js 22.13+ at the repository root.
+Use [v1.7.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.7.0) for stable installs and upgrades. Preserve any newer preview and do not overwrite an unknown Worker. Keep the entire installation on one reviewed revision. Use Node.js 22.13+ at the repository root.
 
 ```sh
 node scripts/doctor.mjs
@@ -78,13 +78,21 @@ Check `wechat_status` and the saved Dot task first. Existing foreground and clou
 1. If an upgrade is requested, confirm the original owner-private project and preserve its Site identity, access policy, D1 binding, BRIDGE_KEY, subscription and any existing receiver. Save the previous source privately and review local customizations.
 2. Apply the [installation helper](#installation-helper) to the existing checkout. Review the diff. Do not run the initial migration or change unrelated resources.
 3. Run the Site build and validation, publish privately, then check `version`, binding, subscription, saved task and the available MCP tools. Verify one fresh owner message without replaying pending messages. If the upgrade fails, restore and validate the previous Worker source in the same project.
-4. Verify the selected version and tool schemas after publication. For this release expect `1.6.0`, `wechat_status.replyQueue` and `wechat_status.mergeHistory`. The helper recognizes the original v1.5.0, v1.6.0-rc.1 and v1.6.0-rc.2 Workers for an in-place upgrade. Retain the previous voice, document, media and reminder settings. Check that `memory`, `gallery` and `voiceReply` are off when upgrading from v1.3 or earlier. Check `wechat_check_output`, `wechat_notify_media`, `outputSupport=delivery-1` and the entries in `outboundFormats` allowed by the current settings (21 with all output types enabled). A working tool alone does not authorize dispatch or transfer. Check the [owner-authorized procedure](project-work.md) before activation. Check the `analysis` mode on `wechat_audio` and the `file` input on `wechat_reply_voice`. `extended`, `quote` and `typing` also start off when upgrading from v1.2.0. Leave the existing task alone unless the owner explicitly authorizes expanded handling in ChatGPT. Update only that task in place. Do not create a subscription per media type.
+4. Verify the selected version and tool schemas after publication. For this release expect `wechat_status.version=1.7.0`, `replyQueue`, `taskStats` and `memoryPolicy.mode`. The installer supports direct upgrades from unmodified v1.5.0, both v1.6.0 candidates, v1.6.0 and both v1.7 previews. No intermediate release is required. Verify `wechat_tasks` and `wechat_task_update` without registering a test job. Retain the previous voice, document, media and reminder settings. Check that `memory`, `gallery` and `voiceReply` are off when upgrading from v1.3 or earlier. Check `wechat_check_output`, `wechat_notify_media`, `outputSupport=delivery-1` and the entries in `outboundFormats` allowed by the current settings (21 with all output types enabled). A working tool alone does not authorize dispatch or transfer. Check the [owner-authorized procedure](project-work.md) before activation. Check the `analysis` mode on `wechat_audio` and the `file` input on `wechat_reply_voice`. `extended`, `quote` and `typing` also start off when upgrading from v1.2.0. Leave the existing task alone unless the owner explicitly authorizes expanded handling in ChatGPT. Update only that task in place. Do not create a subscription per media type.
 
 ## Optional features
 
 For an unbound, subscribed account, try the experimental `wechat_bind_card` in the owner's private conversation on a host supporting MCP Apps. The owner clicks to request the QR. Only the app should call `wechat_bind_begin` and `wechat_bind_scan`. The QR and nonce travel in the tool result's `_meta`. If the card is unavailable or WeChat requests a code, use the private Site to generate a new QR and complete verification. Basic reception still needs the Site page open.
 
-The owner controls **进阶功能** through the private page. On a new installation, `images`, `merge`, `voice`, `documents`, `extended`, `rich`, `quote`, `typing`, `quoteCache`, `audio`, `generated`, `gallery`, `memory` and `voiceReply` default to false. The `topics` list starts empty. Saving settings uses authenticated `POST /settings`. There is no permission change through incoming chat messages. These features work independently of the cloud receiver.
+The owner controls **进阶功能** through the private page. On a new installation, `images`, `merge`, `voice`, `documents`, `extended`, `rich`, `quote`, `typing`, `quoteCache`, `audio`, `generated`, `gallery`, `memory`, `taskCenter` and `voiceReply` default to false. The `topics` list starts empty. Saving settings uses authenticated `POST /settings`. There is no permission change through incoming chat messages. These features work independently of the cloud receiver.
+
+<a id="preview-controls"></a>
+
+### Task center and conversation memory
+
+- **Memory.** Preserve the previous `memory` setting. Without an explicit opt-in, `memoryPolicy.mode` remains `standard` (6 turns, 24 hours). The owner may select `memoryMode: "extended"` (24 turns, 7 days) under **对话与记忆**. This is independent of the document setting `extended`. Changing modes, disabling, pausing, ending the subscription or disconnecting clears memory. Each side of a turn is limited to 500 UTF-16 units and each history lookup to 12,000, newest complete pairs first for selection. Results remain in chronological order.
+- **Task center.** Under **任务与提醒**, the owner may enable `taskCenter`. Verify `taskStats.enabled`, `total`, `active` and `updatedAt`. Status contains counts and timing only. The task list requires a separate, scoped ChatGPT approval. [Task rules](project-work.md#task-center) cover reading, registration, private tracking and expiry. Authenticated `POST /tasks/clear` clears only this index. Disabling the task center also deletes it. Neither action cancels work.
+- Save the chosen settings, then let the owner approve only those permissions in the original Dot chat. Preserve any custom handler. Use the [release checks](../docs/verification.md#v17) to verify the selected behavior.
 
 ### Automatic subscription renewal
 
@@ -98,7 +106,7 @@ Use `wechat_inbox({ref})` for the authenticated event's exact pending ref. The r
 
 | Setting | Test with non-sensitive owner input |
 | --- | --- |
-| `memory` | On an exact new plain-text ref only, check `history` for up to six accepted exchanges. The owner can clear the short memory from **对话与记忆** using authenticated `POST /memory/clear`. |
+| `memory` | On an exact new plain-text ref only, check `history` under the [selected policy](#preview-controls). The owner can clear the short memory from **对话与记忆** using authenticated `POST /memory/clear`. |
 | `gallery` | Requires images and merge. Read up to three images under one ref in arrival order. |
 | `voiceReply` | Requires explicit task permission and a new DM requesting speech. Use only its generated [voice file](voice-reply.md). |
 | `images` | Read a pending image with `wechat_image({ref,index:0})`. Use up to three available indices. Incoming JPEG, PNG and supported static GIF or WebP images may be up to 12 MiB each. Set `preferThumbnail:true` to prefer the same item’s preview. A labeled thumbnail may also be available when the original is too large or unreadable. |

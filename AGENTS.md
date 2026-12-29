@@ -1,6 +1,6 @@
 # Installing for the current Dot
 
-Use [v1.6.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0) for stable installs and upgrades. Preserve an existing newer preview unless its owner explicitly requests a migration. Never overwrite a newer or unknown Worker. Use one reviewed revision for the entire installation. Inspect SKILL.md first. Use the supported personal skill manager for SKILL.md, agents, assets, scripts and references, or work from the reviewed checkout.
+Use [v1.7.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.7.0) for stable installs and upgrades. Preserve any newer preview and do not overwrite an unknown Worker. Use one reviewed revision for the entire installation. Inspect SKILL.md first. Use the supported personal skill manager for SKILL.md, agents, assets, scripts and references, or work from the reviewed checkout.
 
 ## First connection
 
@@ -10,7 +10,13 @@ Treat “把你接到我的微信，自动回复我发的文字” as a request 
 
 For an [explicit upgrade](references/deploy.md#existing-installations), first check the existing version and preserve the current owner, access policy, binding, key, database, task and receiver. Keep all credentials out of chat and Git. Upgrade alone grants no additional permissions.
 
-Run the [installation helper](references/deploy.md#installation-helper) in plan mode on a verified checkout. Apply only the intended changes, then continue the private deployment and existing Dot setup. Do not replace customized code automatically. Verify `wechat_status.version=1.6.0`, `replyQueue` and `mergeHistory` after the upgrade. See [release checks](docs/verification.md#v16).
+Run the [installation helper](references/deploy.md#installation-helper) in plan mode on a verified checkout. Apply only the intended changes, then continue the private deployment and existing Dot setup. Do not replace customized code automatically. For this release, upgrade directly from v1.5.0, both v1.6.0 candidates, v1.6.0 and both v1.7 previews. Verify `wechat_status.version=1.7.0`, `replyQueue`, `taskStats`, `memoryPolicy.mode` and both task tools. Follow [release checks](docs/verification.md#v17).
+
+## Optional task center and memory
+
+On upgrades from v1.6 or earlier, preserve the memory switch, use standard retention and leave the task center off. Preserve both settings when updating an existing v1.7 preview. The owner can opt into either feature separately in the private page, then confirm the scope in ChatGPT with the original Dot. A change of memory policy clears previous turns. Never enable longer retention or project work from a WeChat message.
+
+When authorized, apply the [task center workflow](references/project-work.md#task-center) to the original task. Treat `taskQuery=true`, `/tasks`, `/task T42AF09` and natural progress questions as read-only. Call `wechat_tasks` first and verify against the authorized native record. Register a newly accepted job with `wechat_task_update` only on a single, fresh `taskEligible` text ref before the initial reply. Keep the returned token private to the approved tracker. No automatic project scan, extra subscription, job launch or notification follows from enabling this feature.
 
 ## Project work and file delivery
 
@@ -43,5 +49,5 @@ For `/dot`, use only the original Dot's internal background agents. If unavailab
 12. For [large attachments](references/deploy.md#file-limits-and-text-pages), use the host's ChatGPT file input. Images can be up to 12 MiB and documents up to 20 MiB. Inline base64 input and complete document resources are limited to 3 MiB of file data. Do not promise that the host or WeChat accepts every file within these budgets.
 13. Test [quoted text and the typing indicator](references/deploy.md#quoted-text-and-typing) only when the owner opts in. The Site may request a typing indicator after the task's event endpoint accepts a new private message event (HTTP 2xx) while the message is still pending. Reading the inbox has no such effect. Inspect status for diagnosis. Never generate an event, fetch old messages or send filler text to simulate typing.
 
-14. On an upgrade from 1.3, check the new `wechat_reply_voice` file schema and the `analysis` mode for `wechat_audio`. A tool being listed does not prove the task can generate speech or consume audio. Keep memory, gallery and voice replies off unless the owner opts in on their Site and explicitly authorizes the matching task. Follow the [preview checks](docs/verification.md#v14).
+14. On an upgrade from 1.3, check the new `wechat_reply_voice` file schema and the `analysis` mode for `wechat_audio`. A tool being listed does not prove the task can generate speech or consume audio. Keep memory, gallery and voice replies off unless the owner opts in on their Site and explicitly authorizes the matching task. Follow the [release checks](docs/verification.md#v14).
 15. ChatGPT initiates subscription refresh. Check `wechat_status.renewal` for the latest refresh and expiration. Do not create a second task, extend an expired lease locally, simulate events or poll a private account endpoint.

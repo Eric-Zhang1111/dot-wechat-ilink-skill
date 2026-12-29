@@ -2,6 +2,17 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## [v1.7.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.7.0) · 2026-12-29
+
+### 微信任务中心与扩展连续记忆
+
+- [微信任务中心](docs/delivery.md#tasks)可按短号、状态或设备查询本人微信新派工。记录按授权更新，最多 50 条、30 天，不扫描其他项目。
+- [连续对话](docs/verification.md#v17)保留标准档，新增可选的 24 轮、7 天扩展档。切档清空旧记忆，单次返回最多 12,000 字。
+- 把任务中心和记忆档位变更放在同一个确认区，显示已保存和待保存的设置。取消不会写入，新修改会使旧确认失效。
+- 支持从 v1.5.0、v1.6.0 候选版与正式版、v1.7 两个预览版 [原地升级](README.md#upgrade)。首次启用任务中心和扩展记忆仍需本人授权。
+
+[验证范围](docs/verification.md#v17)　27 组自动化测试通过。真实微信试用中，任务登记后更新为完成，扩展记忆实际带入 7 轮问答。
+
 ## [v1.6.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.6.0) · 2026-12-29
 
 ### 连发合并、主动附件和收发记录
@@ -13,7 +24,7 @@
 
 [验证范围](docs/verification.md#v16)　24 组自动化测试通过。采用同一合并修复的 v1.7.0-preview.1 在微信实测中分别将三条和两条短句各归为一组。传输附件期间收到新消息的场景已通过模拟测试。
 
-[试用 v1.7](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0#readme)　微信任务中心和 7 天扩展记忆需要分别开启。已使用该预览版的用户无需降级。
+[试用 v1.7](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.7.0#readme)　微信任务中心和 7 天扩展记忆需要分别开启。已使用该预览版的用户无需降级。
 
 ## [v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0) · 2026-12-28
 

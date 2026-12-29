@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.6.0"><img alt="Stable v1.6.0" src="https://img.shields.io/badge/stable-v1.6.0-09855e?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.7.0"><img alt="Stable v1.7.0" src="https://img.shields.io/badge/stable-v1.7.0-09855e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
 
@@ -25,7 +25,7 @@
 Send this in a **private ChatGPT conversation with the Dot you want to connect**.
 
 ```text
-Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill to connect to my WeChat and reply to my private texts.
+Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.7.0 to connect to my WeChat and reply to my private texts.
 ```
 
 Dot checks for an existing connection, sets up your private Site if needed and subscribes to incoming messages. Approve any required prompts, open the private link and **scan with your own WeChat account**. Say “Hi” to ClawBot and check for a reply. An active binding skips the scan.
@@ -52,7 +52,7 @@ If the code or reply does not appear, ask the original Dot to [check the connect
 
 </details>
 
-**[Stable v1.6.0](docs/verification.md#v16)** · Turn on message grouping to get one answer to a burst of short texts. Keep chatting while you wait for files. Check reply progress and attachment attempts in **收发记录**.
+**[Stable v1.7.0](docs/verification.md#v17)**　Check tasks from WeChat or extend conversation memory to 24 turns over seven days. Both features are optional. Review both changes together and confirm once on your private page. Send `/tasks` for registered jobs or `/task T42AF09` with your own job ID.
 
 <a id="work"></a>
 
@@ -64,8 +64,10 @@ If the code or reply does not appear, ask the original Dot to [check the connect
 | --- | --- |
 | `/dot Compare cost, timeline and risk with three agents. Give me one recommendation.` | Only Dot's internal background agents can take the work. Dot reports actual assignments or explains why it stopped. |
 | `Ask Codex on Windows to fix the blank export in my Calendar project and run its tests.` | Start a job in the authorized project and receive a short job ID. The selected Windows or Mac computer must be connected and online. |
-| `How is A7 going?` or `Continue A7 and keep the original margins.` | Check the job or continue its thread. An approved independent tracker can send a final update. |
-| `Send the new report, ZIP and demo video from A7.` | The tracker retrieves the original files, checks size, format and SHA-256, then sends them to your own chat individually. |
+| `/tasks` or `What is still running?` | List new jobs registered through WeChat. Existing computer projects are never scanned automatically. |
+| `/task T42AF09` or `How is T42AF09 going?` | Look up the actual short ID. Progress checks are read-only. |
+| `Continue T42AF09 and keep the original margins.` | Continue the authorized thread. An approved independent tracker can send a final update. |
+| `Send the new report, ZIP and demo video from T42AF09.` | The tracker retrieves the original files, checks size, format and SHA-256, then sends them to your own chat individually. |
 
 **[21 supported output formats](docs/delivery.md#english)** include JPEG, PNG, ten document formats, restricted ZIP, MP4, MOV, WebM, MP3, M4A, WAV, OGG and FLAC. Each image can be up to **12 MiB**, each other file up to **20 MiB**. Audio and video arrive as files. Delivery needs access to the original bytes. A computer path alone is insufficient.
 
@@ -79,7 +81,8 @@ Fresh installs handle your private text messages only. Both modes support these 
 
 | Feature | What to expect |
 | --- | --- |
-| Conversation memory | Ask a follow-up after a reply. Keep up to six answered plain-text exchanges from the same chat for 24 hours, up to 500 characters per message. Clear them anytime. |
+| [Conversation memory](docs/verification.md#v17) | Standard keeps up to 6 answered plain-text exchanges for 24 hours. Extended keeps up to 24 for 7 days. Each side gets 500 characters per turn and each lookup returns up to 12,000 characters. Switching modes clears earlier turns. |
+| [Task center](docs/delivery.md#english) | Enable 微信任务中心 under 任务与提醒 and authorize your original Dot. Keep up to 50 records for 30 days. Clearing the index leaves the original jobs running. |
 | Message grouping | Group up to six parts and 3,500 characters across polls within a round. Allow up to three seconds between texts and six seconds overall. Attachments and captions share five seconds. Commands such as `/dot` and `/codex` stay separate. WeChat controls the typing indicator. |
 | [Quoted text](references/quotes.md) | Quote your own text or a Dot reply. Enable short-term matching when WeChat passes only an ID. Paste the text if no excerpt, summary or exact match is available. |
 | [Photos](docs/verification.md#images) | Up to **12 MiB** each. Read JPEG, PNG and selected static WebP or GIF files. Thumbnails are supported. Experimental image replies use JPEG or PNG. |
@@ -98,13 +101,13 @@ Each message or group gets one reply in one format. Use ChatGPT attachments for 
 
 ## Upgrade an existing installation
 
-To [upgrade in place](references/deploy.md#existing-installations) from v1.5.0 or either v1.6.0 release candidate, send this to **your original Dot**. If you already use the v1.7 preview, keep it and skip this step.
+To [upgrade in place](references/deploy.md#existing-installations) directly from v1.5.0, both v1.6.0 candidates, v1.6.0 and both v1.7 previews, send this to **your original Dot**. Existing settings and permissions stay in place.
+
+**Enable the new features** in your private Site under 进阶功能. Choose 任务与提醒 → 微信任务中心 for the task center or 对话与记忆 → 扩展 for extended memory. Select 保存设置 and review the changes before choosing 确认保存. **Changing the memory policy clears prior turns.** Check 已保存 and [verify permissions with your original Dot](docs/verification.md#v17).
 
 ```text
-Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill to upgrade my existing WeChat integration to the stable release. Keep my connection, tasks and permissions and check the result.
+Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.7.0 to upgrade my existing WeChat integration to the stable release. Keep my connection, tasks and permissions and check the result.
 ```
-
-**Optional preview** · [v1.7](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0#readme) adds a task center for registered WeChat jobs and extended memory for up to 24 exchanges over seven days. Enable each separately in your private Site and confirm permissions with your original Dot. Switching memory modes clears previous exchanges.
 
 <a id="muse"></a>
 <a id="verification"></a>
@@ -137,9 +140,7 @@ The bridge has no built-in computer access. The message task needs a separate, a
 <details>
 <summary>How do I verify delivery?</summary>
 
-Check timestamps and results in **收发记录**. Even when WeChat accepts a send, verify the reply on your phone and open any attachments. Never retry an uncertain send.
-
-[Verification coverage](docs/verification.md#v16) · A live WeChat test on v1.7.0-preview.1, which uses the same grouping fix, recorded three incoming texts as one group. This confirms grouping only. Sending a scheduled attachment after a new incoming message has only been tested in simulation.
+Check timestamps and results in **收发记录**. Even when WeChat accepts a send, verify the reply on your phone and open any attachments. Never retry an uncertain send. [Verification steps](docs/verification.md#v16) distinguish device checks from simulations.
 
 </details>
 
@@ -147,7 +148,7 @@ Check timestamps and results in **收发记录**. Even when WeChat accepts a sen
 
 The bridge handles only your new private messages to ClawBot. It has no access to other conversations, groups, contacts or Moments. Events carry a message reference. The Site encrypts credentials and pending content at rest. Successfully answered messages leave the pending queue. Unanswered messages expire after 24 hours.
 
-Memory and quote matching have separate permissions. The quote index holds up to 32 new text excerpts of 500 characters each for 24 hours. Pausing clears both caches. Keep the Site, QR codes, verification codes and tokens private.
+Memory, quote matching and the task center have separate permissions. The quote index holds up to 32 new text excerpts of 500 characters each for 24 hours. Pausing clears memory and quote matching. Clear task records separately under 任务与提醒. Keep the Site, QR codes, verification codes and tokens private.
 
 [Security](SECURITY.md) · [Disconnect](docs/verification.md#disconnect) · [Deployment guide](references/deploy.md) · [Report an issue](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
 
@@ -157,7 +158,7 @@ Memory and quote matching have separate permissions. The quote index holds up to
 Use Node.js 22.13 or newer. No WeChat sign-in required.
 
 ```bash
-git clone --branch v1.6.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch v1.7.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/doctor.mjs
 node scripts/test.mjs
