@@ -18,45 +18,41 @@
   <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#basic">Get started</a> · <a href="#cloud">Cloud receiver</a> · <a href="#features">Features</a> · <a href="#work">Project tasks</a> · <a href="#upgrade">Upgrade</a> · <a href="docs/verification.md">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-**[Stable v1.6.0](docs/verification.md#v16)** · Turn on message grouping to get one answer to a burst of short texts. Keep chatting while you wait for files. Check reply progress and attachment attempts in **收发记录**.
-
 <a id="basic"></a>
 
-## Install with one prompt
+## Ask Dot, then scan
 
-You need **ClawBot** in WeChat and access to **Dot, private Sites, plugins and MCP Events** in ChatGPT. Paste either prompt into a private conversation with the **Dot you want to connect**. Both include the message subscription.
-
-### Basic setup · Keep the page open
-
-Try the integration without another cloud account. If the page closes or your device sleeps, ask Dot to check for messages manually.
+Send this in a **private ChatGPT conversation with the Dot you want to connect**.
 
 ```text
-Install dot-wechat-ilink-skill v1.6.0 and reply to my private WeChat texts.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0
-Pin one commit and read its AGENTS.md and SKILL.md. Deploy or reuse my private Site and subscribe to messages.
-Give me the private QR sign-in link if unbound. Ask me when authorization is needed.
+Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill to connect to my WeChat and reply to my private texts.
 ```
+
+Dot checks for an existing connection, sets up your private Site if needed and subscribes to incoming messages. Approve any required prompts, open the private link and **scan with your own WeChat account**. Say “Hi” to ClawBot and check for a reply. An active binding skips the scan.
+
+**Keep the page open for basic reception.** An existing cloud receiver stays in place. Text chat requires no memory settings, project permissions or computer access.
 
 <a id="cloud"></a>
 
-### Cloud receiver · Keep chatting with the page closed
+<details>
+<summary><strong>Want replies with the page closed?</strong></summary>
 
-For everyday use. Dot needs deployment tools and you need your own **Cloudflare** account. This prompt also works if you already use basic setup.
+Tell the same Dot “Set up cloud reception so I can close the page.” You can also add this to the first message.
 
-```text
-Install dot-wechat-ilink-skill v1.6.0 for private replies with the page closed.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0
-Pin one commit and follow the advanced setup in its AGENTS.md and SKILL.md for my private Site and Cloudflare receiver.
-Reuse my connection and task. Ask me for authorization or sign-in as needed, then verify background reception and a reply.
-```
+[Automated cloud setup](references/deploy.md#optional-unattended-delivery) is experimental. Creating a receiver requires deployment tools, your own Cloudflare account and separate approval to store the Site service credential as an encrypted Worker secret. This grants access to private Site service routes. Cloudflare usage and ChatGPT quotas apply to your accounts. Close the binding pages, ask Dot to [verify background reception](docs/verification.md#background) and try a message.
 
-[Automated cloud setup](references/deploy.md#optional-unattended-delivery) is experimental. Confirm your account and separately approve storing the Site service credential as an encrypted Worker secret. This credential grants access to private Site service routes. Cloudflare usage and ChatGPT quotas apply to your own accounts.
+</details>
 
-### Link and test
+<details>
+<summary>Requirements and troubleshooting</summary>
 
-1. Approve the plugin when prompted. Open the private page from Dot, scan with WeChat and confirm. Some clients also support an experimental in-chat QR card. Skip sign-in if already linked.
-2. Look for **微信已绑定** (linked) and **已订阅** (subscribed). Keep the page open in basic mode. In cloud mode, close all binding pages and wait for Dot to [verify background checks](docs/verification.md#background).
-3. Send “Reply only with blueberry 739” to ClawBot. Look for exactly one “blueberry 739” in that chat. If nothing arrives, [check the subscription and receiver](docs/verification.md#subscription). Avoid duplicate tasks.
+You need ClawBot in WeChat and access to Dot, private Sites, plugins and MCP Events in ChatGPT. Basic setup requires no other cloud account. Once subscribed, the private page automatically requests a QR code for a new binding. Some clients support an experimental in-chat QR card. The card alone cannot keep checking for messages.
+
+If the code or reply does not appear, ask the original Dot to [check the connection](docs/verification.md#subscription) before scanning again. Keep QR images and verification codes out of chat.
+
+</details>
+
+**[Stable v1.6.0](docs/verification.md#v16)** · Turn on message grouping to get one answer to a burst of short texts. Keep chatting while you wait for files. Check reply progress and attachment attempts in **收发记录**.
 
 <a id="work"></a>
 
@@ -105,12 +101,7 @@ Each message or group gets one reply in one format. Use ChatGPT attachments for 
 To [upgrade in place](references/deploy.md#existing-installations) from v1.5.0 or either v1.6.0 release candidate, send this to **your original Dot**. If you already use the v1.7 preview, keep it and skip this step.
 
 ```text
-Upgrade my integration and private Site to stable v1.6.0 in place.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0
-Pin one commit and read its AGENTS.md and SKILL.md.
-Keep the binding, key, database, subscription, reminders, receiver and grants.
-Check wechat_status.version=1.6.0, replyQueue, mergeHistory, outputSupport=delivery-1 and my enabled formats. Link my settings page.
-Do not create duplicate tasks or replay old messages.
+Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill to upgrade my existing WeChat integration to the stable release. Keep my connection, tasks and permissions and check the result.
 ```
 
 **Optional preview** · [v1.7](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0#readme) adds a task center for registered WeChat jobs and extended memory for up to 24 exchanges over seven days. Enable each separately in your private Site and confirm permissions with your original Dot. Switching memory modes clears previous exchanges.

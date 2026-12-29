@@ -9,6 +9,12 @@ Use the existing Dot. No replacement model, ChatGPT session cookie, or model API
 
 **使用范围**　只处理本人发给 ClawBot 的私聊。连续对话记忆、多图合并和语音文件回复默认关闭。保留已有的语音转写、文档和附件提醒设置。升级时复用原订阅。仅在本人明确要求并授权时，原地扩展旧任务的处理范围。不要为新增消息类型另建订阅。
 
+## First connection
+
+- **Start with the user's goal.** For “把你接到我的微信，自动回复我发的文字” or the English equivalent, use [basic setup](#choose-the-requested-mode) and [reuse the existing connection](#reuse-first). Check the original Dot, binding, receiver and subscription. Handle the setup steps yourself. Do not ask the owner to choose a version, run commands, send a separate subscription prompt or configure optional features. Respect manual-only requests and pauses.
+- **Ask only for the next necessary action.** Finish the subscription checks first. For a new basic connection, give one owner-private link to the page that displays the QR and receives messages. Example wording in Chinese is “打开微信绑定页，用微信扫码确认。先保持页面打开，给 ClawBot 发句你好。” Link the words 微信绑定页 to the verified private Site root. Offer the in-chat card only when appropriate. Never send a raw code. If blocked, name the missing permission or capability and resume from that step after approval.
+- **Reuse a working binding.** If already linked, skip QR. Leave an existing cloud receiver in place. Check the actual mode before saying the page can close. A normal first text exchange can serve as verification. No fixed phrase, second setup command or test notification is required. Report the connection, subscription and actual reply separately if any step remains unverified.
+
 ## 本人微信派工与交付
 
 When the owner requests project work, direct delegation to Dot subagents, ongoing progress, or delivery of task outputs to their own WeChat, load [微信派工与交付](references/project-work.md). This optional procedure is for the original Dot. The saved owner request in ChatGPT defines the scope. Installing this workflow alone grants no permissions. Keep ordinary conversation and independent scheduled reminders intact. Do not create another inbound subscription.
