@@ -20,7 +20,7 @@ const redirect_uri='https://chatgpt.com/connector_platform_oauth_redirect';
 const sub={name:'wechat.message.received',arguments:{},delivery:{mode:'webhook',url:callback,secret:'whsec_'+signing.toString('base64')}};
 const msg={message_id:'101',message_type:1,context_token:'fixture-context',from_user_id:'owner',
  to_user_id:'bot',item_list:[{type:1,text_item:{text:'fixture-message'}}]};
-let polls=0,sends=0,events=[],violation,soaking=false;
+let polls=0,sends=0,events=[],violation,soaking=false,media;
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const outboundService=async req=>{
  try{
@@ -32,10 +32,15 @@ const outboundService=async req=>{
    assert.equal(h.get('webhook-signature'),'v1,'+sig);
    if(body.challenge)return Response.json({challenge:body.challenge});
    assert.deepEqual(body.data,{ref:body.eventId});assert.ok(!data.includes('fixture-message'));
+   if(media)media.inspectEvent(data);
    events.push(body.data.ref);return Response.json({});
   }
   if(url==='https://chatgpt.com/oauth/client.json')return Response.json({client_id:url,client_name:'ChatGPT',
     redirect_uris:[redirect_uri],token_endpoint_auth_method:'none'});
+  if(media){
+   const fixture=await media.respond(req);
+   if(fixture)return fixture;
+  }
   assert.equal(new URL(url).origin,'https://ilinkai.weixin.qq.com');
   if(url.includes('get_bot_qrcode'))return Response.json({qrcode:'test-only',qrcode_img_content:'https://weixin.qq.com/demo'});
   if(url.includes('get_qrcode_status'))return Response.json({status:'confirmed',bot_token:'fixture-bot-token',ilink_user_id:'owner',ilink_bot_id:'bot'});
@@ -52,9 +57,11 @@ const outboundService=async req=>{
   throw Error('unexpected network request');
  }catch(e){violation=e;throw e}
 };
-const mf=new Miniflare(convertV4MiniflareOptions({modules:true,script:packed,compatibilityDate:config.compatibility_date,
+const previous=process.argv.find(a=>a.startsWith('--upgrade-from='))?.slice('--upgrade-from='.length);
+const options=script=>convertV4MiniflareOptions({modules:true,script,compatibilityDate:config.compatibility_date,
  compatibilityFlags:config.compatibility_flags,d1Databases:['DB'],bindings:{OWNER_KEY:key},outboundService,
- verbose:false}));
+ verbose:false});
+const mf=new Miniflare(options(previous?readFileSync(previous,'utf8'):packed));
 const req=(path,init)=>mf.dispatchFetch(origin+path,{...init,redirect:'manual'});
 const post=(data,headers={})=>({method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)});
 const form=(data,headers={})=>({method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',...headers},body:new URLSearchParams(data).toString()});
@@ -66,7 +73,7 @@ const tick=async(full=false)=>{
  if(violation)throw violation;
  assert.equal(result.outcome,'ok');
 };
-async function signIn(client_id,scope){
+async function signIn(client_id,scope,withMedia=false){
  const code_verifier=randomBytes(48).toString('base64url');
  const code_challenge=createHash('sha256').update(code_verifier).digest('base64url');
  const args={client_id,redirect_uri,resource,response_type:'code',state:'local-test',code_challenge,code_challenge_method:'S256',...(scope?{scope}:{})};
@@ -74,12 +81,22 @@ async function signIn(client_id,scope){
  assert.equal((await visit({code_challenge_method:'plain'})).status,400);
  const extract=async r=>{
   const text=await r.text();assert.ok(!text.includes(key));
-  return {handle:text.match(/name="handle" value="([^"]+)"/)[1],Cookie:r.headers.get('set-cookie').split(';')[0]};
+  const revision=text.match(/name="mediaRevision" value="([^"]+)"/)?.[1];
+  if(withMedia==='first'){assert.equal(revision,undefined);assert.match(text,/开启多媒体（可选）/)}
+  else if(withMedia){assert.ok(revision);assert.match(text,/name="media"/)}
+  else assert.equal(revision,undefined);
+  return {handle:text.match(/name="handle" value="([^"]+)"/)[1],Cookie:r.headers.get('set-cookie').split(';')[0],
+   ...(revision?{mediaRevision:revision}:{}),...(withMedia?{media:'yes'}:{})};
  };
- const approve=({handle,Cookie},secret=key,action='approve')=>req('/authorize',form({handle,key:secret,action},{Cookie,Origin:origin}));
+ const approve=({Cookie,...formFields},secret=key,action='approve')=>req('/authorize',form({...formFields,key:secret,action},{Cookie,Origin:origin}));
  const page=await visit();assert.equal(page.status,200,'authorize');
  assert.equal(page.headers.get('referrer-policy'),'strict-origin');
  const start=await extract(page);
+ if(withMedia===true){
+  const unchecked={...start};delete unchecked.media;
+  assert.equal((await approve(unchecked)).status,400);
+  assert.equal((await approve({...start,mediaRevision:'outdated'})).status,400);
+ }
  assert.equal((await approve({...start,Cookie:''})).status,400);
  const incorrect=await approve(start,'incorrect');
  assert.equal(incorrect.status,403);
@@ -132,6 +149,15 @@ try{
  assert.equal((await tool('wechat_bind_scan',{nonce:qr._meta.nonce}))._meta.status,'confirmed');
  assert.equal((await result('wechat_status')).subscriptionAuthorized,true);
  console.log('OK: subscription challenge, in-chat QR card, binding and owner status');
+ if(previous){
+  assert.equal((await result('wechat_status')).version,'2.0.0-alpha.2');
+  await mf.setOptions(options(packed));
+  const updated=await result('wechat_status');
+  assert.equal(updated.version,'2.0.0-alpha.3');
+  assert.ok(updated.bound&&updated.subscriptionAuthorized&&!updated.media&&!updated.mediaAuthorized);
+  assert.equal((await rpc('tools/list')).tools.length,6);
+  console.log('OK: alpha.2 to alpha.3 in-place upgrade with same D1, login, OAuth token and text subscription');
+ }
  // No page reads or manual intake from now until both cron events have fired.
  if(process.argv.includes('--long')){
   const start=Date.now();
@@ -190,4 +216,44 @@ try{
  assert.equal((await call('events/unsubscribe',moved)).status,409);
  if(violation)throw violation;
  console.log('OK: revoked stream replaced, no second scan or replay, live stream protected');
+ if(process.argv.includes('--media')){
+  // Isolate rate-limit windows for independent synthetic installations.
+  await db.prepare('UPDATE wx_limit SET minute=minute-1').run();
+  // Exercise the same deployed Worker, issuer and D1 store with a fresh owner login.
+  const {mediaHarness}=await import('./cloud-media-fixtures.mjs');
+  assert.equal((await manage('disconnect')).status,200);
+  const fresh=await register(redirect_uri);assert.equal(fresh.status,201);
+  const client=await fresh.json();
+  media=mediaHarness(msg);
+  const connect=async withMedia=>{
+   const grant=await signIn(client.client_id,undefined,withMedia);
+   const tokens=await asJSON(await req('/token',form({client_id:client.client_id,
+    grant_type:'refresh_token',refresh_token:grant.refresh_token,resource})));
+   access=tokens.access_token;
+  };
+  try{
+   await media.run({connect,manage,events,sub,call,rpc,tool,result,tick,db});
+   // A new installation can select media before connecting or scanning.
+   assert.equal((await manage('disconnect')).status,200);
+   // Simulate a fresh minute after dozens of deliberately invalid sign-ins.
+   await db.prepare('UPDATE wx_limit SET minute=minute-1').run();
+   const first=await signIn('https://chatgpt.com/oauth/client.json',undefined,'first');
+   access=first.access_token;
+   assert.equal((await rpc('tools/list')).tools.length,13);
+   assert.ok((await rpc('events/subscribe',sub)).id);
+   const before=await result('wechat_status');
+   assert.ok(!before.bound&&before.mediaAuthorized);
+   const start=await tool('wechat_bind_begin');
+   assert.equal((await tool('wechat_bind_scan',{nonce:start._meta.nonce}))._meta.status,'confirmed');
+   assert.ok((await result('wechat_status')).mediaAuthorized);
+   assert.equal((await manage('pause')).status,200);
+   assert.equal((await manage('media',{enabled:false})).status,200);
+   assert.equal((await manage('media',{enabled:true})).status,200);
+   const restricted=await result('wechat_status');
+   assert.ok(restricted.bound&&restricted.paused&&restricted.media&&!restricted.mediaConsent&&!restricted.mediaAuthorized);
+   assert.equal((await rpc('tools/list')).tools.length,6);
+   console.log('OK: first install with media, paused opt-out and stale media grant rejection');
+  }
+  finally{if(violation)throw violation}
+ }
 }finally{await mf.dispose()}

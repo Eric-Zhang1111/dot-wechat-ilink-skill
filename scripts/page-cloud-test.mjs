@@ -11,13 +11,13 @@ const src=html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1];
 const origin='https://sample.example',secret='synthetic-password-manager-key';
 const nonce='qr-session';
 const img='data:image/svg+xml;base64,ZmFrZQ==';
-const state={bound:false,subscribed:true,paused:false,error:null,timer:0,checkedAt:1000000};
+const state={bound:false,subscribed:true,paused:false,error:null,timer:0,checkedAt:1000000,media:false,mediaAuthorized:false};
 function browser(protocol='https:'){
   const el={},timers=new Map(),seen=[],queue=[],copied=[],events={};
   let index=0;
   for(const m of html.matchAll(/<[^>]* id="([^"]+)"[^>]*>/g)){
     assert.ok(!el[m[1]]);
-    el[m[1]]={hidden:m[0].includes(' hidden'),value:'',textContent:'',select(){},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
+    el[m[1]]={hidden:m[0].includes(' hidden'),value:'',textContent:'',select(){},focus(){this.focused=true},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
   }
   const context={
     location:{origin,protocol,search:'?ignored',hash:'#sensitive'},
@@ -119,4 +119,82 @@ function browser(protocol='https:'){
   assert.equal(b.el.qr.src,undefined);
   b.calls('status','begin');
 }
+{
+  // Enable before first authorization. No credential, browser state or QR is
+  // included in the instructions. Respond only on one granted message ref.
+  const b=browser();
+  assert.ok(b.el.mediaOptions.hidden);
+  b.click('preferences');assert.ok(b.el.owner.open&&b.el.password.focused);
+  await b.click('toggleMedia');await b.click('copyMedia');
+  b.calls();assert.equal(b.copied.length,0);
+  const initial={...state,subscribed:false};
+  b.enqueue(initial);await b.login();
+  assert.equal(b.el.mediaOptions.hidden,false);
+  assert.ok(b.el.copyMedia.hidden);
+  b.click('preferences');assert.ok(b.el.toggleMedia.focused);
+  b.enqueue({...initial,media:true});await b.click('toggleMedia');
+  assert.deepEqual(JSON.parse(b.seen.at(-1).opts.body),{key:secret,enabled:true});
+  assert.match(b.el.mediaState.textContent,/待核对/);
+  assert.match(b.el.mediaHelp.textContent,/重新授权/);
+  assert.equal(b.el.copyMedia.hidden,false);
+  await b.click('copyMedia');
+  const prompt=b.copied[0];
+  for(const name of ['mediaConsent','mediaAuthorized','subscriptionAuthorized','wechat_inbox','wechat_image','wechat_document','wechat_audio',
+   'wechat_reply_voice','wechat_reply_document','wechat_reply_image','wechat_reply_generated_image','最多回复一次','不查历史','不执行附件','原地更新',origin+'/mcp'])
+    assert.ok(prompt.includes(name),name);
+  assert.doesNotMatch(prompt,/wechat_receive|wechat_notify|wechat_tasks|OWNER_KEY|ignored|sensitive/);
+  await b.click('copyPrompt');
+  assert.match(b.copied[1],/未开启多媒体时，只处理文字/);
+  b.context.navigator.clipboard=undefined;
+  await b.click('copyMedia');
+  assert.equal(b.el.mediaManual.value,prompt);
+  assert.equal(b.el.mediaManual.hidden,false);
+  b.enqueue({...state,bound:true,media:true,mediaAuthorized:true});await b.click('refresh');
+  assert.equal(b.el.mediaState.textContent,'已授权');
+  assert.match(b.el.mediaHelp.textContent,/更新原任务/);
+  assert.ok(b.el.start.hidden);
+  assert.ok(b.el.mediaManual.hidden);
+  b.enqueue({...state,bound:true});await b.click('toggleMedia');
+  assert.deepEqual(JSON.parse(b.seen.at(-1).opts.body),{key:secret,enabled:false});
+  assert.equal(b.el.mediaState.textContent,'已关闭');
+  assert.ok(b.el.copyMedia.hidden);
+  await b.click('copyMedia');assert.equal(b.el.mediaManual.value,'');
+  b.calls('status','media','status','media');
+}
+{
+  // No simultaneous mutations, stale authorization or visible prompts after lock.
+  const b=browser();let resolve;
+  const upgraded={...state,bound:true,media:true};
+  b.enqueue({...state,bound:true});await b.login();
+  b.enqueue(()=>new Promise(r=>{resolve=r}));
+  const waiting=b.click('toggleMedia');
+  assert.ok(b.el.toggleMedia.disabled);
+  await b.click('toggleMedia');await b.click('copyMedia');
+  b.click('lock');
+  resolve(Response.json(upgraded));await waiting;
+  assert.ok(b.el.mediaOptions.hidden);
+  b.enqueue(upgraded);await b.login();
+  assert.match(b.el.mediaHelp.textContent,/刷新原插件/);
+  assert.match(b.el.mediaState.textContent,/待核对/);
+  b.context.navigator.clipboard=undefined;
+  await b.click('copyMedia');assert.ok(b.el.mediaManual.value.length);
+  await b.fire(300000);
+  assert.ok(b.el.mediaOptions.hidden&&b.el.mediaManual.hidden);
+  assert.equal(b.el.mediaManual.value,'');
+  b.calls('status','media','status');
+}
+{
+  const b=browser();
+  b.enqueue(state);await b.login();
+  b.enqueue({img,nonce});await b.click('start');
+  await b.click('toggleMedia');b.calls('status','begin');
+  b.click('cancel');
+  b.enqueue({...state,media:false});await b.click('toggleMedia');
+  assert.ok(b.el.session.hidden);
+  b.enqueue(state);await b.login();
+  b.enqueue({error:'unavailable'},503);await b.click('toggleMedia');
+  assert.ok(b.el.session.hidden);
+  b.calls('status','begin','media','status','media');
+}
 console.log('OK: cloud page, copy prompts, owner-only QR, verification, pause, resume, disconnect and stale responses');
+console.log('OK: media opt-in, authorization indicators, task update prompt, opt-out and locked state');

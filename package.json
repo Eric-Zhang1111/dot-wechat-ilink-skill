@@ -1,11 +1,11 @@
 {
   "name": "dot-wechat-cloud",
-  "version": "2.0.0-alpha.2",
+  "version": "2.0.0-alpha.3",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/cloud-build.mjs",
-    "test": "node scripts/cloud-test.mjs",
+    "test": "node scripts/cloud-test.mjs --media",
     "deploy": "wrangler deploy"
   },
   "dependencies": {"@cloudflare/workers-oauth-provider": "1.5.0"},

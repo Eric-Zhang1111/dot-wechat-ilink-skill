@@ -28,7 +28,7 @@ function registration({clientMetadata:m}){
     return {code:'invalid_redirect_uri',description:'Use the exact ChatGPT callback for this connector.'};
 }
 function fullConsent(r,origin){
-  // Only the complete personal text bridge is available. If the client
+  // Media additionally requires a per-installation, per-grant approval. If the client
   // omitted scopes, the owner must still approve every action in the UI.
   const scope=r.scope.filter(s=>s!=='offline_access');
   return r.responseType==='code' && r.issuer===origin && r.resource===origin+'/mcp' &&
@@ -71,14 +71,19 @@ button{cursor:pointer;border:0;color:white;background:#087657;font-weight:600}bu
 p,small,button+button{color:#adbbb4}b{color:#7ae1ab}ul{background:#153f2a}input{background:#111815;border-color:#52665c;color:#e8f3ed}}
 </style></head><body><main><b>Dot 微信助手</b>${body}</main></body></html>`,{status,headers});
 }
-function consent({handle,headers},retry=false){
+function consent({handle,headers},retry=false,revision='',optional=false){
+  if(revision&&!/^[a-f0-9-]{36}$/.test(revision))throw Error('Invalid settings');
   if(!/^[a-zA-Z0-9_-]{43}$/.test(handle))throw Error('Invalid consent form');
   return page(`<h1>允许 ChatGPT 连接你的微信助手？</h1>
 <p>请确认你刚在自己的 ChatGPT 中发起了这次连接。授权后将返回 chatgpt.com。</p>
-<ul><li>显示绑定卡片，由你扫码确认</li><li>订阅你发给 ClawBot 的新私聊</li><li>读取对应消息，回复一次文字</li></ul>
+<ul><li>显示绑定卡片，由你扫码确认</li><li>订阅你发给 ClawBot 的新私聊</li><li>按事件读取本人私聊，向原消息回复一次</li></ul>
 <p>这项授权允许后台查收和自动续期，不会开放其他好友或群聊记录。</p>
 <form action="/authorize" method="post">
 <input type="hidden" name="handle" value="${handle}">
+${revision?`<input type="hidden" name="mediaRevision" value="${revision}">
+`:''}
+${revision||optional?`<label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:14px"><input type="checkbox" name="media" value="yes" ${revision?'required':''} style="width:20px;height:20px;min-height:0;flex:none">
+<span><strong>开启多媒体${optional?'（可选）':''}</strong><br>允许 ChatGPT 读取授权后新发的图片、语音转写、可用原声和文档，按要求回复图片、音频或文档。${optional?'不勾选时只收发文字。':'只想聊文字时请先在管理页关闭多媒体。'}</span></label>`:'<p>本次仅授权文字收发。</p>'}
 <label for="owner">微信助手管理密钥</label>
 <input type="password" id="owner" name="key" minlength="24" maxlength="128" autocomplete="current-password" required>
 <small>${retry?'管理密钥不匹配，请检查后重试。':'请先核对地址，再填写部署时设置的 OWNER_KEY。请勿输入微信、Cloudflare 或 ChatGPT 的登录密码。'}</small>
@@ -103,7 +108,7 @@ async function authorize(req,env,origin){
        !allowedPair(p.get('client_id'),p.get('redirect_uri')))return invalid();
     const r=await api.parseAuthRequest(req);
     if(!fullConsent(r,origin))return invalid();
-    return consent(await api.beginConsent(r));
+    return consent(await api.beginConsent(r),false,env.mediaRevision,!!env.chooseMedia);
   }
   if(req.method!=='POST'||url.search||req.headers.get('Origin')!==origin||
      !/^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(req.headers.get('Content-Type')||'')||
@@ -122,23 +127,28 @@ async function authorize(req,env,origin){
   raw+=decoder.decode();
   const form=new URLSearchParams(raw),handle=form.get('handle'),action=form.get('action');
   if(!/^[a-zA-Z0-9_-]{43}$/.test(handle||'')||
-     [...form.keys()].some(k=>!['key','handle','action'].includes(k)||form.getAll(k).length!==1))return invalid();
+     [...form.keys()].some(k=>!['key','handle','action','media','mediaRevision'].includes(k)||form.getAll(k).length!==1))return invalid();
   if(action==='deny'){
     const denied=await api.denyConsent(req,handle);
     if(!fullConsent(denied.request,origin))return invalid();
     return redirect(denied.headers,denied.redirectTo);
   }
   if(action!=='approve')return invalid();
+  // Never promote a pending text-only form across a settings change.
+  let revision=env.mediaRevision||'';
+  if(revision ? form.get('mediaRevision')!==revision||form.get('media')!=='yes'
+              : form.has('mediaRevision')||(form.has('media')&&(!env.chooseMedia||form.get('media')!=='yes')))return invalid();
   // Check the one-use browser-bound form before checking the owner key.
   const {request,headers}=await api.approveConsent(req,handle);
   if(!fullConsent(request,origin))return invalid();
   if(!await ownerMatches(env.OWNER_KEY,form.get('key'))){
     const retry=await api.beginConsent(request);
     retry.headers.append('Set-Cookie',headers.get('Set-Cookie'));
-    return consent(retry,true);
+    return consent(retry,true,revision,!!env.chooseMedia);
   }
+  if(!revision&&form.get('media')==='yes')revision=await env.chooseMedia();
   const {redirectTo}=await api.completeAuthorization({
-    request,userId:env.RECEIVER_OWNER,metadata:{},props:{epoch:env.GRANT_EPOCH},
+    request,userId:env.RECEIVER_OWNER,metadata:{mediaRevision:revision},props:{epoch:env.GRANT_EPOCH,mediaRevision:revision},
     scope:request.scope.includes('offline_access')?supported.slice():OWNER_SCOPES.slice(),
     revokeExistingGrants:true
   });

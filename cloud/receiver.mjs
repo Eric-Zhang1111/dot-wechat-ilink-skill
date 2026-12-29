@@ -11,8 +11,9 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Workers Free has separate external and internal request limits.
 // https://developers.cloudflare.com/workers/platform/limits/
-// The text path uses <=7 iLink reads (including merge) + <=5 deliveries per
-// round. Four rounds fit 48 external requests. Keep typing to two rounds since
+// Each round uses one iLink read, up to seven follow-ups with merge, and
+// up to five deliveries. Three merged rounds fit 39 external requests.
+// Keep typing to two rounds since
 // each delivery may require two extra calls. D1 retries are bounded by change().
 // This is a ceiling, not a CPU or latency guarantee.
 export async function runWindow(event, env, poll, {now = Date.now, sleep = pause} = {}) {
@@ -45,6 +46,7 @@ export async function runWindow(event, env, poll, {now = Date.now, sleep = pause
         if (s.bound !== true || s.paused !== false || s.subscribed !== true ||
             !s.timer || s.timerSource !== 'worker' || s.schedule) return;
         rounds++;
+        if (s.merge) maxRounds = Math.min(maxRounds, 3);
         if (s.typing) maxRounds = 2;
         if (rounds >= maxRounds) return;
         // Reopen promptly after messages or a normal long poll. Spread

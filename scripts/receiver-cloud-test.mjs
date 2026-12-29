@@ -50,6 +50,7 @@ assert.deepEqual(await run(i=>({duration:i===0?1_000:39_000, received:i===0})),
   {starts:[0,2_000,42_000],end:81_000});
 assert.deepEqual((await run(()=>({}))).starts, [0,15_000,30_000,45_000]);
 assert.deepEqual((await run(()=>({received:true}))).starts,[0,1_000,2_000,3_000]);
+assert.deepEqual((await run(()=>({received:true,result:{merge:true}}))).starts,[0,1_000,2_000]);
 assert.deepEqual((await run(()=>({received:true,result:{typing:true}}))).starts,[0,1_000]);
 assert.deepEqual((await run(()=>({}),{oversleep:59_999})).starts,[0]);
 assert.deepEqual((await run(()=>({duration:1_000}),{due:-59_001})).starts,[0]);
