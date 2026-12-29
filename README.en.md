@@ -41,6 +41,8 @@ Tell the same Dot “Set up cloud reception so I can close the page.” You can 
 
 [Automated cloud setup](references/deploy.md#optional-unattended-delivery) is experimental. Creating a receiver requires deployment tools, your own Cloudflare account and separate approval to store the Site service credential as an encrypted Worker secret. This grants access to private Site service routes. Cloudflare usage and ChatGPT quotas apply to your accounts. Close the binding pages, ask Dot to [verify background reception](docs/verification.md#background) and try a message.
 
+**Prefer to skip Cloudflare signup?** The [v1.8 preview](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.8.0#cloud) is testing scheduled checks through ChatGPT and polling from your own always-on computer. Scheduled checks can be delayed. Both options require separate approval. Keep any working cloud receiver in place.
+
 </details>
 
 <details>

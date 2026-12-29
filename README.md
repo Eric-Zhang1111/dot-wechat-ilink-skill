@@ -41,6 +41,8 @@ Dot 会检查已有连接，按需部署私有站点并订阅来信。按提示�
 
 [自动部署](references/deploy.md#optional-unattended-delivery)为实验功能。新建收信器需要 Dot 能运行部署命令、你自己的 Cloudflare 账号和单独授权。站点服务凭据将作为加密 Secret 存入你的 Worker，可调用私有站点服务接口。云资源和 ChatGPT 用量计入各自账号。关页后请让 Dot [检查后台收信](docs/verification.md#background)，再发一句微信验证。
 
+**不想注册 Cloudflare？** [v1.8 预览版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/preview/v1.8.0/docs/background.md)正在测试两种方式。ChatGPT 定时查收有延迟，电脑查收需要设备常开。两种方式都需单独授权。已有云端收信器建议继续沿用。
+
 </details>
 
 <details>
@@ -52,7 +54,7 @@ Dot 会检查已有连接，按需部署私有站点并订阅来信。按提示�
 
 </details>
 
-**[v1.7.0 正式版](docs/verification.md#v17)**　用微信查任务进度，或把连续对话记忆扩展到 24 轮、7 天。两项均需单独开启。在同一页核对两项变更，一次确认保存。 在微信发 `/tasks` 查看已登记的任务，或用 `/task T42AF09` 查询指定任务。请换成自己的短号。
+**[v1.7.0 正式版](docs/verification.md#v17)**　用微信查任务进度，或把连续对话记忆扩展到 24 轮、7 天。两项均需单独开启。在同一页核对两项变更，一次确认保存。在微信发 `/tasks` 查看已登记的任务，或用 `/task T42AF09` 查询指定任务。请换成自己的短号。
 
 <a id="work"></a>
 
