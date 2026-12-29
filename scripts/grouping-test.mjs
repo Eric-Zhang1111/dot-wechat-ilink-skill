@@ -28,8 +28,9 @@ async function fixture(t){
   }}};
   let clock=1800000000000, cursor=0;
   const queue=[],refs=[],downloads=[],sent=[],polls=[];
-  let delay=0;
+  let delay=0,scheduled;
   t.mock.method(Date,'now',()=>clock);
+  t.mock.method(globalThis,'setTimeout',(fn,ms)=>{clock+=ms;queueMicrotask(fn)});
   t.mock.method(globalThis,'fetch',async(raw,init)=>{
     const url=new URL(raw),body=JSON.parse(init.body||'{}');
     if(raw===callback){
@@ -46,9 +47,13 @@ async function fixture(t){
       case '/ilink/bot/getupdates':{
         polls.push(body.get_updates_buf);
         clock+=delay;
+        if(scheduled&&scheduled[0]?.create_time_ms<=clock)
+          return Response.json({msgs:[scheduled.shift()],get_updates_buf:'cursor-'+(++cursor)});
         // An explicit [] advances the cursor. Exhausting the fixture does not.
         if(!queue.length)return Response.json({msgs:[],get_updates_buf:body.get_updates_buf});
-        return Response.json({msgs:queue.shift(),get_updates_buf:'cursor-'+(++cursor)})
+        const page=queue.shift();
+        if(page.same)return Response.json({msgs:page.same,get_updates_buf:body.get_updates_buf});
+        return Response.json({msgs:page,get_updates_buf:'cursor-'+(++cursor)})
       }
       case '/ilink/bot/sendmessage':sent.push(body.msg.context_token);return Response.json({ret:0});
       default:throw Error('Unknown mock request')
@@ -91,7 +96,7 @@ async function fixture(t){
   const settings=await post('/settings',{images:true,merge:true,gallery:true,memory:true,topics:[]});
   assert.ok(settings.gallery&&settings.memory);
   clock+=30000;
-  return {poll,read,reply,downloads,sent,polls,delayEach:ms=>{delay=ms},advance:ms=>{clock+=ms},image:(ref,index)=>tool('wechat_image',{ref,index})}
+  return {poll,read,reply,downloads,sent,polls,status:()=>post('/state'),schedule:msgs=>{scheduled=msgs},delayEach:ms=>{delay=ms},advance:ms=>{clock+=ms},image:(ref,index)=>tool('wechat_image',{ref,index})}
 }
 
 test('six short texts across six cursors share one event and the final reply context',async t=>{
@@ -105,13 +110,50 @@ test('six short texts across six cursors share one event and the final reply con
   assert.equal((await poll())[0].body,'seventh')
 });
 
-test('text follow-ups share the original two-second budget, with gallery enabled',async t=>{
+test('a pause between short messages extends collection only within the hard budget',async t=>{
   const {poll,polls,delayEach}=await fixture(t);
-  delayEach(980);
-  const events=await poll([words('a',-700)],[words('b',-500)],[words('c',-200)],[words('d')]);
-  assert.deepEqual(events.map(m=>m.body),['a\nb\nc']);
-  assert.equal(polls.length,3);
-  assert.equal((await poll())[0].body,'d')
+  delayEach(2080);
+  const events=await poll([words('a',-6000)],[words('b',-4000)],[words('c',-2000)],[words('d')],[words('e')]);
+  assert.deepEqual(events.map(m=>m.body),['a\nb\nc\nd']);
+  assert.equal(polls.length,4);
+  assert.equal((await poll())[0].body,'e')
+});
+
+test('three texts with empty pages, a repeated cursor and duplicate delivery produce one reply',async t=>{
+  const {poll,reply,sent,status}=await fixture(t);
+  const a=words('blueberry',-4800), b=words('ice',-2400), c=words('combine');
+  const events=await poll([a],{same:[]},{same:[a,b]},[],[c]);
+  assert.deepEqual(events.map(m=>[m.parts,m.body]),[[3,'blueberry\nice\ncombine']]);
+  await reply(events[0].ref);
+  assert.deepEqual(sent,['ctx-combine']);
+  const {mergeHistory,merged}=await status();
+  assert.equal(merged,2);assert.deepEqual(mergeHistory[0].parts,[3]);
+  assert.equal(mergeHistory[0].groups,1);
+  assert.doesNotMatch(JSON.stringify(mergeHistory),/blueberry|ice|combine|ctx-|cursor-/)
+});
+
+test('empty polls before each new message do not split a burst arriving over real time',async t=>{
+  const {schedule,poll,status,reply,sent,polls}=await fixture(t);
+  for(const gap of [2000,2400,3000]){
+    const before=polls.length;
+    schedule([words('a'+gap),words('b'+gap,gap),words('c'+gap,gap*2)]);
+    const group=await poll();
+    assert.deepEqual(group.map(m=>m.parts),[3]);
+    assert.ok(polls.length-before<=8);
+    assert.ok((await status()).mergeHistory[0].waitMs<=6300);
+    await reply(group[0].ref);
+    assert.equal(sent.at(-1),'ctx-c'+gap)
+  }
+});
+
+test('grouping respects the quiet gap and overall limit, receipts are bounded',async t=>{
+  const {poll,status}=await fixture(t);
+  const split=await poll([words('a',-6100),words('b',-4100),words('c',-2100),words('d')]);
+  assert.deepEqual(split.map(m=>m.parts),[3,1]);
+  const gap=await poll([words('e',-3001),words('f')]);
+  assert.deepEqual(gap.map(m=>m.parts),[1,1]);
+  for(let i=0;i<9;i++)await poll([words('new'+i)]);
+  assert.equal((await status()).mergeHistory.length,8)
 });
 
 test('commands preserve their own ref and cannot absorb nearby chat, photos or each other',async t=>{

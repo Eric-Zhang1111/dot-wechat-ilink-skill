@@ -390,3 +390,6 @@ for(const [lookup,label] of [['empty','短期记录为空'],['no_session_rows','
  assert.ok(missing.nodes.quoteCheck.textContent.includes(label));
 }
 console.log('OK: reference misses explain a missing cache, session and message separately');
+
+const burst=await open({bound:true,merge:true,mergeHistory:[{at,groups:1,parts:[3]}]});
+assert.match(burst.nodes.combined.textContent,/1 组.*3 条消息/);

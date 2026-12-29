@@ -13,7 +13,7 @@ import {parseWeChatResponse, incomingMessageId, pruneQuotes, configureQuotes, in
 import {receiverHealth, replyQueue} from './health.mjs';
 import {captureDocument, docValidate, readDocument, uploadDocument, readDocumentAttachment, documentTypes} from './documents.mjs';
 // dot-wechat-ilink-skill • private, single-owner Site. Never log request bodies.
-const ILINK='https://ilinkai.weixin.qq.com', EVENT='wechat.message.received', VER='1.6.0-rc.1';
+const ILINK='https://ilinkai.weixin.qq.com', EVENT='wechat.message.received', VER='1.6.0-rc.2';
 const base_info={channel_version:'2.4.10',bot_agent:'DotWeChat/'+VER};
 const enc=new TextEncoder(),id=()=>crypto.randomUUID(), now=()=>Date.now();
 function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s)}
@@ -31,6 +31,7 @@ async function read(e){
  const value=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
  const s=JSON.parse(new TextDecoder().decode(value));
  s.inbox=s.inbox.filter(m=>m.ts>now()-86400000);
+ if(s.mergeHistory)s.mergeHistory=s.mergeHistory.filter(row=>row.at>now()-86400000);
  pruneQuotes(s,now());
  if(s.typingActive?.until<=now())delete s.typingActive;
  if(s.qr?.until<=now())delete s.qr;
@@ -161,7 +162,7 @@ function view(s){
  voice:!!s.voice,documents:!!s.documents,rich:!!s.rich,combined:s.combined||0,
  lastVoice:s.lastVoice||null,lastDocument:s.lastDocument||null,subscriptionCheck:s.subcheck||null,bound:!!s.login,paused:!!s.paused,subscribed:!!s.sub,received:s.last||0,poll:s.poll||0,ack:s.ack||0,
  outbound:{voice:s.outbound?.voice||null,generated:s.outbound?.generated||null,mediaReminder:s.outbound?.mediaReminder||null,document:s.outbound?.document||null,text:s.outbound?.text||null,image:s.outbound?.image||null,reminder:s.outbound?.reminder||null,textReminder:s.outbound?.textReminder||null},
- images:!!s.images,lastImage:s.lastImage||null,mediaTest,merge:!!s.merge,merged:s.merged||0,notifications:notificationStatus(s,now()),
+ images:!!s.images,lastImage:s.lastImage||null,mediaTest,merge:!!s.merge,merged:s.merged||0,mergeHistory:s.merge?s.mergeHistory||[]:[],notifications:notificationStatus(s,now()),
  pending:s.inbox.filter(m=>m.state==='pending').length,uncertain:s.inbox.filter(m=>m.state!=='pending').length,sent:s.sent,error:s.error||null,delivery:s.delivery||null,timer:s.timer||0}
 }
 function basicDocument(mime){return mime===documentTypes.pdf||mime===documentTypes.docx}
@@ -171,6 +172,7 @@ function settings(s,who,{images,merge,topics,memory=!!s.memory,gallery=!!s.galle
  ok([images,merge,voice,documents,rich,quote,quoteCache,typing,extended,audio,generated,memory,gallery,voiceReply].every(x=>typeof x==='boolean')&&!s.paused,'settings');
  const at=now();
  configureNotifications(s,topics,at);
+ if(!merge)delete s.mergeHistory;
  if(memory!==!!s.memory){s.memory=memory;resetDialog(s,at)}
  gallery=gallery&&images&&merge;
  if(gallery&&!s.gallery)s.gallerySince=at;
@@ -262,7 +264,11 @@ function incomingExtras(s,m){
  if(audio)s.lastAudio={at:now(),stage:audio.issue||audio.format};
  return {images,document,documentIssue,audio,voice:voices.length?voice:null}
 }
-function accept(s,d){
+// Text can span several quick messages. Media keeps its own five-second cap.
+function textBurst(first,previous,next){
+ return next>=previous&&next-previous<=3000&&next-first<=6000
+}
+function accept(s,d,trace){
  ok(Array.isArray(d.msgs??[]),'response');
  const offset=s.inbox.length;
  let group;
@@ -294,7 +300,8 @@ function accept(s,d){
   const created=m.create_time_ms;
   if(Number.isSafeInteger(created)&&created>(s.settingsAt||0)&&created<=s.last&&created>=(s.notifications?.at||0))
    noteIncoming(s,m.context_token,created);
-  if(group&&t>=group.last&&session===group.session&&t-group.first<=(media||group.media?5000:3000)&&
+  if(group&&t>=group.last&&session===group.session&&
+    (media||group.media?t-group.first<=5000:textBurst(group.first,group.last,t))&&
     group.item.parts<6&&(!(group.media&&media)||(gallery&&group.gallery&&
      group.item.images?.length+images.length<=3))){
    const item=group.item,body=[item.body,text].filter(Boolean).join('\n');
@@ -334,6 +341,14 @@ function accept(s,d){
   s.inbox.push(item);
   group=t&&!item.truncated?{first:t,last:t,item,media,gallery,session}:null
  }
+ // One receipt per intake with fresh messages. Never include message text,
+ // identifiers, owner, command, media type, session or cursor.
+ if(s.merge&&s.sub&&s.inbox.length>offset){
+  const items=s.inbox.slice(offset);
+  const row={at:now(),groups:items.length,parts:items.map(m=>m.parts).slice(-6),
+   reads:trace?.reads||0,waitMs:Math.max(0,now()-(trace?.start??now())),stop:trace?.stop||'single'};
+  s.mergeHistory=[row,...(s.mergeHistory||[])].slice(0,8)
+ }
  if(s.gallery){
   const newest=s.inbox.slice(offset).findLast(m=>m.images?.length>1);
   if(newest){
@@ -345,7 +360,7 @@ function accept(s,d){
 }
 // Bounded follow-ups collect the rest of a caption or gallery before publishing.
 // Cursors commit with the messages. A timeout never discards a successful read.
-async function followUp(d,login,{seen,imagesSince,documentsSince,gallerySince}){
+async function followUp(d,login,{seen,imagesSince,documentsSince,gallerySince},trace){
  // Ignore trailing duplicates just like accept(). Never skip a foreign
  // message or an unrelated new item to search for an earlier photo.
  const known=new Set(seen);
@@ -362,46 +377,51 @@ async function followUp(d,login,{seen,imagesSince,documentsSince,gallerySince}){
   return tail
  }
  const last=freshTail(d.msgs);
- if(!d.get_updates_buf||login.cursor===d.get_updates_buf||!privateDM(login,last)||
-    groupSession(last)===null)return;
+ if(!privateDM(login,last)||groupSession(last)===null)return;
+ if(!d.get_updates_buf&&!login.cursor){trace.stop='cursor';return}
  const media=last.item_list.some(i=>i?.type===2&&eligibleAt(last,imagesSince)||i?.type===4&&eligibleAt(last,documentsSince));
  if(!groupTime(last,media)||last.item_list.some(i=>i?.ref_msg)||separateRequest(incomingText(last)))return;
  try{
   const gallery=eligibleAt(last,gallerySince)&&last.item_list.every(i=>i?.type===1||i?.type===2);
-  const start=now(),stop=start+(gallery?5000:media?4000:2000);
-  // Only keep reading while the latest page still extends the burst. The
-  // two-second text budget is shared across calls, never restarted per page.
-  // A text page before the first photo must not consume a gallery slot.
-  // Bound all follow-ups to five pages plus one empty gallery cursor.
-  let previous=last,skipped=0,photos=last.item_list.filter(i=>i?.type===2).length;
-  for(let i=0;i<5+skipped;i++){
+  const start=trace.start,stop=start+5000;
+  // Wait for a pause between short messages. Extend the quiet deadline only
+  // on new text. Empty pages, duplicate IDs and cursor changes earn no time.
+  let previous=last,quiet=start+3300,emptyPages=0,freshPages=0,photos=last.item_list.filter(i=>i?.type===2).length;
+  trace.stop='limit';
+  while(trace.reads<7&&freshPages<5){
    const words=!media&&!photos;
-   const remaining=(words?start+2000:stop)-now();
-   if(remaining<100)return;
-   const cursor=d.get_updates_buf;
+   const deadline=words?Math.min(quiet,start+6300):stop,remaining=deadline-now();
+   if(remaining<100){trace.stop='window';return}
+   const cursor=d.get_updates_buf||login.cursor;
+   trace.reads++;
    const next=await wx('getupdates',{get_updates_buf:cursor,base_info},login,remaining);
-   if(!Array.isArray(next.msgs??[]))return;
+   if(!Array.isArray(next.msgs??[])){trace.stop='response';return}
    d.msgs=d.msgs.concat(next.msgs||[]);
    d.get_updates_buf=next.get_updates_buf||cursor;
-   if(cursor===d.get_updates_buf)return;
    const tail=freshTail(next.msgs);
-   if(words&&privateDM(login,tail)&&groupSession(tail)===groupSession(last)&&
-      groupTime(tail,false)>=previous.create_time_ms&&tail.create_time_ms-last.create_time_ms<=3000&&
-      !tail.item_list.some(i=>i?.ref_msg)&&!separateRequest(incomingText(tail))){
-    previous=tail;continue
+   if(tail===undefined){
+    const left=deadline-now();
+    if(emptyPages>=2||left<250||trace.reads>=7){trace.stop='empty';return}
+    // iLink can return an immediate empty page even on a live conversation.
+    // Back off before the next read, and keep the original overall budget.
+    emptyPages++;
+    await new Promise(resolve=>setTimeout(resolve,Math.floor((left-150)/(3-emptyPages))));
+    continue
    }
-   if(!gallery)return;
-   // A cursor advance can carry only duplicates or no messages. Give the
-   // remaining gallery one more read within the same five-second budget.
-   if(tail===undefined&&!skipped&&previous.item_list.some(i=>i?.type===2)){skipped++;continue}
-   if(photos>=3||!privateDM(login,tail)||groupSession(tail)!==groupSession(last)||!eligibleAt(tail,gallerySince)||
+   emptyPages=0;freshPages++;
+   if(!privateDM(login,tail)||groupSession(tail)!==groupSession(last)){trace.stop='boundary';return}
+   if(words&&textBurst(last.create_time_ms,previous.create_time_ms,groupTime(tail,false))&&
+      !tail.item_list.some(i=>i?.ref_msg)&&!separateRequest(incomingText(tail))){
+    previous=tail;quiet=now()+3300;continue
+   }
+   if(!gallery||photos>=3||!eligibleAt(tail,gallerySince)||
       tail.create_time_ms<previous.create_time_ms||tail.create_time_ms-last.create_time_ms>5000||
       !tail.item_list.some(i=>i?.type===2)||tail.item_list.some(i=>i?.ref_msg||![1,2].includes(i?.type))||
-      separateRequest(incomingText(tail)))return;
+      separateRequest(incomingText(tail))){trace.stop='boundary';return}
    photos+=tail.item_list.filter(i=>i?.type===2).length;
    previous=tail
   }
- }catch(err){if(err.safe==='expired')return 'expired'}
+ }catch(err){trace.stop=err.safe==='timeout'?'timeout':'error';if(err.safe==='expired')return 'expired'}
 }
 async function poll(e,background=false,ctx){
  const busy=s=>!s.login||s.paused||s.lease?.until>now();
@@ -418,17 +438,18 @@ async function poll(e,background=false,ctx){
  try{
   const d=await wx('getupdates',{get_updates_buf:login.cursor,base_info},login,39000);
   const first={...d};
-  const warning=follow&&await followUp(d,login,follow);
+  const trace={start:now(),reads:0,stop:'single'};
+  const warning=follow&&await followUp(d,login,follow,trace);
   await change(e,s=>{
    if(s.lease?.nonce!==nonce||s.paused)return;
-   if(first.msgs===d.msgs)accept(s,d);
+   if(first.msgs===d.msgs)accept(s,d,trace);
    else{
     const combined=structuredClone(s);
-    try{accept(combined,d);Object.assign(s,combined);delete s.error}
+    try{accept(combined,d,trace);Object.assign(s,combined);delete s.error}
     catch(err){
      if(err.safe!=='full')throw err;
      // Keep the first batch and cursor if only the optional follow-up overflowed.
-     accept(s,first)
+     accept(s,first,{...trace,stop:'full'})
     }
    }
    if(warning){s.paused=true;forgetGallery(s);resetDialog(s,now());s.error=warning;noteIncoming(s,null,now());configureQuotes(s,!!s.quote,!!s.quoteCache,now(),true)}
@@ -442,7 +463,12 @@ async function poll(e,background=false,ctx){
    if(s.error==='expired'){s.paused=true;forgetGallery(s);resetDialog(s,now());noteIncoming(s,null,now());configureQuotes(s,!!s.quote,!!s.quoteCache,now(),true)}
   })
  }
- await deliver(e,ctx);
+ // A long poll and a complete burst can leave less than one callback's
+ // timeout on the timer request. The queue is committed before scheduling.
+ const delivery=deliver(e,ctx);
+ if(background&&ctx?.waitUntil){
+  try{ctx.waitUntil(delivery)}catch{await delivery}
+ }else await delivery;
  return view((await read(e)).s)
 }
 function acceptedReceipt(d){

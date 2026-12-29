@@ -37,6 +37,8 @@ let n=0,clock=1800000000000,qrCount=0,scan='expired',downloads=0,uploads=0,attac
 const passed=label=>console.log('ok',++n,label);
 const sent=[],updates=[],events=[],cursors=[];
 Date.now=()=>clock;
+// The clock is controlled by the fixture, skip the real empty-page backoff.
+globalThis.setTimeout=fn=>queueMicrotask(fn);
 const dm=(id,text,offset=0,extra={})=>({message_type:1,message_id:id,from_user_id:'owner',to_user_id:'bot',
   create_time_ms:clock+offset,context_token:'ctx-'+id,item_list:[{type:1,text_item:{text}}],...extra});
 const batch=async(...batches)=>{updates.push(...batches);const state=await post('/poll');assert.equal(state.error,null);return state};
@@ -139,7 +141,7 @@ assert.equal(events.length,4);
 const prior=events.length, before=cursors.length;
 const one=dm('p1','first',-2000),two=dm('p2','second',-1000),three=dm('p3','third');
 await batch([one,two],[two,three]);
-assert.equal(cursors.length,before+3); // One empty follow-up ends the burst.
+assert.equal(cursors.length,before+5); // Bound empty-page retries.
 assert.equal(cursors.at(-1),'c'+(cursors.length-1));
 assert.equal(events.length,prior+1);
 const group=events.at(-1).data.ref;
@@ -558,7 +560,7 @@ assert.equal((await status()).outbound.reminder.at,clock);
  assert.ok(!(await status()).outboundFormats.includes('zip'));
  await denied('wechat_check_output',spec('zip'),'extended_disabled');
  await post('/settings',{...v12,extended:true});
- assert.equal((await status()).version,'1.6.0-rc.1');
+ assert.equal((await status()).version,'1.6.0-rc.2');
  assert.deepEqual((await status()).routeHints,['dot_background_only']);
  assert.equal((await status()).outputSupport,'delivery-1');
  assert.equal((await status()).outboundFormats.length,21);
@@ -1109,7 +1111,7 @@ assert.equal((await one(earlier)).history.length,2);
 assert.equal((await one(quote14)).quote,'paper kite');
 assert.equal((await one(quote14)).history,undefined);
 assert.equal((await status()).lastQuote.detail,'placeholder');
-assert.equal((await status()).lastQuote.version,'1.6.0-rc.1');
+assert.equal((await status()).lastQuote.version,'1.6.0-rc.2');
 await replyOnce(quote14,'quote-only');
 const beforeFailed=(await status()).memoryCount;
 sendFail=true;await denied('wechat_reply',{ref:earlier,text:'not-confirmed'},'uncertain');sendFail=false;

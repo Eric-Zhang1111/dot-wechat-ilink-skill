@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1"><img alt="候选版 v1.6.0-rc.1" src="https://img.shields.io/badge/preview-v1.6.0--rc.1-b56a0b?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2"><img alt="候选版 v1.6.0-rc.2" src="https://img.shields.io/badge/preview-v1.6.0--rc.2-b56a0b?style=flat-square"></a>
   <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0"><img alt="正式版 v1.5.0" src="https://img.shields.io/badge/stable-v1.5.0-09855e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
@@ -19,7 +19,7 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#basic">开始使用</a> · <a href="#cloud">关页收信</a> · <a href="#features">全部功能</a> · <a href="#work">微信派工</a> · <a href="#upgrade">升级</a> · <a href="docs/verification.md">排障</a> · <a href="CHANGELOG.md">更新记录</a>
 </p>
 
-**[v1.6.0-rc.1 候选版](docs/verification.md#v16)**　连发几条消息，Dot 可以合在一起答。等 Dot 发文件时也能继续聊天。没收到回复时，在「收发记录」看进度。日常使用推荐 [v1.5.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0#readme)。
+**[v1.6.0-rc.2 候选版](docs/verification.md#v16)**　连发几条消息，Dot 可以合在一起答。等 Dot 发文件时也能继续聊天。没收到回复时，在「收发记录」看进度。日常使用推荐 [v1.5.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0#readme)。
 
 <a id="basic"></a>
 
@@ -32,8 +32,8 @@
 适合先试用，无需其他云账号。关页或设备休眠后，可让 Dot 手动查收。
 
 ```text
-请试用 dot-wechat-ilink-skill v1.6.0-rc.1 候选版，把你接进我的微信，开启私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1
+请试用 dot-wechat-ilink-skill v1.6.0-rc.2 候选版，把你接进我的微信，开启私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2
 固定同一提交，按 AGENTS.md 和 SKILL.md 部署或复用我的私有站点，订阅来信。
 未绑定时给我扫码入口，需要本人授权时再叫我。
 ```
@@ -45,8 +45,8 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.
 适合日常使用。Dot 需要能运行部署命令，你需要自己的 **Cloudflare** 账号。已有基础版也可以直接用这一段。
 
 ```text
-请试用 dot-wechat-ilink-skill v1.6.0-rc.1 候选版，开启关页后的微信私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1
+请试用 dot-wechat-ilink-skill v1.6.0-rc.2 候选版，开启关页后的微信私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2
 固定同一提交，按 AGENTS.md 和 SKILL.md 的进阶流程部署我的私有站点和 Cloudflare 收信器。
 复用已有连接和任务。需要本人授权或扫码时再叫我，最后核对关页收信和微信回信。
 ```
@@ -85,7 +85,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.
 | 功能 | 用法与边界 |
 | --- | --- |
 | 连续对话 | 等 Dot 回复后直接追问。最多记住同一私聊 6 轮已回复的纯文字问答，每条保留前 500 字符，24 小时过期，可随时清空 |
-| 连发合并 | 同一轮可多次查收，3 秒内的短句或 5 秒内的附件与提问可合答，最多 6 条、共 3,500 字符。以 `/dot`、`/codex` 等命令开头的消息单独处理。「正在输入」提示取决于微信 |
+| 连发合并 | 同轮短句相邻间隔不超过 3 秒，总跨度不超过 6 秒。附件与提问限 5 秒，最多 6 条、共 3,500 字符。以 `/dot`、`/codex` 等命令开头的消息单独处理。「正在输入」提示取决于微信 |
 | [引用文字](references/quotes.md) | 引用自己或 Dot 的文字提问。微信只给编号时，可另开短期匹配。若既没有文字或摘要，也匹配不到编号，请粘贴原文 |
 | [图片收发](docs/verification.md#images) | 每张最多 **12 MiB**。可读 JPEG、PNG 和部分静态 WebP、GIF，支持缩略图。实验性回图支持 JPEG、PNG |
 | 多图一起看 | 开启图片、合并和「多图一起看」，一次选 2–3 张图，紧接着问「按顺序比较这几张」。同轮 5 秒内到达时可一起回答 |
@@ -103,13 +103,13 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.
 
 ## 已经装过，怎么升级？
 
-希望从 v1.5.0 [原地升级](references/deploy.md#existing-installations)试用候选版时，把这段话发给 **原来的 Dot**。保留现有设置和权限。
+希望从 v1.5.0 或 v1.6.0-rc.1 [原地升级](references/deploy.md#existing-installations)试用候选版时，把这段话发给 **原来的 Dot**。保留现有设置和权限。
 
 ```text
-请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1
-固定同一提交，阅读 AGENTS.md 和 SKILL.md，原地升级微信助手和私有站点到 v1.6.0-rc.1 候选版。
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2
+固定同一提交，阅读 AGENTS.md 和 SKILL.md，原地升级微信助手和私有站点到 v1.6.0-rc.2 候选版。
 保留绑定、密钥、数据库、订阅、收信器、提醒和现有权限。不要另建任务或补发旧消息。
-核对 wechat_status.version 为 1.6.0-rc.1、replyQueue 可见、outputSupport=delivery-1 和已授权的格式，给我原设置页。
+核对 wechat_status.version 为 1.6.0-rc.2、replyQueue 可见、outputSupport=delivery-1 和已授权的格式，给我原设置页。
 ```
 
 <a id="muse"></a>
@@ -161,7 +161,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.
 使用 Node.js 22.13 或更新版本，无需登录微信。
 
 ```bash
-git clone --branch release/v1.6.0-rc.1 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch release/v1.6.0-rc.2 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/doctor.mjs
 node scripts/test.mjs

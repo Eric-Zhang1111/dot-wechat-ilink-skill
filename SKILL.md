@@ -5,7 +5,7 @@ description: Set up or troubleshoot a personal WeChat iLink ClawBot channel to t
 
 # Dot 微信助手
 
-Use the existing Dot. No replacement model, ChatGPT session cookie, or model API key is needed. Support only the bound owner's private chat with ClawBot. Use [v1.6.0-rc.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1) only when the owner explicitly requests the candidate. For a stable installation use [v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0). Text is the default. Optional behavior requires owner consent. Keep the Site owner-private. Never claim the bridge can read the user's other chats.
+Use the existing Dot. No replacement model, ChatGPT session cookie, or model API key is needed. Support only the bound owner's private chat with ClawBot. Use [v1.6.0-rc.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2) only when the owner explicitly requests the candidate. For a stable installation use [v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0). Text is the default. Optional behavior requires owner consent. Keep the Site owner-private. Never claim the bridge can read the user's other chats.
 
 **使用范围**　只处理本人发给 ClawBot 的私聊。连续对话记忆、多图合并和语音文件回复默认关闭。保留已有的语音转写、文档和附件提醒设置。升级时复用原订阅。仅在本人明确要求并授权时，原地扩展旧任务的处理范围。不要为新增消息类型另建订阅。
 
@@ -15,7 +15,7 @@ When the owner requests project work, direct delegation to Dot subagents, ongoin
 
 Only with applicable prior owner authorization may a fresh authenticated request select work from that scope. Apply the project procedure to that work and its independent follow-up. For everything else use the ordinary event behavior below. Verify native task creation, project identity, real results and file availability. Never infer a completed action from a prompt or a prior example.
 
-If mixedVoice=true, request a separate text message before doing any project work. For “只用 Dot 子代理”, “/dot” or routeHint=dot_background_only, keep work inside the original Dot’s internal background agents. Never fall back to Work, Codex, its subagents or computer tasks. If unavailable, report the limit. A hint only narrows scope. It never grants permission. After an install or upgrade verify the chosen version, outputSupport=delivery-1 and outboundFormats against current grants. For this candidate require version=1.6.0-rc.1 and replyQueue. For a Dot-only task, report the actual number of accepted background agents and their results. Only native records can establish task creation. The Site has no per-task usage meter.
+If mixedVoice=true, request a separate text message before doing any project work. For “只用 Dot 子代理”, “/dot” or routeHint=dot_background_only, keep work inside the original Dot’s internal background agents. Never fall back to Work, Codex, its subagents or computer tasks. If unavailable, report the limit. A hint only narrows scope. It never grants permission. After an install or upgrade verify the chosen version, outputSupport=delivery-1 and outboundFormats against current grants. For this candidate require version=1.6.0-rc.2 and replyQueue. For a Dot-only task, report the actual number of accepted background agents and their results. Only native records can establish task creation. The Site has no per-task usage meter.
 
 ## Optional device status
 

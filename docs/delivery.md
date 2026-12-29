@@ -25,7 +25,7 @@
 ### 1. 只用 Dot 子代理
 
 ```text
-请核对原微信助手当前版本和工具，沿用已安装的 v1.5.0 正式版或 v1.6.0-rc.1 候选版。
+请核对原微信助手当前版本和工具，沿用已安装的 v1.5.0 正式版或 v1.6.0-rc.2 候选版。
 在同一版本阅读 AGENTS.md、SKILL.md 和 references/project-work.md。
 保留密钥、绑定、收信器、订阅和已有权限。需要升级时另行确认。
 我授权本人微信新私聊明确派工时使用你自己的后台子代理，直到我撤销。
@@ -100,7 +100,7 @@ node /path/to/scripts/collect-output.mjs out/report.pdf out/demo.mp4
 
 ## English
 
-Both [stable v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0) and the [v1.6.0-rc.1 candidate](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1) support optional project work and file delivery. Ask the original Dot in ChatGPT to review the installed revision and verify its version and `outputSupport=delivery-1`. Keep the existing binding, receiver, subscription and approvals. Authorize each workflow separately in ChatGPT.
+Both [stable v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0) and the [v1.6.0-rc.2 candidate](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2) support optional project work and file delivery. Ask the original Dot in ChatGPT to review the installed revision and verify its version and `outputSupport=delivery-1`. Keep the existing binding, receiver, subscription and approvals. Authorize each workflow separately in ChatGPT.
 
 - **Dot only.** Authorize internal agents once. Send `/dot Have two internal agents research the options and check the sources.` If unavailable, stop without switching to Work or Codex. [Usage rules](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits) depend on where work runs.
 - **Connected computer.** Separately authorize selected existing Codex projects and operations. Ask for a new run or identify the exact thread to resume. Check progress using the short job ID.
