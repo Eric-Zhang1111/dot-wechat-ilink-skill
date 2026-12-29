@@ -70,6 +70,15 @@ for (const wrapped of [false,true]) {
     request_id:'request-2',task:preview.task}),'minimal safe submit');
   check((await run(fresh)).next==='inspect_schedule' && fresh.writes.length===1,'no repeat');
 }
+for (const raw of [
+  {content:[]},{content:[{type:'text',text:'malformed'}]},
+  {content:[{type:'image',text:'{}'}]},{isError:true,content:[{type:'text',text:'{}'}]},
+  {content:[{type:'text',text:'{}'},{type:'text',text:'{}'}]}
+]) {
+  const f = fixture();
+  f.io.wechat_status=async()=>raw;
+  check((await run(f)).next==='check_connection' && !f.writes.length,'ignore invalid MCP results');
+}
 const daily = fixture();
 check((await run(daily,{frequency:'daily',hour:8,minute:30,timezone:'Australia/Melbourne'})).next==='created_unverified','daily');
 check(daily.writes[0].task.schedule.includes('DAILY;BYHOUR=8;BYMINUTE=30;BYSECOND=0'),'daily rule');

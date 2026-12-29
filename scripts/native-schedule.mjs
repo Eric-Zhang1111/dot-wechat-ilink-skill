@@ -46,6 +46,17 @@ function nativeSame(a,b) {
     a.revision===b.revision && a.version===b.version;
 }
 
+// tools/call on both 1.8 and 2.0 emits one JSON text block. Hosts may
+// expose that block directly or decode it into structuredContent.
+function nativeSnapshot(result) {
+  const data = nativeData(result);
+  if (!data || !Object.hasOwn(data,'content')) return data;
+  const parts = data.content;
+  if (!Array.isArray(parts) || parts.length!==1 || parts[0]?.type!=='text' ||
+      typeof parts[0].text!=='string' || parts[0].text.length>262144) return null;
+  try { return JSON.parse(parts[0].text); } catch { return null; }
+}
+
 function nativeStatus(s,inactive) {
   const r = s?.receiver, now = Date.now();
   if (s?.bound!==true || s.subscribed!==true || s.paused!==false || s.error!==null ||
@@ -85,14 +96,14 @@ export async function nativeSchedule(input,io) {
     if (first.automations.length) return nativeNext('inspect_schedule');
     if (priorAttempt===true || nativeAttempts.has(projectId)) return nativeNext('creation_uncertain');
     if (!nativeId(first.requestId)) return nativeNext('schedule_unavailable');
-    const status = nativeData(await io.wechat_status({}));
+    const status = nativeSnapshot(await io.wechat_status({}));
     const problem = nativeStatus(status,scheduleInactive);
     if (problem) return nativeNext(problem);
     if (!apply) return {next:'review_schedule',task};
     if (ownerApproved!==true) return nativeNext('confirm_usage');
     if (priorAttempt!==false) return nativeNext('inspect_schedule');
 
-    const again = nativeData(await io.wechat_status({}));
+    const again = nativeSnapshot(await io.wechat_status({}));
     const problem2 = nativeStatus(again,scheduleInactive);
     if (problem2) return nativeNext(problem2);
     if (again.schedule!==status.schedule || again.version!==status.version ||

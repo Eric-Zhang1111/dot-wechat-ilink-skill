@@ -423,14 +423,15 @@ C150 请在已授权 Windows 的 Video 项目中，用本机原生 Codex 开一�
 | 观察结果 | 能确认什么 |
 | --- | --- |
 | 只有 `subscribed=true` | 站点接受了订阅，仍要确认 Dot 里存在相应任务 |
-| `poll` 更新，`timer` 一直是 0 | 站点有查收记录，尚无成功的后台查收 |
+| `poll` 更新，`timer` 和 `schedule` 一直是 0 | 只看到前台查收记录 |
+| `schedule` 更新，`timer` 为 0 | 见到一次工具查收。需与两次真实的云端定时执行记录比对 |
 | 关页后，`timer` 和 `poll` 更新，且两次新的后台查收时间至少相隔两分钟 | 后台程序正在从微信查收 |
 | 发出新文字后，`received` 和 `ack` 更新 | 站点收到了来信，事件接收端返回成功 |
 | `sent` 增加且原私聊收到一条预期回复 | 这次收发已完成 |
 
 Cloudflare 的定时触发器[首次启用可能需要几分钟](https://developers.cloudflare.com/workers/configuration/cron-triggers/)。即使页面显示「最近有响应」，也要检查时间是否继续更新。
 
-**收信频率与 Dot 任务次数分开计算。** 每分钟触发一次后台程序，每轮可以进行多次微信长轮询。空轮询无需调用模型。[MCP Events](https://developers.openai.com/plugins/build/mcp-events) 可以将多个事件合并为一次执行。[ChatGPT 任务说明](https://help.openai.com/en/articles/10291617-scheduled-tasks-in-chatgpt) 介绍的是受支持的任务和套餐，无法据此保证某个自定义插件的消息条数或延迟。
+**收信频率与 Dot 任务次数分开计算。** 旧定时器每分钟触发一次后台程序，每轮可以进行多次微信长轮询。空轮询无需调用模型。[MCP Events](https://developers.openai.com/plugins/build/mcp-events) 可以将多个事件合并为一次执行。[ChatGPT 任务说明](https://help.openai.com/en/articles/10291617-scheduled-tasks-in-chatgpt) 介绍的是受支持的任务和套餐，无法据此保证某个自定义插件的消息条数或延迟。
 
 ### 定时器已部署但没有收信记录
 
@@ -438,12 +439,14 @@ Cloudflare 的定时触发器[首次启用可能需要几分钟](https://develop
 
 ### 进阶安装停在哪一步？
 
-| 部署助手返回 | 下一步 |
+旧版外部部署已经停用。请看[许可范围和替代方案](cloud-v2.md)。
+
+| 定时查收返回 | 下一步 |
 | --- | --- |
-| `ready` | 已通过预检，还没有创建 Worker。确认自己的云账号和凭据存储授权后，Dot 才会继续。 |
-| `existing` | 有历史后台记录或同名 Worker。先核对原站点、云账号、定时器和最近活动，避免覆盖或重复创建。 |
-| `deployed_unverified` | 已部署并检查 Secret 名称，仍需按下方步骤验证关页查收和真实回信。 |
-| 授权、构建或写入失败 | 保留已绑定的私有站点。让 Dot 核对失败阶段和已有资源，不要把凭据粘贴到聊天或 Issue 中。 |
+| `review_schedule` | 查看计划并确认时间与用量，尚未创建任务 |
+| `inspect_schedule` 或 `check_receivers` | 核对旧任务和运行记录，勿重复添加 |
+| `creation_uncertain` | 先检查原任务和原请求，不自动重试 |
+| `created_unverified` | 已回读到匹配的配置，仍需验证实际关页执行和回信 |
 
 ### v1.0.0 发布后的独立后台程序验证
 

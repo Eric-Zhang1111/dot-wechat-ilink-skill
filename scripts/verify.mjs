@@ -1,5 +1,6 @@
 // No network access, no real user data. Node.js 22.13+.
 import {bundle} from './bundle.mjs';
+import {nativeSchedule} from './native-schedule.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -63,6 +64,27 @@ check((await call('/scan',{nonce:'wrong'})).error==='stale','Stale QR rejected')
 check((await call('/scan',{nonce})).status==='confirmed','Owner binding');
 check((await call('/state',{},'somebody')).error==='identity','Other visitor denied');
 check((await rpc('tools/call',{name:'wechat_inbox'},'')).error,'Anonymous tool denied');
+// Exercise the actual MCP result wrapper before any checks or pending messages.
+const scheduleInput={projectId:'only-site',originalDot:true,taskVerified:true,noOtherReceiver:true,
+ scheduleTool:true,frequency:'hourly',minute:15,timezone:'Asia/Shanghai',priorAttempt:false};
+const scheduleSite={id:'only-site',status:'active',current_user_role:'owner',access_mode:'custom',
+ current_live_url:'https://example.chatgpt.site',platform_live_url:'https://example.chatgpt.site',
+ latest_version_number:1,automations:[],schedule_request_id:'test-request',
+ access_policy:{project_id:'only-site',access_mode:'custom',revision:1,allowed_users:[{role:'owner',
+ account_user_id:'me',is_external:false}],allowed_account_user_ids:['me'],external_visitor_count:0,
+ allowed_editors:[],allowed_groups:[],allowed_workspace_group_ids:[],allowed_tenant_group_ids:[]}};
+let scheduleWrites=0;
+const scheduleIO={get_site:async()=>scheduleSite,wechat_status:()=>tool('wechat_status',{}),
+ create_schedule:async({task})=>{
+   scheduleWrites++;
+   const {title,timezone,schedule}=task;
+   scheduleSite.automations.push({title,timezone,schedule,id:'test-schedule',is_enabled:true});
+   return {success:true};
+ }};
+check((await nativeSchedule(scheduleInput,scheduleIO)).next==='review_schedule'&&!scheduleWrites,
+ 'MCP status supports terminal-free schedule preview');
+check((await nativeSchedule({...scheduleInput,apply:true,ownerApproved:true},scheduleIO)).next==='created_unverified'
+ &&scheduleWrites===1&&!delivered&&!sent,'Synthetic schedule saved once without polling or replying');
 await Promise.all([call('/poll'),call('/poll')]);await call('/poll');
 const msgs=JSON.parse((await tool('wechat_inbox')).content[0].text).messages;
 check(msgs.length===2&&delivered===2,'No echo, foreign user, group or duplicate events, exact 64-bit IDs');
