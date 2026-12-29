@@ -19,45 +19,41 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#basic">开始使用</a> · <a href="#cloud">关页收信</a> · <a href="#features">全部功能</a> · <a href="#work">微信派工</a> · <a href="#upgrade">升级</a> · <a href="docs/verification.md">排障</a> · <a href="CHANGELOG.md">更新记录</a>
 </p>
 
-**[v1.7.0-preview.2 预览版](docs/verification.md#v17)**　用微信查任务进度，或把连续对话记忆扩展到 24 轮、7 天。两项均需单独开启。在同一页核对两项变更，一次确认保存。日常使用推荐 [v1.6.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0#readme)。
-
 <a id="basic"></a>
 
-## 一句话安装
+## 说一句，扫个码
 
-需要微信支持 **ClawBot**，ChatGPT 账号支持 **Dot、私有 Sites、插件和 MCP Events**。选一段复制到你想接入的 **Dot 私聊**。两段指令均用于**试用预览版**，已包含来信订阅。
-
-### 基础接入 · 保持页面打开
-
-适合先试用，无需其他云账号。关页或设备休眠后，可让 Dot 手动查收。
+在 ChatGPT 里，私聊你想接入的 **Dot**。这里是预览版。日常使用请看 [正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill#basic)。
 
 ```text
-请试用 dot-wechat-ilink-skill v1.7.0-preview.2 预览版，把你接进我的微信，开启私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
-固定同一提交，按 AGENTS.md 和 SKILL.md 部署或复用我的私有站点，订阅来信。
-未绑定时给我扫码入口，需要本人授权时再叫我。
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0 的预览版 把你接到我的微信，自动回复我发的文字。
 ```
+
+Dot 会检查已有连接，按需部署私有站点并订阅来信。按提示授权，打开 Dot 发来的私有页面，**用本人微信扫码确认**。给 ClawBot 发一句「你好」，收到回复就能聊了。已有有效绑定会跳过扫码。
+
+**基础模式需要保持页面打开。** 已有云端收信器会继续沿用。日常文字聊天无需开启记忆、派工或电脑权限。
 
 <a id="cloud"></a>
 
-### 云端收信 · 关页后继续聊天
+<details>
+<summary><strong>想关掉页面继续聊？</strong></summary>
 
-适合日常使用。Dot 需要能运行部署命令，你需要自己的 **Cloudflare** 账号。已有基础版也可以直接用这一段。
+对同一个 Dot 说「我想关掉页面也能收到微信回复，帮我开通云端收信」。首次接入也可以把这句话加在上面的指令后面。
 
-```text
-请试用 dot-wechat-ilink-skill v1.7.0-preview.2 预览版，开启关页后的微信私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
-固定同一提交，按 AGENTS.md 和 SKILL.md 的进阶流程部署我的私有站点和 Cloudflare 收信器。
-复用已有连接和任务。需要本人授权或扫码时再叫我，最后核对关页收信和微信回信。
-```
+[自动部署](references/deploy.md#optional-unattended-delivery)为实验功能。新建收信器需要 Dot 能运行部署命令、你自己的 Cloudflare 账号和单独授权。站点服务凭据将作为加密 Secret 存入你的 Worker，可调用私有站点服务接口。云资源和 ChatGPT 用量计入各自账号。关页后请让 Dot [检查后台收信](docs/verification.md#background)，再发一句微信验证。
 
-[云端自动部署](references/deploy.md#optional-unattended-delivery)为实验功能。请确认使用自己的账号，并单独授权将私有站点的服务凭据保存为 Worker 加密 Secret。该凭据可调用站点服务接口。云资源和 ChatGPT 额度按各自账号计算。
+</details>
 
-### 扫码后，试发一条消息
+<details>
+<summary>接入条件和常见问题</summary>
 
-1. 按提示批准插件权限，打开 Dot 提供的私有页面，用本人微信扫码确认。部分客户端支持在对话卡片里取码（实验）。绑定有效时跳过扫码。
-2. 确认首页显示 **微信已绑定** 和 **已订阅**。基础模式保持页面打开。云端模式关闭所有绑定页，等 Dot 确认[后台持续查收](docs/verification.md#background)。
-3. 在微信里给 ClawBot 发「请只回复蓝莓 739」。原私聊收到一次「蓝莓 739」就完成了。没收到先检查[订阅和收信状态](docs/verification.md#subscription)，避免重复建任务。
+微信需支持 ClawBot，ChatGPT 需支持 Dot、私有 Sites、插件和 MCP Events。基础模式无需其他云账号。订阅生效后，首次打开私有页会自动请求二维码。支持的客户端也可以使用对话内的实验性扫码卡片，卡片本身无法持续收信。
+
+如果二维码没出现，或发消息后没收到回复，告诉原来的 Dot「帮我检查微信连接」。先[检查订阅和收信状态](docs/verification.md#subscription)，无需反复扫码。不要把二维码或验证码发到聊天里。
+
+</details>
+
+**[v1.7.0-preview.2 预览版](docs/verification.md#v17)**　用微信查任务进度，或把连续对话记忆扩展到 24 轮、7 天。两项均需单独开启。在同一页核对两项变更，一次确认保存。日常使用推荐 [v1.6.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0#readme)。
 
 <a id="work"></a>
 
@@ -111,11 +107,7 @@ v1.5.0、v1.6.0 两个候选版、v1.6.0 正式版和 v1.7.0-preview.1 均可直
 **启用新功能**　在私有页的「进阶功能」里，按需选择「任务与提醒 → 微信任务中心」和「对话与记忆 → 扩展」。点「保存设置」，核对变更后点「确认保存」。**切换档位会清空旧记忆**。看到「已保存」再让原 Dot [核对任务和记忆权限](docs/verification.md#v17)。
 
 ```text
-请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
-固定同一提交，阅读 AGENTS.md 和 SKILL.md，原地升级微信助手和私有站点到 v1.7.0-preview.2 预览版。
-保留绑定、密钥、数据库、订阅、收信器、提醒和现有权限。不要另建任务或补发旧消息。
-核对 wechat_status.version 为 1.7.0-preview.2、taskStats、memoryPolicy 和已授权的格式。
-保留原有记忆设置，暂不开启任务中心或扩展记忆。把原设置页发给我。
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0 把我的微信助手原地升级到预览版，保留已有连接、任务和权限，完成后帮我检查。
 ```
 
 <a id="muse"></a>

@@ -1,6 +1,6 @@
 interface:
   display_name: "Dot 微信助手"
   short_description: "微信私聊、连续记忆、Dot 和 Codex 派工、进度查询与文件交付"
-  default_prompt: "请试用 $dot-wechat-ilink-skill 的 1.7.0-preview.2 预览版，把你接进我的微信，开启私聊文字自动回复。复用已有连接，未绑定时给我扫码入口，其他功能保持原授权范围。"
+  default_prompt: "请用 $dot-wechat-ilink-skill 预览版 把你接到我的微信，自动回复我发的文字。"
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.svg"
