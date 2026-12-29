@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "dot-wechat-cloud",
+  "main": "cloud/index.mjs",
+  "compatibility_date": "2026-12-22",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {"enabled":false},
+  "build": {"command":"node scripts/cloud-build.mjs"},
+  "d1_databases": [
+    {"binding":"DB","database_name":"dot-wechat-private","database_id":"00000000-0000-0000-0000-000000000000"}
+  ],
+  "triggers": {"crons":["* * * * *"]}
+}

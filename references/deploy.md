@@ -1,4 +1,6 @@
-# Private cloud deployment
+# Private Site deployment for v1.8.0
+
+For the independent V2 Worker use the [browser setup guide](../docs/cloud-v2.md). Skip all Site steps for that deployment.
 
 Read the [v2 security notice](../docs/cloud-v2.md) first. Use stable v1.8.0 for basic installation only. Skip all instructions to transfer a Site credential to an external receiver, including in earlier releases.
 

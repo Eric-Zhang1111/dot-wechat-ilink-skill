@@ -1,169 +1,24 @@
-> **v2.0.0-alpha.1 development preview** · [Background reception and security](docs/cloud-v2.md)
->
-> Use v1.8.0 for basic private chat. Skip the old external receiver setup. Keep Site credentials on their original path. One-click continuous reception remains in development.
+<p align="center"><img src="docs/connection.svg" width="246" alt="WeChat ClawBot and ChatGPT Dot"></p>
 
-<p align="center">
-  <img src="docs/connection.svg" width="246" alt="WeChat ClawBot connects to ChatGPT Dot over iLink">
-</p>
+<h1 align="center">Your Dot in WeChat</h1>
 
-<h1 align="center">ChatGPT Dot for WeChat</h1>
+<p align="center">V2 private text preview · No terminal access for Dot · Receive messages after closing the page</p>
 
-<p align="center">
-  Chat, compare photos, read files and send work to your computer from WeChat.<br>
-  Scan to link your own private Site. No separate model API key required.
-</p>
+[简体中文](README.md) · [Setup and troubleshooting in Chinese](docs/cloud-v2.md) · [Security](SECURITY.md) · [Stable v1.8.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0)
 
-<p align="center">
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.8.0"><img alt="Stable v1.8.0" src="https://img.shields.io/badge/stable-v1.8.0-09855e?style=flat-square"></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
-</p>
+## Set up your own receiver
 
-<p align="center">
-  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#basic">Get started</a> · <a href="#cloud">Close the page</a> · <a href="#features">Features</a> · <a href="#work">Project tasks</a> · <a href="#upgrade">Upgrade</a> · <a href="docs/verification.md">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a>
-</p>
+Check that you can add a custom MCP server in [ChatGPT Plugins](https://chatgpt.com/plugins) and your Dot can subscribe to events. You need a Cloudflare account, a Git provider and a WeChat account with ClawBot. If you already have a working connection, keep it unless you are ready to pause the old receiver and task. Signing in again may invalidate that login.
 
-<a id="basic"></a>
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v2-cloud)
 
-## Ask Dot, then scan
+1. Confirm you are deploying the v2-cloud template. Allow Cloudflare to copy it to your Git account. Create a new Worker and a dedicated D1 database. Generate and save a fresh random 32-character alphanumeric password for the OWNER_KEY secret.
+2. Open your deployed workers.dev page. Copy its MCP URL into ChatGPT as a custom server and select OAuth discovery. Confirm the hostname matches your Worker before entering the same password on the consent page. Never send any credentials to Dot.
+3. Copy the setup prompt from the page to your existing Dot with the new plugin selected. After the subscription is verified, scan the QR in the card or use the fallback on the Worker page.
+4. Close all pages. Send two distinct private texts to ClawBot at least two minutes apart. Check for one matching reply to each.
 
-Send this to **your Dot in a private ChatGPT chat**. Use the same message to [upgrade an existing connection](#upgrade).
+## Preview coverage
 
-```text
-Use https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0 to connect to my WeChat and reply to my texts. Reuse an existing connection. Keep Site credentials private and skip external receivers. Check schedule support and tell me the interval and usage first.
-```
+Version 2.0.0-alpha.2 supports the owner's private text only. One cron invocation per minute runs a bounded series of long polls. Latency and usage vary. The real bundle passed isolated tests with simulated WeChat and ChatGPT endpoints. Live account installation and delivery still need testing.
 
-- **First time?** Dot [checks and prepares your private Site and task](docs/connect.md). Approve the prompts, open your private link and scan with your own WeChat account. Say “Hi” to ClawBot and check for a reply.
-- **Already connected?** Use your original Dot. An active binding skips the scan. Existing receivers stay in place.
-- **Want different settings?** Ask Dot to enable photo comparisons and voice transcripts, for example. Review the [proposed changes](docs/preferences.md) on your private page and confirm once. Dot checks the task against your approvals.
-
-**Basic reception requires the binding page to stay open.** Scheduled checks need separate approval and may consume quota. The new setup has only been tested locally.
-
-<a id="cloud"></a>
-
-<details>
-<summary><strong>How can I receive messages with the page closed?</strong></summary>
-
-Ask Dot to check the existing receiver first. If none exists, consider [scheduled checks](docs/background.md).
-
-| Method | Requirements |
-| --- | --- |
-| ChatGPT scheduled checks | Your account must support scheduled tasks with access to `wechat_receive`. Each run checks once at a supported interval. Tasks may consume quota. Messages wait until the next check. |
-| Existing receiver | Check its status without changing the setup or copying secrets. |
-
-This branch disables legacy Cloudflare setup. Cloudflare consent cannot authorize a transfer of Site credentials.
-
-Close all binding pages, ask Dot to confirm that checks continue and verify a single matching reply to a new WeChat message.
-
-</details>
-
-<details>
-<summary>Requirements and troubleshooting</summary>
-
-You need ClawBot in WeChat and access to Dot, private Sites, plugins and MCP Events in ChatGPT. Basic setup needs no other cloud account. Once subscribed, a new user's private page requests a QR code automatically. Some clients support an experimental in-chat QR card. The card alone cannot check for messages continuously.
-
-If the code or reply is missing, ask the same Dot to [check the connection](docs/verification.md#subscription) before scanning again. Keep QR images, codes and keys out of chat.
-
-</details>
-
-[v1.8.0 checks and troubleshooting](docs/verification.md#v18) · [File limits explained](docs/media-limits.md) · [Changelog](CHANGELOG.md)
-
-<a id="features"></a>
-
-## Chat and reminders
-
-Fresh installs handle only your new private text messages to ClawBot. Ask your Dot to prepare optional settings, or use **进阶功能** on your private page. Each message or group gets at most one reply.
-
-| Feature | What to expect |
-| --- | --- |
-| [Conversation memory](docs/preferences.md#长记忆) | Standard keeps 6 turns for 24 hours. Extended keeps 24 for 7 days. Optional long memory holds up to 100 turns, 30 days or 256 KiB. Only answered plain-text exchanges from this chat qualify. **Switching modes clears earlier turns.** |
-| Grouping and [quotes](references/quotes.md) | Group up to 6 parts and 3,500 characters within one round. Texts allow 3 seconds between parts and 6 overall. Attachments and captions share 5 seconds. Commands stay separate. Optional short-term matching can find quoted text by ID. |
-| [Photos](docs/verification.md#images) and [generation](docs/verification.md#generated) | Read JPEG, PNG and selected static WebP or GIF files up to 16 MiB each. To compare photos, enable grouping and comparisons, send 2–3 together and ask immediately. Generating images needs an image tool and access to the resulting JPEG or PNG. |
-| [Audio](references/audio.md) and [voice replies](references/voice-reply.md) | Transcripts use WeChat's text. Original audio needs consent and a task that can listen. Request an MP3 or PCM16 WAV reply if synthesis is available. Original audio and voice replies are limited to 60 seconds and 3 MiB each. |
-| [Documents](docs/media-limits.md) | PDF and DOCX up to 20 MiB. Extended formats add TXT, MD and LOG up to 32 MiB and XLSX, PPTX, CSV, TSV and JSON up to 20 MiB. Text supports pagination. |
-| [Reminders](docs/preferences.md#提醒主题) | Manually list allowed topics on your private page. Each name allows 1–32 characters. An 8 KiB list budget replaces the five-topic limit. After changing topics, send a fresh message and approve the timing and content separately in ChatGPT. |
-| [Diagnostics](docs/verification.md#v16) | **收发记录** shows renewals, reply progress, memory, attachments and quotes. Text reminders have their own receipt alongside the last 12 proactive attachment attempts. |
-
-Long memory keeps up to 3,500 UTF-16 code units per side per turn. Standard and extended keep 500. Each page returns up to 12,000 units. Dot can request earlier turns when needed. The oldest complete exchanges expire first. Other WeChat chats and global ChatGPT memory stay separate.
-
-<a id="work"></a>
-
-## Delegate from WeChat
-
-[Review permissions with your original Dot](docs/delivery.md#english) for internal agents, computer projects, task history, completion updates and file delivery separately.
-
-| Send a message | What happens |
-| --- | --- |
-| `/dot Use three agents to assess cost, timeline and risk.` | Only Dot's internal background agents can take the work. Dot reports assignments or explains why it stopped. |
-| `Ask Codex on Windows to fix the blank export in my Calendar project and run its tests.` | Start an authorized job and get a short ID. Your [Windows or Mac](references/device-status.md) must be connected and online. |
-| `/tasks` or `/task T42AF09` | Check registered jobs without rerunning them. Use the actual short ID. The task center keeps up to 50 records for 30 days. |
-| `Continue T42AF09 and send the final report and demo video.` | Resume the original thread. An authorized independent tracker can report completion and verify each new file before delivery. |
-
-[21 output formats](docs/delivery.md#english) include images up to 16 MiB, TXT, MD, LOG and eight audio or video formats up to 32 MiB, and other documents and restricted ZIP up to 20 MiB. Use real attachments for large files. Inline data and complete document resources are capped at 3 MiB. A computer path alone cannot transfer a file.
-
-<a id="upgrade"></a>
-
-## Upgrade in place
-
-Send the [message above](#basic) to your original Dot. It checks the installed version and upgrades your private Site in place, keeping the binding, subscription, receiver, tasks and permissions. An upgrade alone leaves long memory and computer access unchanged.
-
-Dot checks that the live version is `1.8.0` and skips deployment if you are already up to date. Your next ordinary message can verify replies.
-
-[Upgrade steps](docs/connect.md#原地安装与更新) · [Version and feature checks](docs/verification.md#v18)
-
-<a id="muse"></a>
-<a id="verification"></a>
-
-## Common questions
-
-<details>
-<summary>Does /dot use my allowance?</summary>
-
-`/dot` restricts work to Dot's own agents. The Site cannot measure usage or promise zero cost. Check the original Dot's activity and [account usage rules](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits).
-
-</details>
-
-<details>
-<summary>How does this differ from Muse? Are replies limited to two per hour?</summary>
-
-[Muse](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill/blob/369a9061897c60ad459dc9deecf831251b1ea07c/SKILL.md#L74-L82) checks for messages in its background runtime. Here, the page or an [independent receiver](docs/background.md) triggers a Site check. MCP Events wakes Dot on new messages.
-
-The bridge has no two-per-hour reply limit or four-hour reminder cutoff. WeChat can reject an old context. Scheduling, platform quotas and [subscription renewals](references/deploy.md#automatic-subscription-renewal) also affect replies.
-
-</details>
-
-<details>
-<summary>How do I verify delivery?</summary>
-
-Check timestamps and results in **收发记录**. Even when WeChat accepts a send, verify the reply on your phone and open any attachments. Avoid retrying uncertain sends. [Verification steps](docs/verification.md#v18) distinguish device checks from simulations.
-
-</details>
-
-## Privacy and shutdown
-
-The Site has no access to other conversations, groups, contacts or Moments. Events carry a message reference. Credentials and pending content are encrypted at rest. Successfully answered messages leave the pending queue. Unanswered messages expire after 24 hours.
-
-Pausing clears memory and the quote cache. The cache holds up to 32 text excerpts for 24 hours. Clear task records separately under **任务与提醒**. Clearing leaves the original jobs running.
-
-[Security](SECURITY.md) · [Disconnect](docs/verification.md#disconnect) · [Deployment guide](references/deploy.md) · [Report an issue](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
-
-<details>
-<summary>Development and offline tests</summary>
-
-Use Node.js 22.13 or newer. No WeChat sign-in required.
-
-```bash
-git clone --branch v1.8.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
-cd dot-wechat-ilink-skill
-node scripts/test.mjs --setup
-node scripts/test.mjs
-```
-
-[Agent instructions](AGENTS.md) · [Skill](SKILL.md) · [Bridge](assets/bridge.mjs)
-
-</details>
-
-## Credits and license
-
-Inspired by [Muse WeChat iLink Skill](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill). Thanks to [WeChat iLink Muse Bridge](https://github.com/gfydfhcf/wechat-ilink-muse-bridge), [Weixin Agent Bridge](https://github.com/devinqiu888/weixin-agent-bridge) and [Dot WeChat Bridge](https://github.com/Fanch-hui/dot-wechat-bridge) for sharing their work.
-
-Independent community project, unaffiliated with Tencent, WeChat or OpenAI. Original code is [MIT licensed](LICENSE). See the QR encoder's [MIT notice](references/qr-mit.txt) and [Apache 2.0 license](references/qr-apache.txt).
+This independent Worker replaces the Site for this trial. It does not import existing credentials or enable media, reminders or computer tasks. Do not follow legacy instructions that transfer a Site credential outside the issuing Site.

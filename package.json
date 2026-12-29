@@ -1,0 +1,19 @@
+{
+  "name": "dot-wechat-cloud",
+  "version": "2.0.0-alpha.2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/cloud-build.mjs",
+    "test": "node scripts/cloud-test.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {"@cloudflare/workers-oauth-provider": "1.5.0"},
+  "devDependencies": {"wrangler":"4.177.0","miniflare":"5.20261217.1","esbuild":"0.28.2"},
+  "cloudflare": {
+    "bindings": {
+      "OWNER_KEY": {"description":"自己新建的 24–128 位随机密码。建议用密码管理器生成并保存，连接时在本人部署页再填一次。请勿使用微信、ChatGPT 或 Cloudflare 的密码或令牌。"},
+      "DB": {"description":"新建独立数据库，勿复用其他部署的数据库。"}
+    }
+  }
+}

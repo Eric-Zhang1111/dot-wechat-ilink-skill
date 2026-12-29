@@ -6,7 +6,7 @@ const flags=process.argv.slice(2);
 if(flags.length>1||flags.some(x=>!['--setup','--runtime'].includes(x)))throw Error('Usage: node scripts/test.mjs [--setup|--runtime]');
 const setup=flags.includes('--setup');
 const suites=setup?['doctor-test','install-test','connect-test','verify','onboarding','background-test','cloud-setup-test','native-schedule-test','cloud-ui-test']:['verify','lifecycle','onboarding','timer-pump','cloud-setup-test',
-  'native-schedule-test','cloud-oauth-test','standalone-test','cloud-ui-test',
+  'native-schedule-test','cloud-oauth-test','standalone-test','cloud-ui-test','page-cloud-test','receiver-cloud-test',
   'connect-test','background-test','receiver-test','inline-test','media-test','notify-test','health-test','doctor-test','install-test','documents-test','typing-test','quote-test','audio-test','voice-reply-test','grouping-test','memory-test','tasks-test','tasks-integration','features',
   'outbound-av-test','outbound-zip-test','collect-output-test','project-delivery-test'];
 if(setup){

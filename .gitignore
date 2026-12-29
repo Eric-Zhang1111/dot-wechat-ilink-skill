@@ -11,3 +11,7 @@ node_modules/
 *.tar.gz
 session.json
 .DS_Store
+!/.dev.vars.example
+/cloud/bridge.generated.mjs
+/.mf/
+/.dev.vars

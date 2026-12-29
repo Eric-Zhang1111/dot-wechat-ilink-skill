@@ -1,6 +1,6 @@
 # 关掉绑定页以后，谁来查收微信？
 
-**v2 开发预览**　[进度和安全说明](cloud-v2.md)。已停用旧版外部收信器安装。
+**V2 试装请看[浏览器部署指南](cloud-v2.md)**。以下仅适用于原来的私有站点。旧版外部凭据部署已停用。
 
 [v1.8.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0) · [返回首页](../README.md) · [连接和升级](connect.md) · [关页验收](../references/deploy.md#closed-page-verification-and-shutdown)
 

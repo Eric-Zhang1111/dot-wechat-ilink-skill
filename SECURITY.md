@@ -1,6 +1,16 @@
 # Security and privacy
 
-## Site credentials
+## V2 single-Worker trial
+
+The [V2 template](docs/cloud-v2.md) runs in the owner's Cloudflare account. Its HTTPS address is public. The landing page only exposes setup instructions and the MCP address. It trusts neither Site identity headers nor the secrecy of the URL. Authorize only connections you initiated yourself in ChatGPT, on your verified Worker hostname. Use a dedicated Worker, a new D1 database, and a fresh high-entropy OWNER_KEY stored as a Worker secret. Protect the Git account and review changes before deploying. Anyone able to change the Worker code could access future messages.
+
+The Worker processes WeChat messages in plaintext at runtime, seals bridge state with a key derived from the owner secret and a per-installation value, and stores OAuth records separately in D1. Registration and grant metadata do not share the bridge's application-level encryption. Signed events carry a message reference. Authorized tools can read the matching text and send one response. The owner, Cloudflare, WeChat and ChatGPT are part of this trust model. Avoid logging request bodies, secrets, callback URLs and QR images.
+
+Only a verified subscription linked to an active grant can start background checks. Pause stops new checks. Revocation takes effect once received by the issuer. In-flight work may finish. Refresh tokens have a 30-day upper bound and event subscriptions require client renewal. Reconnect and verify the task if either expires. The owner page can erase current state and revoke this installation. Disconnect the task and plugin separately. Provider backups, previously sent messages and external chat history have their own retention policies.
+
+If the secret is compromised, disable the trigger and restrict the Worker immediately. Remove the ChatGPT task, revoke the WeChat connection and retire the dedicated database and Worker. Start fresh with new credentials. Simply replacing OWNER_KEY does not migrate encrypted state. Never use the legacy Site credential here.
+
+## Site credentials (stable route only)
 
 Only send the service credential to the Site that issued it, using the supported header in the authorized context. Never transfer it to an external Worker, device or installer, even as an encrypted secret. Cloudflare grants cannot extend Site permissions. See [v2 status](docs/cloud-v2.md). Older tags and the first preview contain obsolete guidance. Skip all external credential setup in those revisions.
 
