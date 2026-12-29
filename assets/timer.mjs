@@ -15,7 +15,8 @@ export async function tick(env, send = fetch) {
   try {
     response = await send(site.origin + '/tick', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(REQUEST_MS),
-      headers: {'OAI-Sites-Authorization': 'Bearer ' + env.SITE_SERVICE, 'X-Dot-Timer': '1'}
+      headers: {'OAI-Sites-Authorization': 'Bearer ' + env.SITE_SERVICE, 'X-Dot-Timer': '1',
+        ...(env.DEVICE === true ? {'X-Dot-Source':'device'} : {})}
     });
   } catch (e) {
     throw error(e?.name === 'TimeoutError' ? 'timeout' : 'network');

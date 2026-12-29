@@ -9,7 +9,7 @@ const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVQI12OsY2BiYAA
 const jpeg = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAACAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AJ//Z';
 const progressive = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wgALCAACAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAv/aAAgBAQAAAAEf/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oACAEBAAAAEP8A/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxB//9k=';
 const sample = Buffer.from(png, 'base64');
-const imageLimit=12*1024*1024;
+const imageLimit=16*1024*1024;
 const gif='R0lGODdhAgACAIEAAAB/JQAAAAAAAAAAACwAAAAAAgACAAAIBgABCAQQEAA7';
 const webps=[
   'UklGRjgAAABXRUJQVlA4ICwAAACQAQCdASoCAAIAAUAmJaACdLoAA5gA/vIiX+LaR0KZD/6nH/xpH/GkfQoAAA==',
@@ -48,6 +48,33 @@ try {
   assert.equal(captureImage(input({full_url:download}, {aeskey:'oops'})), null);
   assert.equal(mediaTransport.imageLimit,imageLimit);
   assert.equal(mediaTransport.limit,20*1024*1024);
+  assert.equal(mediaTransport.largeLimit,32*1024*1024);
+  const release=mediaTransport.claim('wechat_image');
+  try{
+    for(const name of ['wechat_image','wechat_document','wechat_check_output','wechat_notify_media',
+      'wechat_reply_image','wechat_reply_generated_image','wechat_reply_document'])
+      assert.throws(()=>mediaTransport.claim(name),e=>e.safe==='media_busy');
+    for(const name of ['wechat_status','wechat_inbox','wechat_notify','wechat_reply','wechat_task_update'])
+      assert.equal(mediaTransport.claim(name),null);
+  }finally{release()}
+  const renewed=mediaTransport.claim('wechat_check_output');
+  release();
+  assert.throws(()=>mediaTransport.claim('wechat_image'),e=>e.safe==='media_busy');
+  renewed();
+  const clock=Date.now;
+  try{
+    const started=clock();
+    Date.now=()=>started;
+    const abandoned=mediaTransport.claim('wechat_image');
+    Date.now=()=>started+89999;
+    assert.throws(()=>mediaTransport.claim('wechat_document'),e=>e.safe==='media_busy');
+    Date.now=()=>started+90000;
+    const next=mediaTransport.claim('wechat_document');
+    abandoned();
+    assert.throws(()=>mediaTransport.claim('wechat_image'),e=>e.safe==='media_busy');
+    next();
+  }finally{Date.now=clock}
+  pass('per-isolate admission, independent text and status, timeout recovery, stale release cannot unlock later transfer');
   assert.deepEqual(captureImage(input({full_url:download}, {mid_size:4000000})),descriptor);
   assert.deepEqual(captureImage(input({full_url:download}, {mid_size:imageLimit+16})),descriptor);
   const oversized=captureImage(input({full_url:download}, {mid_size:imageLimit+17}));
@@ -80,6 +107,33 @@ try {
   };
   assert.deepEqual(await readImage(JSON.parse(JSON.stringify(descriptor))), block());
   assert.deepEqual(await readImage(tiny),block());
+  const rawPicture=await mediaTransport.readPicture(descriptor);
+  assert.deepEqual(rawPicture.data,sample);
+  const delivery=(image=rawPicture,notes=[])=>mediaTransport.imageResponse('quoted "id" 你好',
+    {content:[image,...notes]},{'Cache-Control':'private, no-store'},mediaTransport.claim('wechat_image'));
+  const note={type:'text',text:'缩略图 "低清晰度"'};
+  const preview=delivery(rawPicture,[note]);
+  assert.equal(preview.headers.get('cache-control'),'private, no-store');
+  assert.equal(preview.headers.get('content-type'),'application/json');
+  assert.deepEqual(await preview.json(),{jsonrpc:'2.0',id:'quoted "id" 你好',
+    result:{resultType:'complete',content:[block(),note]}});
+  const held=delivery();
+  assert.throws(()=>delivery(),e=>e.safe==='media_busy');
+  await held.body.cancel();
+  const unread=globalThis.setTimeout;
+  let alarm;
+  try{
+    globalThis.setTimeout=(fn,ms)=>{assert.equal(ms,30000);alarm=fn;return 1};
+    const stalled=delivery();
+    alarm();
+    await assert.rejects(stalled.text(),/image_stream_timeout/);
+  }finally{globalThis.setTimeout=unread}
+  for(const n of [49152,49153,49154,98305]){
+    const data=Buffer.alloc(n,254);
+    const read=await delivery({...rawPicture,data}).json();
+    assert.equal(read.result.content[0].data,data.toString('base64'));
+  }
+  pass('JSON stream matches Base64 across every padding boundary, preserves thumbnail notes, unlocks on cancel/timeout');
   const encoder = createCipheriv('aes-128-ecb', key, null);
   const payload = Buffer.concat([encoder.update(sample), encoder.final()]);
   network = url => {
@@ -387,7 +441,7 @@ try {
   network=()=>chunked(transferred,transferred.length);
   const incoming=await readImage(captureImage(sent));
   assert.equal(createHash('sha256').update(incoming.data,'base64').digest('hex'),rawHash);
-  pass('12 MiB exact image round-trip without intermediate file base64, 3 MiB inline budget retained');
+  pass('16 MiB exact image round-trip without intermediate file base64, 3 MiB inline budget retained');
 
   // Exercise the Workers fixed-length upload branch, including an early CDN
   // refusal. The real workerd length contract is mirrored by this local stream.

@@ -19,6 +19,7 @@ const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
 const starter='911587622ca3759ce2db3ffce335e9f850f14496559a39ff41c26c71d2ec7e0d';
 const builder='5baea93aee881d80823ca4643bd4bddd4c2c91fbd2357a420d5e478ae4a93895';
 const known=new Map([
+  ['91d393111017da16543f6f315cc7bf2fc28cafaff509e9a143cbd2f92a848f84','1.7.0'],
   ['92cf4713386367e5d64cc41c93d7aff511e066ad2ce80d8259c804143e39b5c4','1.7.0-preview.2'],
   ['6d94a4b238d0bed1f1e151cd372a02059578ba4244f3b3adfaf3273e09e87f17','1.7.0-preview.1'],
   ['31893f7e12a2363563eee6a9003bbb3032e9932be141e1d292e07bbafb12048b','1.6.0'],

@@ -4,7 +4,10 @@ import { Buffer } from 'node:buffer';
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 // These are project budgets, not promises by the chat host or WeChat.
-const MEDIA_LIMIT = 12 * 1024 * 1024;
+const MEDIA_LIMIT = 16 * 1024 * 1024;
+// Larger transfers require explicit opt-in by an eligible parser. Voice
+// messages, PDF, Office, ZIP and structured text keep lower ceilings.
+const LARGE_FILE_LIMIT = 32 * 1024 * 1024;
 const FILE_LIMIT = 20 * 1024 * 1024;
 const IMAGE_INLINE_LIMIT = 3 * 1024 * 1024;
 const MEDIA_CDN = 'https://novac2c.cdn.weixin.qq.com/c2c/';
@@ -272,7 +275,7 @@ function mediaAlternative(url) {
     return mediaURL('download',null,decoded);
   } catch {return null}
 }
-async function mediaDownload(url, limit, diagnostic=false, deadline=Infinity,decoder=null) {
+async function mediaDownload(url, limit, diagnostic=false, deadline=Infinity,decoder=null,sink=null) {
   if(Date.now()>=deadline)mediaProblem('timeout');
   const wechat=url.startsWith(MEDIA_CDN);
   const signal=AbortSignal.timeout(Math.max(1,Math.min(20000,deadline-Date.now())));
@@ -313,16 +316,17 @@ async function mediaDownload(url, limit, diagnostic=false, deadline=Infinity,dec
     // attachment budget. The streamed count is authoritative even if a server
     // omits Content-Length or advertises a shorter response.
     const sizeHint=Number(response.headers.get('content-length'));
-    const initial=Number.isSafeInteger(sizeHint)&&sizeHint>0?sizeHint:0;
+    const initial=!sink&&Number.isSafeInteger(sizeHint)&&sizeHint>0?sizeHint:0;
     // For chunked replies, resize one backing store where the runtime permits
     // it. A fixed-size fallback keeps compatibility with older edge runtimes.
-    const grow=typeof ArrayBuffer.prototype.resize==='function';
+    const grow=!sink&&typeof ArrayBuffer.prototype.resize==='function';
     const backing=grow?new ArrayBuffer(initial,{maxByteLength:limit}):null;
     let out=grow?new Uint8Array(backing):Buffer.alloc(initial);
     let size=0,wire=0;
     const add=part=>{
       const end=size+part.byteLength;
       if(end>limit)mediaProblem('size');
+      if(sink){sink(part);size=end;return}
       if(end>out.length){
         const capacity=Math.min(limit,Math.max(65536,out.length*2,end));
         if(grow)backing.resize(capacity);
@@ -338,6 +342,7 @@ async function mediaDownload(url, limit, diagnostic=false, deadline=Infinity,dec
       if(done){
         // A file cannot be exposed until the final padding has been validated.
         if(decoder)add(decoder.final());
+        if(sink)return size;
         if(grow){
           backing.resize(size);
           return Buffer.from(backing,0,size);
@@ -356,7 +361,7 @@ async function mediaDownload(url, limit, diagnostic=false, deadline=Infinity,dec
   }
 }
 
-function incomingImage(data) {
+function incomingImage(data,raw=false) {
   if (!data.length) mediaProblem('empty');
   if (data.length>MEDIA_LIMIT) mediaProblem('size');
   const jpg=data[0]===255 && data[1]===216;
@@ -371,7 +376,8 @@ function incomingImage(data) {
     if(error.stage==='dimensions'||error.stage==='animation')throw error;
     mediaProblem(parts.step);
   }
-  return {type:'image',mimeType,data:data.subarray(0,parts.end).toString('base64')};
+  const image=data.subarray(0,parts.end);
+  return {type:'image',mimeType,data:raw?image:image.toString('base64')};
 }
 
 // Keep one output buffer and a bounded temporary cipher block. Concatenating
@@ -386,7 +392,7 @@ function mediaTransform(input,cipher,encrypt){
   return out.subarray(0,written);
 }
 
-export async function readImage(descriptor,diagnostic=false) {
+export async function readImage(descriptor,diagnostic=false,raw=false) {
   let stage='descriptor';
   try {
     if(descriptor?.tooLarge)mediaProblem('size');
@@ -394,7 +400,7 @@ export async function readImage(descriptor,diagnostic=false) {
     mediaRequire(key === null || (typeof key === 'string' && MEDIA_HEX.test(key)));
     const target=mediaURL('download',url);
     stage='download';
-    const content = await mediaDownload(target, MEDIA_LIMIT + (key ? 16 : 0),diagnostic);
+    let content = await mediaDownload(target, MEDIA_LIMIT + (key ? 16 : 0),diagnostic);
     if (!content.length) mediaProblem('empty');
     let data = content;
     if (key) {
@@ -405,14 +411,15 @@ export async function readImage(descriptor,diagnostic=false) {
         const decoder=createDecipheriv('aes-128-ecb',Buffer.from(key,'hex'),null);
         data=mediaTransform(content,decoder,false);
       } catch {
-        try { return incomingImage(content); } catch (e) {
+        try { return incomingImage(content,raw); } catch (e) {
           if(['size','dimensions','animation'].includes(e.stage))throw e;
           mediaProblem('decrypt');
         }
       }
     }
+    content=null; // Drop the encrypted buffer before Base64 and JSON serialization.
     stage='container';
-    return incomingImage(data);
+    return incomingImage(data,raw);
   } catch (e) {
     const known=/^(?:empty|size|dimensions|format|decrypt|png|gif|webp|animation|jpeg_(?:header|frame|segment|marker|scan|data)|http_[1-5][0-9]{2}|http_400_(?:length|header|parameter|expired|missing|policy|proxy|generic|other|empty))$/;
     if (e?.name==='TimeoutError'||e?.name==='AbortError') stage='timeout';
@@ -443,7 +450,7 @@ export async function uploadImage({ data, mimeType, owner, wx, deadline=Infinity
 }
 
 // A Workers FixedLengthStream supplies the exact Content-Length needed by
-// the CDN without allocating another whole 12/20 MiB encrypted body. Keep
+// the CDN without allocating another full-size encrypted body. Keep
 // the buffer path for small attachments and hosts without this stream.
 // https://developers.cloudflare.com/workers/runtime-apis/streams/transformstream/#fixedlengthstream
 async function mediaPost(url,raw,key,length,deadline){
@@ -574,26 +581,99 @@ async function mediaAttachment(file,deadline,limit) {
   return mediaDownload(url, limit,false,deadline);
 }
 
+// A normal MCP JSON result with backpressure. Serialize a validated, authorized
+// picture in multiples of three bytes, so only the final chunk needs Base64
+// padding. Never concatenate the image into an additional full JSON string.
+function mediaImageResponse(id,{content},headers,release) {
+  const [image,...notes]=content;
+  let picture=image.data;
+  mediaRequire(Buffer.isBuffer(picture)&&image.type==='image'&&
+    notes.every(x=>x.type==='text'&&typeof x.text==='string'));
+  const encoder=new TextEncoder();
+  const head=JSON.stringify({jsonrpc:'2.0',id}).slice(0,-1)+
+    ',"result":{"resultType":"complete","content":[{"type":"image","mimeType":'+
+    JSON.stringify(image.mimeType)+',"data":"';
+  const tail='"}'+notes.map(n=>','+JSON.stringify(n)).join('')+']}}';
+  let pos=0,timer;
+  const finish=()=>{
+    if(!picture)return;
+    picture=null;
+    clearTimeout(timer);
+    release?.();
+  };
+  const body=new ReadableStream({
+    start(c){
+      c.enqueue(encoder.encode(head));
+      timer=setTimeout(()=>{finish();c.error(new Error('image_stream_timeout'))},30000);
+      timer?.unref?.();
+    },
+    pull(c){
+      try{
+        const next=Math.min(picture.length,pos+3*16384);
+        c.enqueue(encoder.encode(picture.subarray(pos,next).toString('base64')));
+        pos=next;
+        if(pos===picture.length){
+          c.enqueue(encoder.encode(tail));
+          c.close();
+          finish()
+        }
+      }catch(e){finish();throw e}
+    },
+    cancel:finish
+  });
+  return new Response(body,{headers:{...headers,'Content-Type':'application/json'}})
+}
+
+// Per-isolate memory guard. No user data, request objects or promises cross
+// requests. A dropped request leaves only a short timeout, not a durable lock.
+// The caller holds this through JSON serialization and releases in finally.
+const mediaHeavyTools=new Set(['wechat_image','wechat_document','wechat_check_output',
+  'wechat_notify_media','wechat_reply_image','wechat_reply_generated_image','wechat_reply_document']);
+let mediaLease;
+function mediaClaim(name) {
+  if(!mediaHeavyTools.has(name))return null;
+  const now=Date.now();
+  if(mediaLease?.until>now)throw mediaFailure('media_busy','busy');
+  const lease={until:now+90000};
+  mediaLease=lease;
+  return ()=>{if(mediaLease===lease)mediaLease=null};
+}
+function mediaBudget(limit) {
+  mediaRequire(Number.isSafeInteger(limit)&&limit>0&&(limit<=FILE_LIMIT||limit===LARGE_FILE_LIMIT));
+  return limit;
+}
+
 // Shared only inside the Site. Never expose the returned URL, key, or CDN ticket.
 // Unlike pictures, iLink files must always carry an AES key.
 export const mediaTransport = {
   limit:FILE_LIMIT,
+  largeLimit:LARGE_FILE_LIMIT,
+  claim:mediaClaim,
+  readPicture:descriptor=>readImage(descriptor,false,true),
+  imageResponse:mediaImageResponse,
   imageLimit:MEDIA_LIMIT,
   capture(media) {
     const descriptor=mediaDescriptor({media});
     return descriptor?.key ? descriptor : null;
   },
-  async read({url,key},deadline,limit=FILE_LIMIT) {
+  async read({url,key},deadline,limit=FILE_LIMIT,sink=null) {
     mediaRequire(typeof key==='string' && MEDIA_HEX.test(key) && Date.now()<deadline);
-    mediaRequire(Number.isSafeInteger(limit)&&limit>0&&limit<=FILE_LIMIT);
+    mediaBudget(limit);
     const decoder=createDecipheriv('aes-128-ecb',Buffer.from(key,'hex'),null);
-    const plain=await mediaDownload(mediaURL('download',url),limit+16-limit%16,false,deadline,decoder);
-    mediaRequire(plain.length>0 && plain.length<=limit);
+    // A sink is an internal staging buffer only. Its partial data must not be
+    // released before the entire protected object and byte count pass.
+    mediaRequire(sink===null||typeof sink==='function'&&limit===LARGE_FILE_LIMIT);
+    const plain=await mediaDownload(mediaURL('download',url),limit+16-limit%16,false,deadline,decoder,sink);
+    const count=sink?plain:plain.length;
+    if(count>limit)mediaProblem('size');
+    mediaRequire(count>0);
     return plain;
   },
-  attachment:(file,deadline,limit=FILE_LIMIT)=>mediaAttachment(file,deadline,Number.isSafeInteger(limit)&&limit>0?Math.min(limit,FILE_LIMIT):0),
-  async upload(raw,owner,wx,deadline) {
-    mediaRequire(Buffer.isBuffer(raw) && raw.length>0 && raw.length<=FILE_LIMIT);
+  async attachment(file,deadline,limit=FILE_LIMIT) {
+    return mediaAttachment(file,deadline,mediaBudget(limit));
+  },
+  async upload(raw,owner,wx,deadline,limit=FILE_LIMIT) {
+    mediaRequire(Buffer.isBuffer(raw) && raw.length>0 && raw.length<=mediaBudget(limit));
     const uploaded=await mediaUpload(raw,owner,wx,deadline,3);
     return uploaded.media;
   }

@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.8.0"><img alt="预览版 v1.8.0-preview.1" src="https://img.shields.io/badge/preview-v1.8.0--preview.1-b56a0b?style=flat-square"></a>
   <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.7.0"><img alt="正式版 v1.7.0" src="https://img.shields.io/badge/stable-v1.7.0-09855e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
@@ -22,92 +23,90 @@
 
 ## 说一句，扫个码
 
-在 ChatGPT 里，私聊你想接入的 **Dot**。
+日常使用推荐 [v1.7.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.7.0#basic)。想试 **v1.8.0-preview.1**，在 ChatGPT 私聊你要接入的 **Dot**，发下面这句话。已安装的用户请[在原私有站点升级](#upgrade)。
 
 ```text
-请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.7.0 把你接到我的微信，自动回复我发的文字。
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.8.0 把你接到我的微信，自动回复文字，优先检查能否不注册 Cloudflare 就关页收信。
 ```
 
-Dot 会检查已有连接，按需部署私有站点并订阅来信。按提示授权，打开 Dot 发来的私有页面，**用本人微信扫码确认**。给 ClawBot 发一句「你好」，收到回复就能聊了。已有有效绑定会跳过扫码。
+Dot [核对原站点和来信任务](docs/connect.md)，缺少时才创建。按提示授权，打开私有入口，用本人微信扫码确认。给 ClawBot 发一句「你好」，收到回复就能聊了。**已有有效绑定跳过扫码，已有收信器继续用。**
 
-**基础模式需要保持页面打开。** 已有云端收信器会继续沿用。日常文字聊天无需开启记忆、派工或电脑权限。
+- **想开新功能**，告诉原 Dot「帮我打开微信多图对比和语音转写」。在[私有设置页](docs/preferences.md)核对变更，一次确认保存。Dot 再按你的授权核对原任务。
+- **想关页收信**，告诉原 Dot「帮我检查能否不注册 Cloudflare 就关页收信」。基础模式要保持页面打开。预览版可尝试 ChatGPT 定时查收，或用[自己的常开设备](docs/connect.md#device)收信。
 
 <a id="cloud"></a>
 
 <details>
-<summary><strong>想关掉页面继续聊？</strong></summary>
+<summary><strong>关页收信怎么选？</strong></summary>
 
-对同一个 Dot 说「我想关掉页面也能收到微信回复，帮我开通云端收信」。首次接入也可以把这句话加在上面的指令后面。
+先让 Dot 检查现有收信器。有可用的就沿用，避免重复查收。以下两种[免注册方案](docs/background.md)均需单独授权，仍待微信真机验证。
 
-[自动部署](references/deploy.md#optional-unattended-delivery)为实验功能。新建收信器需要 Dot 能运行部署命令、你自己的 Cloudflare 账号和单独授权。站点服务凭据将作为加密 Secret 存入你的 Worker，可调用私有站点服务接口。云资源和 ChatGPT 用量计入各自账号。关页后请让 Dot [检查后台收信](docs/verification.md#background)，再发一句微信验证。
+| 方式 | 适用条件 |
+| --- | --- |
+| ChatGPT 定时查收 | 账号能创建定时任务，任务能调用 `wechat_receive`。按平台允许的频率，每次只查一次。可能计入任务额度，消息要等到下次查收 |
+| 本人常开设备 | 通过安全管道向本人设备上的收信进程提供站点服务凭据。设备需保持联网和唤醒，进程退出或设备休眠即中断 |
+
+另可选[自己的 Cloudflare Worker](references/deploy.md#optional-unattended-delivery)。自动部署仍在实验中，需要部署工具、云账号和单独授权。Worker 用加密 Secret 保存可访问私有站点服务接口的凭据。资源计入你的账号。
+
+关掉所有绑定页面后，请 Dot 核对查收记录是否持续更新，再用新私聊确认只收到一次匹配的回复。
 
 </details>
 
 <details>
 <summary>接入条件和常见问题</summary>
 
-微信需支持 ClawBot，ChatGPT 需支持 Dot、私有 Sites、插件和 MCP Events。基础模式无需其他云账号。订阅生效后，首次打开私有页会自动请求二维码。支持的客户端也可以使用对话内的实验性扫码卡片，卡片本身无法持续收信。
+微信需支持 ClawBot，ChatGPT 需支持 Dot、私有 Sites、插件和 MCP Events。基础模式无需额外云账号。订阅就绪后，新用户打开私有页会自动出码。部分客户端支持实验性对话内扫码卡片，卡片本身不能持续收信。
 
-如果二维码没出现，或发消息后没收到回复，告诉原来的 Dot「帮我检查微信连接」。先[检查订阅和收信状态](docs/verification.md#subscription)，无需反复扫码。不要把二维码或验证码发到聊天里。
+没有二维码或回复时，先告诉原 Dot「帮我[检查微信连接](docs/verification.md#subscription)」。无需重复扫码。请勿把二维码、验证码或密钥发到聊天里。
 
 </details>
 
-**[v1.7.0 正式版](docs/verification.md#v17)**　用微信查任务进度，或把连续对话记忆扩展到 24 轮、7 天。两项均需单独开启。在同一页核对两项变更，一次确认保存。 在微信发 `/tasks` 查看已登记的任务，或用 `/task T42AF09` 查询指定任务。请换成自己的短号。
-
-<a id="work"></a>
-
-## 在微信里派工
-
-先在 ChatGPT 向原来的 Dot [一次说明允许它做哪些事](docs/delivery.md)。可单独选择 Dot 内部子代理、电脑上的 Codex 项目、完工通知和文件交付。安装本身不会开放这些权限。
-
-| 微信里这样说 | Dot 会怎么做 |
-| --- | --- |
-| `/dot 让三个子代理分别评估成本、工期和风险，最后给我一个建议。` | 仅使用 Dot 内部后台子代理。实际接单后汇报分工。不可用时停止并说明 |
-| `让 Windows 上的 Codex 在日历项目修复导出空白页，跑完测试告诉我。` | 在已授权的项目派工，返回任务短号。支持已连接的 Windows 和 Mac，目标电脑需在线 |
-| `/tasks` 或 `哪些任务还在跑？` | 在[微信任务中心](docs/delivery.md#tasks)查看已登记的微信派工，不扫描电脑上的旧项目 |
-| `/task T42AF09` 或 `T42AF09 进度怎么样？` | 按实际短号查进度，只读查询不会启动或重跑任务 |
-| `继续 T42AF09，保留原来的页边距。` | 在已授权范围内继续原线程。已授权独立跟踪时，任务结束后另发一次结果 |
-| `把 T42AF09 新生成的报告、ZIP 和演示视频发给我。` | 拿到原件后逐一核对大小、格式和 SHA-256，通过后逐份发到本人微信 |
-
-**主动交付支持 [21 种格式](docs/delivery.md#附件范围)**，包括 JPEG、PNG、10 种文档、受限 ZIP、MP4、MOV、WebM、MP3、M4A、WAV、OGG 和 FLAC。图片每张 **12 MiB**，其余每份 **20 MiB**。音视频以文件形式发送。仅有电脑路径时无法交付，需要跟踪流程能拿到原件。
-
-[两条微信测试指令](docs/verification.md#v15) · [电脑权限](references/device-status.md) · [查看版本变化](CHANGELOG.md)
+[预览版验收与待测项](docs/verification.md#v18) · [大文件限制与原因](docs/media-limits.md) · [更新记录](CHANGELOG.md)
 
 <a id="features"></a>
 
 ## 日常聊天与提醒
 
-新安装默认只处理本人私聊文字。两种模式都支持以下设置。在私有页面打开 **进阶功能**，逐项勾选需要的权限并保存。需要扩大来信任务权限时，核对 **给 Dot 的授权说明**，复制到原来的 Dot 对话中确认。
+新安装默认只处理本人发给 ClawBot 的私聊文字。其余功能可在 ChatGPT 告诉原 Dot，或到私有页「进阶功能」按需开启。每条消息或合并后的一组消息最多回复一次。
 
 | 功能 | 用法与边界 |
 | --- | --- |
-| [连续对话](docs/verification.md#v17) | 标准档最多 6 轮、24 小时，扩展档最多 24 轮、7 天。仅保留同一私聊已回复的纯文字问答，每方每轮最多 500 字，每次带入最多 12,000 字。切档清空旧记忆 |
-| [微信任务中心](docs/delivery.md#tasks) | 打开「任务与提醒」并授权原 Dot，记录新派工的进度和结果。最多 50 条、30 天。关闭或清空不影响原任务 |
-| 连发合并 | 同轮短句相邻间隔不超过 3 秒，总跨度不超过 6 秒。附件与提问限 5 秒，最多 6 条、共 3,500 字符。以 `/dot`、`/codex` 等命令开头的消息单独处理。「正在输入」提示取决于微信 |
-| [引用文字](references/quotes.md) | 引用自己或 Dot 的文字提问。微信只给编号时，可另开短期匹配。若既没有文字或摘要，也匹配不到编号，请粘贴原文 |
-| [图片收发](docs/verification.md#images) | 每张最多 **12 MiB**。可读 JPEG、PNG 和部分静态 WebP、GIF，支持缩略图。实验性回图支持 JPEG、PNG |
-| 多图一起看 | 开启图片、合并和「多图一起看」，一次选 2–3 张图，紧接着问「按顺序比较这几张」。同轮 5 秒内到达时可一起回答 |
-| [生成图片](docs/verification.md#generated) | 开启图片和「生成图片回复」，再明确要求 Dot 画图。来信任务需有生图工具，并能把本次生成的图片作为附件发回 |
-| 语音转写 | 使用微信随附的转写回答。只开启转写时，不下载录音 |
-| [按需读取原声](references/audio.md) | WAV、MP3 和部分 PCM 需任务支持听音。PCM16 WAV 或 PCM 还能测时长、发声段和停顿。SILK 优先用转写，解码需另行授权 |
-| [语音回复](references/voice-reply.md) · 实验 | 明确要求「用语音回答」。任务需能合成并发送 MP3 或 PCM16 WAV，微信里显示为文件。原声和语音回复均限 **60 秒、3 MiB** |
-| [文档收发](references/deploy.md#file-limits-and-text-pages) | PDF、DOCX 每份最多 **20 MiB**。扩展格式支持 XLSX、PPTX 及 UTF-8 的 TXT、MD、LOG、CSV、TSV、JSON。文本可分页读取，扫描件建议发图片 |
-| [主动提醒](references/deploy.md#owner-reminders) | 保存最多 5 个主题，先发一条新私聊，再在 ChatGPT 单独授权时间和内容。另开附件提醒和对应格式权限，可发送指定的[任务成果](docs/delivery.md) |
-| 订阅与诊断 | [收发记录](docs/verification.md#v16)可查待回复进度、自动续订、记忆条数、读图、引用和发送状态。文字提醒单独记录，最近 12 次主动附件可逐条核对 |
+| [连续对话](docs/preferences.md#长记忆) | 标准档 6 轮、24 小时，扩展档 24 轮、7 天。新增可选长记忆，最多 100 轮、30 天、256 KiB。只记本私聊已回复的纯文字问答，**切档清空旧记忆** |
+| 合并与[引用](references/quotes.md) | 同轮短句间隔不超过 3 秒，总跨度最多 6 秒，图文限 5 秒。最多 6 条、3,500 字。`/dot` 等命令单独处理。引用缺少原文时可另开短期编号匹配 |
+| [看图](docs/verification.md#images)和[生图](docs/verification.md#generated) | 每张最多 16 MiB。可读 JPEG、PNG 和部分静态 GIF、WebP。开启多图对比后，一起发 2–3 张图，紧接着提问。生成图片需来信任务有生图工具且能回传 JPEG 或 PNG |
+| [语音理解](references/audio.md)和[语音回复](references/voice-reply.md) | 只开转写时使用微信附带的文字。读取原声需另外授权和听音能力。来信任务支持时，可要求合成 MP3 或 PCM16 WAV 文件。原声和语音回复各限 60 秒、3 MiB |
+| [文档](docs/media-limits.md) | PDF、DOCX 每份 20 MiB。扩展格式包括 32 MiB 的 TXT、MD、LOG 和 20 MiB 的 XLSX、PPTX、CSV、TSV、JSON。文字可分页读取 |
+| [主动提醒](docs/preferences.md#提醒主题) | 在私有页手动列出允许的主题，每项 1–32 字，整份列表 8 KiB，取消五项上限。增删或替换主题后发一条新私聊，另在 ChatGPT 授权具体时间和内容 |
+| [收发记录](docs/verification.md#v16) | 可查订阅续期、待回复进度、记忆、附件和引用状态。文字提醒与最近 12 次主动附件分开记录 |
 
-每条来信或合并后的一组消息只回复一次，可选文字、图片、语音文件或文档。大文件请使用 ChatGPT 附件，内联数据和整份文档返回上限为 3 MiB。微信、任务与客户端还可能有[额外限制](docs/verification.md#sizes)。
+长记忆每轮每方最多 3,500 字，标准和扩展各 500 字，按 UTF-16 计。每页最多读入 12,000 字，必要时按当前问题向前翻页。达到保留上限后先删最早的完整问答。不会同步其他微信聊天或 ChatGPT 全局记忆。
+
+<a id="work"></a>
+
+## 在微信里派工
+
+先请原 Dot [核对权限](docs/delivery.md)。内部子代理、电脑项目、任务中心、完工通知和文件交付分别授权。
+
+| 微信里这样说 | Dot 会怎么做 |
+| --- | --- |
+| `/dot 让三个子代理分别评估成本、工期和风险。` | 只用 Dot 内部子代理。实际接单后汇报分工，不可用时说明 |
+| `让 Windows 上的 Codex 在日历项目修复导出空白页，跑完测试告诉我。` | 在已授权项目派工，返回任务短号。[目标电脑](references/device-status.md)（Windows 或 Mac）需在线 |
+| `/tasks` 或 `/task T42AF09` | [任务中心](docs/delivery.md#tasks)查已登记的新派工，最多 50 条、30 天。用实际短号查进度，不重跑 |
+| `继续 T42AF09，完成后发报告和演示视频。` | 续办原线程。独立跟踪获准并可用时，完成后发简报，核对本轮原件后逐份发回 |
+
+[主动交付支持 21 种格式](docs/delivery.md#附件范围)。图片 16 MiB，TXT、MD、LOG 和 8 种音视频文件 32 MiB，其余文档和普通 ZIP 20 MiB。大文件请用实际文件附件，内联数据和整份文档返回限 3 MiB。仅有电脑路径无法交付。
 
 <a id="upgrade"></a>
 
-## 已经装过，怎么升级？
+## 原地升级
 
-v1.5.0、v1.6.0 两个候选版、v1.6.0 正式版和 v1.7 两个预览版均可直接[原地升级](references/deploy.md#existing-installations)。把以下指令发给 **原来的 Dot**。现有设置和权限会保留。
-
-**启用新功能**　在私有页的「进阶功能」里，按需选择「任务与提醒 → 微信任务中心」和「对话与记忆 → 扩展」。点「保存设置」，核对变更后点「确认保存」。**切换档位会清空旧记忆**。看到「已保存」再让原 Dot [核对任务和记忆权限](docs/verification.md#v17)。
+把下面这句话发给 **原来的 Dot**。普通绑定请求不会替你升级。升级也不会自动开启新权限。
 
 ```text
-请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.7.0 把我的微信助手原地升级到正式版，保留已有连接、任务和权限，完成后帮我检查。
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.8.0 把原私有站点升级到 v1.8.0-preview.1，保留绑定、订阅、收信器、任务和权限，完成后核对版本和收发状态。
 ```
+
+[升级步骤](docs/connect.md#原地安装与更新) · [预览版验收](docs/verification.md#v18) · [稳定版验收](docs/verification.md#v17)
 
 <a id="muse"></a>
 <a id="verification"></a>
@@ -115,40 +114,33 @@ v1.5.0、v1.6.0 两个候选版、v1.6.0 正式版和 v1.7 两个预览版均可
 ## 常见问题
 
 <details>
-<summary>/dot 会扣 ChatGPT 或 Codex 的额度吗？</summary>
+<summary>/dot 会消耗额度吗？</summary>
 
-按 [OpenAI 用量说明](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits)，Dot 自己承担的工作目前不扣两者共享额度。另行启动的 ChatGPT 或 Codex 任务会计入。`/dot` 是给原 Dot 的执行限制，站点看不到实际扣量。请用原 Dot 的活动记录核对执行方。
-
-</details>
-
-<details>
-<summary>为什么 Muse 扫码后可以直接关页？Dot 每小时只能回复两次吗？</summary>
-
-[Muse](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill/blob/369a9061897c60ad459dc9deecf831251b1ea07c/SKILL.md#L74-L82) 通过运行环境中的后台任务查收微信。本项目由页面或云端收信器触发私有站点查收微信 iLink 消息，再由 MCP Events 唤醒 Dot。云端收信器每分钟启动一轮，轮内可以连续查收多次。空轮询无需唤醒模型。
-
-项目没有每小时两次的回复上限，也没有给提醒设置四小时截止线。微信可能拒绝旧会话，平台调度和任务额度也会影响回复。ChatGPT 发起[自动续订](references/deploy.md#automatic-subscription-renewal)，订阅到期后请让原来的 Dot 核对已有任务。
+`/dot` 指定仅用 Dot 内部子代理。站点无法核实实际用量，不能保证零消耗。请核对原 Dot 的活动记录和[账号用量说明](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits)。
 
 </details>
 
 <details>
-<summary>微信里的 Dot 能查看我授权过的电脑吗？</summary>
+<summary>为什么 Muse 扫码后能关页？Dot 每小时只能回复两次吗？</summary>
 
-微信助手没有内置电脑访问功能。来信任务能否查询电脑状态，取决于该任务能否调用已授权的只读状态来源，以及你是否在 ChatGPT 明确允许将指定信息发回本人微信。详见[电脑状态与任务权限](references/device-status.md)。
+[Muse](https://github.com/samirlindskog538-web/muse-wechat-ilink-skill/blob/369a9061897c60ad459dc9deecf831251b1ea07c/SKILL.md#L74-L82) 依靠运行环境中的后台任务。这里由页面或[独立收信方式](docs/background.md)触发站点查收，收到来信后由 MCP Events 唤醒 Dot。
+
+项目没有每小时两次的回复上限，也没有给提醒设置四小时截止线。微信可能拒绝旧会话，调度、额度和[订阅续期](references/deploy.md#automatic-subscription-renewal)也会影响回复。
 
 </details>
 
 <details>
-<summary>怎样判断收发是否成功？</summary>
+<summary>怎么确认发送成功？</summary>
 
-在「收发记录」核对时间和结果。微信接口接受发送后，还要在手机上核对回复、图片或文件。结果不明时不要重发。[逐项验收](docs/verification.md#v16)列出了真机测试方法和模拟测试范围。
+在「收发记录」核对时间和结果。微信接口接受后，还要在手机上核对回复或打开附件。结果不明时别重发。请按[验收指南](docs/verification.md#v18)区分模拟结果和真机反馈。
 
 </details>
 
 ## 隐私与停用
 
-只处理本人发给 ClawBot 的新私聊。项目不读取其他聊天、群聊、通讯录或朋友圈。事件只携带消息编号。登录凭据和待回复内容在个人站点加密保存，发送成功后移除待回复内容，未回复内容在 24 小时后过期。
+站点不读取其他聊天、群聊、通讯录或朋友圈。来信事件只携带消息编号。凭据和待回复内容加密保存，成功回复后移除待回复内容，未回复内容 24 小时后过期。
 
-连续对话、引用匹配和任务中心分别授权。引用索引最多保存 32 条新文字片段，每条 500 字符，24 小时过期。暂停收信会清空对话记忆和引用缓存。清除任务记录请到「任务与提醒」。请勿公开私有页面、登录二维码、验证码或令牌。
+暂停收信会清空记忆和引用缓存。引用缓存最多保留 24 小时内的 32 条文字片段。任务记录在「任务与提醒」单独清除，清除不影响原任务。
 
 [安全说明](SECURITY.md) · [停用并解绑](docs/verification.md#disconnect) · [部署指南](references/deploy.md) · [反馈问题](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
 
@@ -158,7 +150,7 @@ v1.5.0、v1.6.0 两个候选版、v1.6.0 正式版和 v1.7 两个预览版均可
 使用 Node.js 22.13 或更新版本，无需登录微信。
 
 ```bash
-git clone --branch v1.7.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch preview/v1.8.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/doctor.mjs
 node scripts/test.mjs

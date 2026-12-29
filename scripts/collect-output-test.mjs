@@ -102,7 +102,7 @@ try {
   }
   fs.symlinkSync(file('out'),file('linkdir'),'junction');
   call(['linkdir/RESULT.TXT'],'unsafe_file');
-  for (const [name,mib] of [['large.png',12],['large.zip',20]]) {
+  for (const [name,mib] of [['large.png',16],['large.zip',20],['large.mp4',32],['large.log',32],['large.json',20]]) {
     write(name,'');
     call([name],'invalid_size');
     const limit = mib*1024*1024;

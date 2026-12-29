@@ -32,7 +32,7 @@ assert.deepEqual(anonymous.local,{node:true,files:true});
 assert.equal(anonymous.receiver,null);
 assert.ok(anonymous.missing.includes('inspect_site'));
 assert.match(anonymous.prompt,/基础/);
-assert.ok(anonymous.prompt.includes('/tree/v1.7.0 '));
+assert.ok(anonymous.prompt.includes('/tree/preview/v1.8.0 '));
 const offline=async (change={},mode='basic',taskVerified=true)=>{
   const data=await doctor({status:{...status,...change},mode,taskVerified},{now});
   clean(data);

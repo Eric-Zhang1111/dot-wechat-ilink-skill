@@ -23,6 +23,11 @@ const callback = 'https://connectors.api.openai.com/test';
 const keys = [Buffer.alloc(32, 4), Buffer.alloc(32, 5)];
 let clock = 1800000000000, generation = 0, worker;
 let batch = [], status = 200, expired = false;
+const created=new Map();
+function enqueue(...ids){
+ for(const id of ids)if(!created.has(id))created.set(id,clock);
+ batch.push(...ids)
+}
 const events = [], cursors = [], sent = [], unknown = [];
 const checks = [], verifyPlan = [], deliveryPlan = [];
 const echo = body => Response.json({challenge:body.challenge});
@@ -47,7 +52,7 @@ globalThis.fetch = async (url, init) => {
       cursors.push(body.get_updates_buf);
       if (expired) return Response.json({errcode:-14});
       return Response.json({get_updates_buf:'c'+cursors.length, msgs:batch.splice(0).map(id => ({
-        message_id:id, message_type:1, context_token:'ctx'+id, from_user_id:'owner', to_user_id:'bot',
+        message_id:id, create_time_ms:created.get(id), message_type:1, context_token:'ctx'+id, from_user_id:'owner', to_user_id:'bot',
         item_list:[{type:1,text_item:{text:'message '+id}}]
       }))});
     case '/ilink/bot/sendmessage':
@@ -95,7 +100,7 @@ const pass = label => console.log('ok', ++count, label);
 await restart();
 const {nonce} = await call('/begin');
 await call('/scan', {nonce});
-batch.push('old');
+enqueue('old');
 assert.equal((await call('/poll')).pending, 1);
 await restart();
 const initial = await subscribe();
@@ -110,7 +115,7 @@ assert.equal((await call('/state')).replyQueue.blocked,1);
 assert.equal(events.length, 0);
 pass('cold worker restores login and cursor, timer excludes pre-subscription mail');
 
-batch.push('new', 'new');
+enqueue('new', 'new');
 status = 503;
 await timer();
 assert.equal((await call('/state')).delivery, 503);
@@ -142,7 +147,7 @@ assert.deepEqual(JSON.parse(fallback.content[0].text).messages.map(m=>m.body),['
 assert.equal((await queue()).opened,0);
 pass('503 retry survives restart and preserves event ID after backoff');
 
-batch.push('new');
+enqueue('new');
 clock += 61000;
 await timer();
 assert.equal(events.length, 2);
@@ -168,41 +173,47 @@ assert.deepEqual((await call('/state')).renewal,
 sub.delivery.secret = 'whsec_'+keys[1].toString('base64');
 assert.equal((await subscribe()).id, initial.id);
 signatures(checks.at(-1),keys[1],keys[0]);
-batch.push('rotate');
+enqueue('rotate');
 await timer();
 signatures(events.at(-1),keys[1],keys[0]);
 clock += 120001;
-batch.push('after');
+enqueue('after');
 await timer();
 signatures(events.at(-1),keys[1]);
 pass('subscription renewal and two-minute signature rollover');
 
 status = 503;
-batch.push('abandoned');
+enqueue('abandoned');
 await timer();
 assert.equal(events.length, 5);
 await rpc('events/unsubscribe', sub);
 assert.equal((await call('/state')).subscribed, false);
 status = 200;
-batch.push('gap');
-await timer();
+enqueue('gap');
+const gapStart=cursors.length;
+assert.equal((await timer()).idle,true);
+assert.equal(cursors.length,gapStart);
+clock++;
 await subscribe();
+batch.push('unverifiable-gap'); // no timestamp
 clock += 31000;
 await timer();
 assert.equal(events.length, 5);
-batch.push('fresh');
+enqueue('fresh');
 await timer();
 assert.equal(events.length, 6);
 pass('unsubscribe and resubscribe isolate old retries and gap messages');
 
 clock += sub.ttlMs+1;
-batch.push('late');
-await timer();
+enqueue('late');
+assert.equal((await timer()).idle,true);
 assert.equal((await call('/state')).subscribed, false);
 assert.equal(events.length, 6);
+clock++;
 await subscribe();
+clock++;
 status = 410;
-batch.push('gone');
+enqueue('gone');
 await timer();
 assert.equal(events.length, 7);
 assert.equal((await call('/state')).subscribed, false);
@@ -235,13 +246,13 @@ clock += 47999;
 assert.equal((await renewal()).state,'active');
 clock++;
 assert.equal((await renewal()).state,'due');
-batch.push('near-expiry');
+enqueue('near-expiry');
 await timer();
 assert.equal((await call('/state')).ack,clock);
 assert.equal((await renewal()).until,clock+12000);
 clock += 12000;
 const deliveredBeforeExpiry = events.length;
-batch.push('at-expiry');
+enqueue('at-expiry');
 await timer();
 assert.equal(events.length,deliveredBeforeExpiry);
 assert.equal(checks.length,beforeDue);
@@ -271,7 +282,7 @@ assert.equal((await failedVerification('callback_http',http(503))).subscribed,fa
 const restored = await subscribe();
 clock += 300001;
 status = 503;
-batch.push('before-refresh');
+enqueue('before-refresh');
 await timer();
 status = 200;
 const pending = events.at(-1);
@@ -374,7 +385,7 @@ assert.deepEqual(afterLateFailure.renewal,latest.renewal);
 assert.deepEqual(afterLateFailure.subscriptionCheck,latest.subscriptionCheck);
 pass('late verification refusal cannot replace a more recent successful renewal');
 
-batch.push('old-stream-blocked');
+enqueue('old-stream-blocked');
 const finishDelivery = await hold(deliveryPlan,timer);
 const oldRef = events.at(-1).body.data.ref;
 await cancelSub();
@@ -385,7 +396,7 @@ assert.deepEqual(await renewal(),newLease);
 assert.equal((await call('/state')).ack,0);
 clock += 31000;
 const beforeNew = events.length;
-batch.push('new-stream-only');
+enqueue('new-stream-only');
 await timer();
 assert.equal(events.length,beforeNew+1);
 assert.notEqual(events.at(-1).body.data.ref,oldRef);
@@ -394,6 +405,8 @@ assert.deepEqual([verifyPlan,deliveryPlan],[[],[]]);
 await cancelSub();
 pass('a late delivery 410 from a retired stream cannot terminate the replacement or replay old events');
 
+assert.equal((await timer()).idle,true);
+await subscribe();
 expired = true;
 await assert.rejects(timer(), /poll status/);
 const state = await call('/state');
@@ -423,7 +436,7 @@ expired=false;
 const fresh=await call('/begin');
 await call('/scan',{nonce:fresh.nonce});
 await subscribe();
-batch.push('delayed-callback');
+enqueue('delayed-callback');
 const scheduled=[];
 let finish;
 const waiting=new Promise(resolve=>{finish=resolve});

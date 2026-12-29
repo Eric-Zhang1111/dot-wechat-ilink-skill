@@ -33,8 +33,35 @@ assert.deepEqual(f.status(), {enabled:false, topics:[], ready:false});
 assert.ok(!JSON.stringify(f.state).includes('before'));
 await assert.rejects(f.send(), safe('notify_inactive'));
 for (const topics of [null, '喝水', ['a','a'], [' '], ['a '], ['*'], ['a'.repeat(33)],
-  ['a','b','c','d','e','f'], [2]]) assert.throws(() => f.settings(topics), safe('notify_topics'));
+  [2], Array(2), ['x',null]]) assert.throws(() => f.settings(topics), safe('notify_topics'));
 assert.throws(() => configureNotifications({},['喝水'],start), safe('notify_inactive'));
+
+// Limits follow the serialized bytes, including quotes, separators and UTF-8.
+const wide = fixture();
+const wideNames = Array.from({length:256},(_,i)=>String(i).padStart(29,'A'));
+wideNames[0] = wideNames[0].slice(1);
+assert.equal(Buffer.byteLength(JSON.stringify(wideNames)),8192);
+wide.settings(wideNames);
+assert.equal(wide.status().topics.length,256);
+wide.incoming('current');
+await wide.send({topic:wideNames[255],id:'last'});
+wide.settings([...wideNames].reverse());
+assert.equal(wide.status().ready,true);
+const large = [...wideNames];
+large[0] += 'X';
+assert.throws(()=>wide.settings(large),safe('notify_topics'));
+assert.throws(()=>wide.settings(Array.from({length:100},(_,i)=>String(i).padStart(32,'中'))),safe('notify_topics'));
+assert.equal(wide.status().ready,true);
+wide.settings(['甲','乙','丙','丁','戊','己','𠀋'.repeat(32)]);
+assert.equal(wide.status().ready,false);
+assert.throws(()=>wide.settings(['𠀋'.repeat(33)]),safe('notify_topics'));
+await assert.rejects(wide.send({topic:'己',id:'sixth'}),safe('notify_context'));
+wide.incoming('fresh');
+await wide.send({topic:'己',id:'sixth'});
+await assert.rejects(wide.send({topic:'*',id:'star'}),safe('notify_input'));
+wide.settings([]);
+await assert.rejects(wide.send({topic:'己',id:'seventh'}),safe('notify_inactive'));
+console.log('OK: 256 topics at 8192 bytes, 8193 rejected, UTF-8, renewal and revocation');
 
 const names = ['喝水','Walk 1','a-b','c_d','5'];
 f.settings(names);

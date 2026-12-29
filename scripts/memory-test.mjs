@@ -159,3 +159,61 @@ test('scope is limited to the same binding, subscription, session and causal pas
  pruneDialog(s,start+50);
  assert.equal(s.dialog,undefined)
 });
+
+test('long memory is opt-in, capped at 100 pairs and expires at 30 days',()=>{
+ const s=fixture('long');
+ assert.equal(dialogStatus(s).retentionHours,720);
+ for(let i=1;i<=102;i++)exchange(s,start+10*i,'q'+i,'a'+i);
+ const h=history(s,start+29*day);
+ assert.equal(h.length,200);
+ assert.equal(h[0].text,'q3');
+ assert.equal(h.at(-1).text,'a102');
+ pruneDialog(s,start+30*day+50);
+ assert.equal(s.dialog.turns.length,97);
+ pruneDialog(s,start+30*day+1100);
+ assert.equal(s.dialog.turns.length,0);
+ configureDialog(s,true,'standard',start+31*day);
+ assert.equal(dialogStatus(s).maxTurns,6)
+});
+
+test('long memory byte limit and pagination preserve pairs and private session scope',()=>{
+ const s=fixture('long');
+ for(let i=1;i<=100;i++)exchange(s,start+i*10,('问'+i).padEnd(500,'文'),'答'.repeat(500));
+ assert.ok(s.dialog.turns.length<100&&s.dialog.turns.length>30);
+ assert.ok(Buffer.byteLength(JSON.stringify(s.dialog.turns))<=256*1024);
+ const m=question(s,'follow up',start+1100);
+ exchange(s,start+1150,'future');
+ exchange(s,start+1160,'other','reply','another');
+ const paged=[];let page={offset:0};
+ while(page.offset!==undefined){
+   const rows=dialogHistory(s,m,start+1200,page);
+   assert.equal(rows.length%2,0);
+   assert.ok(rows.length>0&&rows.length<=24);
+   paged.unshift(...rows);
+   if(page.next!==undefined)assert.equal(page.next,page.offset+rows.length/2);
+   page={offset:page.next}
+ }
+ assert.deepEqual(paged.filter(x=>x.role==='user').map(x=>x.text),s.dialog.turns.slice(0,-2).map(x=>x.user));
+ assert.equal(dialogHistory(s,m,start+1200,{offset:-1}),undefined);
+ resetDialog(s,start+1210);
+ assert.equal(dialogHistory(s,m,start+1220,{offset:12}),undefined)
+});
+
+test('long mode retains the whole eligible message without splitting a pair over pages',()=>{
+ const s=fixture('long');
+ assert.equal(dialogStatus(s).maxCharsPerMessage,3500);
+ const q='a'.repeat(3499)+'Q',a='b'.repeat(3499)+'A';
+ exchange(s,start+10,q,a);
+ exchange(s,start+20,'x'.repeat(3499)+'😄',a);
+ const m=question(s,'go back',start+50),page={};
+ const recent=dialogHistory(s,m,start+51,page);
+ assert.equal(recent.length,2);
+ assert.equal(recent[0].text,'x'.repeat(3499));
+ assert.equal(page.next,1);
+ assert.deepEqual(dialogHistory(s,m,start+51,{offset:page.next}).map(x=>x.text),[q,a]);
+ for(const mode of ['standard','extended']){
+  const short=fixture(mode);
+  exchange(short,start+10,q,a);
+  assert.deepEqual(history(short,start+50).map(x=>x.text.length),[500,500])
+ }
+});

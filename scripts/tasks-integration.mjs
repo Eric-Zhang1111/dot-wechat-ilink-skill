@@ -19,7 +19,7 @@ test('private task index across opt-in, tracking, query and revocation',async t=
   }}};
   const origin='https://owner.test',callback='https://chatgpt.com/fixture';
   const queue=[],refs=[],sends=[],unexpected=[];
-  let clock=1800000000000,seq=0;
+  let clock=1800000000000,seq=0,intercept;
   t.mock.method(Date,'now',()=>clock);
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     const body=JSON.parse(init.body||'{}');
@@ -32,7 +32,7 @@ test('private task index across opt-in, tracking, query and revocation',async t=
     switch(new URL(url).pathname){
       case '/ilink/bot/get_bot_qrcode':return Response.json({qrcode:'test',qrcode_img_content:'data:image/png;base64,AA=='});
       case '/ilink/bot/get_qrcode_status':return Response.json({status:'confirmed',ilink_user_id:'owner',ilink_bot_id:'bot',bot_token:'offline'});
-      case '/ilink/bot/getupdates':return Response.json({msgs:queue.splice(0),get_updates_buf:'cursor-'+seq});
+      case '/ilink/bot/getupdates':if(intercept){const run=intercept;intercept=null;await run()}return Response.json({msgs:queue.splice(0),get_updates_buf:'cursor-'+seq});
       case '/ilink/bot/sendmessage':sends.push(body.msg);return Response.json({ret:0});
       default:unexpected.push(url);throw Error('Unexpected external request')
     }
@@ -82,8 +82,9 @@ test('private task index across opt-in, tracking, query and revocation',async t=
   const assignment='/dot 请让两个内部子代理分别复核测试计划，完成后汇报结果。';
   const {nonce}=await post('/begin');
   assert.equal((await post('/scan',{nonce})).status,'confirmed');
-  await rpc('events/subscribe',{name:'wechat.message.received',arguments:{},delivery:{
-    mode:'webhook',url:callback,secret:'whsec_'+Buffer.alloc(32,7).toString('base64')}});
+  const subscription={name:'wechat.message.received',arguments:{},delivery:{
+    mode:'webhook',url:callback,secret:'whsec_'+Buffer.alloc(32,7).toString('base64')}};
+  await rpc('events/subscribe',subscription);
   const tools=(await rpc('tools/list')).tools;
   for(const name of [list,write]){
     const tool=tools.find(x=>x.name===name);
@@ -205,5 +206,91 @@ test('private task index across opt-in, tracking, query and revocation',async t=
   assert.equal(reset.memoryCount,0);
   await reply(next,'older marker discarded');
   assert.equal((await status()).memoryCount,0);
+  const long=await post('/settings',{...settings,memoryMode:'long'});
+  assert.equal(long.memoryPolicy.maxTurns,100);
+  for(let n=0;n<14;n++){
+    const turn=await incoming(('topic '+n).padEnd(500,'a'));
+    await reply(turn,'x'.repeat(500))
+  }
+  const question=await incoming('older messages?');
+  assert.equal(question.history.length,24);
+  assert.equal(question.nextHistoryOffset,12);
+  const page={ref:question.ref,historyOffset:question.nextHistoryOffset};
+  const earlierPage=(await call('wechat_inbox',page)).messages[0];
+  assert.equal(earlierPage.history.length,4);
+  assert.ok(earlierPage.history[0].text.startsWith('topic 0'));
+  assert.equal(earlierPage.nextHistoryOffset,undefined);
+  assert.equal((await status()).lastHistory.entries,24);
+  await deny('wechat_inbox',{historyOffset:1});
+  await deny('wechat_inbox',{ref:question.ref,historyOffset:-1});
+  await deny('wechat_inbox',page,'stranger');
+  await deny('wechat_check',page);
+  await reply(question,'done');
+  assert.equal((await call('wechat_inbox',page)).messages.length,0);
+
+  // A cloud schedule is a separate one-shot poll. It returns no content,
+  // queues one event for the original Dot, and is not a timer heartbeat.
+  clock+=10000;
+  const before=refs.length,priorSends=sends.length;
+  const pollTool='wechat_receive';
+  const scheduled=tools.find(x=>x.name===pollTool);
+  assert.equal(scheduled.annotations.readOnlyHint,false);
+  assert.deepEqual(scheduled.inputSchema.properties,{});
+  queue.push({message_type:1,message_id:'delayed',from_user_id:'owner',to_user_id:'bot',
+    context_token:'private-context',create_time_ms:clock,item_list:[{type:1,text_item:{text:'private-body'}}]});
+  await deny(pollTool,{},'stranger');
+  await deny(pollTool,{ref:'fake'});
+  assert.equal(queue.length,1);
+  const receipt=await call(pollTool);
+  assert.deepEqual(receipt,{state:'checked',checkedAt:clock});
+  assert.equal((await status()).schedule,clock);
+  assert.equal((await status()).timer,0);
+  assert.equal((await status()).timerSource,null);
+  assert.equal(refs.length,before+1);
+  assert.equal(sends.length,priorSends);
+  assert.equal((await status()).replyQueue.notified,1);
+  const delivered=(await call('wechat_inbox',{ref:refs.at(-1)})).messages[0];
+  assert.equal(delivered.body,'private-body');
+  await reply(delivered,'ok');
+  await call(pollTool);
+  assert.equal(refs.length,before+1);
+  await post('/pause');
+  await deny(pollTool);
+  await post('/resume');
+  const service=async(path,source='device')=>(await worker.fetch(new Request(origin+path,{
+    method:'POST',headers:{'X-Dot-Timer':'1','X-Dot-Source':source}
+  }),env)).json();
+  assert.equal((await service('/health')).timerSource,null);
+  assert.equal((await service('/tick')).idle,true); // recent independent task
+  clock+=131000;
+  const previous=(await status()).schedule;
+  intercept=async()=>{await post('/pause');await post('/resume')};
+  assert.deepEqual(await call(pollTool),{state:'busy',checkedAt:0});
+  assert.equal((await status()).schedule,previous);
+  intercept=async()=>{await rpc('events/unsubscribe',subscription)};
+  assert.equal(await deny(pollTool),'receive_inactive');
+  assert.equal((await status()).schedule,previous);
+  assert.equal((await service('/tick')).idle,true);
+  await rpc('events/subscribe',subscription);
+  intercept=async()=>{await rpc('events/unsubscribe',subscription);await rpc('events/subscribe',subscription)};
+  assert.equal((await service('/tick')).idle,true);
+  assert.equal((await status()).timer,0);
+  assert.equal((await service('/tick')).idle,false);
+  assert.equal((await service('/health')).timerSource,'device');
+  assert.equal(await deny(pollTool),'receiver_exists');
+  assert.equal((await service('/tick','worker')).idle,true);
+  assert.equal((await service('/health')).timerSource,'device');
+  const timer=(await status()).timer;
+  const forget=async timer=>(await worker.fetch(new Request(origin+'/receiver/forget',{
+    method:'POST',headers:{origin,'X-Dot-UI':'1','oai-authenticated-user-id':'person'},
+    body:JSON.stringify({timer})
+  }),env)).json();
+  assert.equal((await forget(timer)).error,'receiver_changed');
+  clock+=131000;
+  assert.equal((await forget(timer-1)).error,'receiver_changed');
+  assert.equal((await forget(timer)).timer,0);
+  assert.equal((await service('/tick','worker')).idle,false);
+  assert.equal((await service('/health')).timerSource,'worker');
+  assert.equal(await deny(pollTool),'receiver_exists');
   assert.deepEqual(unexpected,[])
 });

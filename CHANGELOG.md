@@ -2,6 +2,17 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## [v1.8.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.8.0) · 2026-12-29
+
+- [对话接入与升级](docs/connect.md)按现有站点、订阅、任务和绑定给出下一步。已识别的完整模板可以原地更新。原 Dot 负责核对、私有发布和验收。
+- [对话式设置](docs/preferences.md)可在私有页一次确认需要启用的功能，取消不写入。提醒主题从最多 5 项改为整份列表 8,192 字节。
+- [关页收信](docs/background.md)可尝试独立的 ChatGPT 定时查收或本人常开设备，均无需另注册 Cloudflare。定时查收有延迟，设备方案依赖设备常开。沿用已有的云端收信器。
+- [长记忆](docs/preferences.md#长记忆)需单独开启，最多 100 轮、30 天、256 KiB，支持按需翻页。保留原有两档，切换时清空旧记忆。
+- [附件](docs/media-limits.md)的图片提高到 16 MiB，TXT、MD、LOG 和主动发送的音视频文件提高到 32 MiB。图片分块传输，其他文档与 ZIP 保持 20 MiB。
+- 修复查收时订阅变更造成的状态误报。新建替代订阅后，不自动处理订阅间断期或无法确认时间的旧消息。
+
+[验证范围及待测项](docs/verification.md#v18) · 日常安装仍用 v1.7.0 正式版。
+
 ## [v1.7.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.7.0) · 2026-12-29
 
 ### 微信任务中心与扩展连续记忆

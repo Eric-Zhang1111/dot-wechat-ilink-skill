@@ -2,11 +2,14 @@
 // Keep the most recent reservations per binding so the encrypted record stays
 // bounded. This is a replay history, not a lifetime limit on reminders.
 const noticeHistory = 4096;
+// Returned on every status check and written with the sealed owner state.
+// Budget the UTF-8 JSON list, so adding an ordinary sixth topic is harmless.
+const noticeTopicBytes = 8192;
 class NoticeError extends Error {
   constructor(code) { super(code); this.safe = code; }
 }
 function noticeTopic(t) {
-  return typeof t === 'string' && t.length <= 32 && t.trim() === t &&
+  return typeof t === 'string' && t.length <= 64 && [...t].length <= 32 && t.trim() === t &&
     /^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(t);
 }
 function noticeChannel(s) {
@@ -17,8 +20,13 @@ function noticeChannel(s) {
 // Only call from the authenticated owner UI. Changing topics requires a fresh
 // DM. Preserve the context on unrelated edits, and history across revocation.
 export function configureNotifications(s, topics, now) {
-  if (!Array.isArray(topics) || topics.length > 5 || new Set(topics).size !== topics.length ||
-      ![...topics].every(noticeTopic)) throw new NoticeError('notify_topics');
+  // Even a one-byte name needs two quotes and one separator, plus the list.
+  if (!Array.isArray(topics) || 4 * topics.length + 1 > noticeTopicBytes ||
+      ![...topics].every(noticeTopic) ||
+      new TextEncoder().encode(JSON.stringify(topics)).length > noticeTopicBytes)
+    throw new NoticeError('notify_topics');
+  const allowed = new Set(topics);
+  if (allowed.size !== topics.length) throw new NoticeError('notify_topics');
   let n = noticeChannel(s);
   if (topics.length && (!s.who || !s.login?.owner || !s.login.generation || s.paused))
     throw new NoticeError('notify_inactive');
@@ -26,7 +34,7 @@ export function configureNotifications(s, topics, now) {
     delete s.notifications;
   } else {
     n ??= {generation:s.login.generation, owner:s.login.owner, who:s.who, ids:[], topics:[]};
-    const same = topics.length === n.topics.length && topics.every(t => n.topics.includes(t));
+    const same = topics.length === n.topics.length && n.topics.every(t => allowed.has(t));
     s.notifications = {...n, topics:[...topics]};
     delete s.notifications.times; // Legacy hourly usage, irrelevant after upgrade.
     if (!same || !topics.length || s.paused) {

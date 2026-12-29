@@ -55,4 +55,16 @@ for(const ext of extra){
   for(const patch of [{extended:false},{outboundFormats:[]},{outputSupport:undefined}])
     check({...task,status:{...enabled,...patch}},false);
 }
+const limits={imageMiB:16,documentMiB:20,textFileMiB:32,mediaFileMiB:32};
+for(const [ext,miB] of Object.entries({png:16,jpg:16,jpeg:16,txt:32,md:32,log:32,
+  csv:20,tsv:20,json:20,zip:20,pdf:20,docx:20,webm:32,mp4:32,mov:32,wav:32,mp3:32,flac:32,m4a:32,ogg:32})){
+  const artifact={...file.artifact,ext,bytes:miB*1024*1024};
+  const withLimit={...file,artifact,status:{...enabled,limits}};
+  check(withLimit,true);
+  check({...withLimit,artifact:{...artifact,bytes:artifact.bytes+1}},false);
+  if(miB!==20){
+    check({...withLimit,status:enabled},false);
+    check({...withLimit,status:{...enabled,limits:{imageMiB:999,textFileMiB:999,mediaFileMiB:999}}},false);
+  }
+}
 console.log(calls.length+' offline delivery checks passed');

@@ -135,7 +135,7 @@ export async function doctor(input={}, {check=false,send=fetch,now=Date.now()}={
     if (cloud && receiver.background==='recent') missing.push('verify_background');
     if (!cloud || receiver.background==='recent') missing.push('verify_reply');
   }
-  const prompt='请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.7.0 的 AGENTS.md 和 SKILL.md 安装 v1.7.0 正式版，'+
+  const prompt='请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.8.0 的 AGENTS.md 和 SKILL.md 安装 v1.8.0-preview.1 预览版，'+
     (cloud?'用进阶模式接入我的微信，关页后继续收信。':'用基础模式接入我的微信并开启私聊文字自动回复。')+
     '先核对并复用本人原站点、绑定、订阅和收信器。仅在缺少时按流程安装，需要本人授权或扫码时再叫我。不要补发旧消息。';
   return {source:check?'health':receiver?'snapshot':'local',mode,local,receiver,

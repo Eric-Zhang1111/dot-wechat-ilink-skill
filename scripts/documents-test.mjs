@@ -215,7 +215,7 @@ try{
   await fail(readDocument({...pdfRef,size:null}),'document_unavailable');
   pass('reject failed downloads, malformed or plaintext files and active content without leaking diagnostics');
 
-  const limit=20*1024*1024;
+  const limit=32*1024*1024;
   const docRead=async(name,b,mode='auto',offset=0)=>{
     inbound(b);
     return readDocument(desc(name,b),Infinity,mode,offset);
@@ -332,7 +332,18 @@ try{
   await fail(direct('no.txt',Buffer.alloc(limit+1,66),'text/plain'),'document_attachment_failed');
   await fail(uploadDocument({data:{type:'Buffer',data:[65]},mimeType:'text/plain',fileName:'f.txt',owner,wx:noTicket}),'invalid_document');
   assert.equal(tickets,0);
-  pass('20 MiB direct file boundary, encrypted upload, preview and oversized file rejection');
+  for(const ext of ['md','txt','log']){
+    assert.equal(desc('test.'+ext,{length:limit}).size,limit);
+    assert.equal(desc('test.'+ext,{length:limit+1}),null);
+  }
+  for(const ext of ['csv','tsv','json','pdf','docx','pptx','xlsx']){
+    const maxSize=20*1024*1024;
+    assert.equal(desc('test.'+ext,{length:maxSize}).size,maxSize);
+    assert.equal(desc('test.'+ext,{length:maxSize+1}),null);
+    mock=()=>new Response('x',{headers:{'Content-Length':maxSize+1}});
+    await fail(readDocumentAttachment({...file,file_name:'test.'+ext,mime_type:'text/plain'},Infinity,true),'document_attachment_failed');
+  }
+  pass('32 MiB direct file boundary, encrypted upload, preview and oversized file rejection');
 
   // UTF-8 code points may straddle both transport and decoder boundaries.
   const portion=131072, split=Buffer.alloc(3*1024*1024+portion+301,65);
@@ -342,6 +353,13 @@ try{
   const exactEnd=await docRead('chapter.md',split,'text',split.length-2-15);
   assert.equal(exactEnd.text,'A'.repeat(15));
   await stage(docRead('chapter.md',split,'text',portion),'offset');
+  mock=()=>new Response(encrypted(split).subarray(0,-1));
+  await stage(readDocument(desc('chapter.md',split),Infinity,'text'),'download');
+  for(const n of [1,100]){
+    const raw=split.subarray(0,3*1024*1024+n);
+    inbound(raw);
+    await stage(readDocument({...desc('chapter.md',raw),size:null},Infinity,'resource'),'use_text');
+  }
   const invalidTail=Buffer.from(split);
   invalidTail[invalidTail.length-1]=0xf0;
   await stage(docRead('chapter.md',invalidTail,'auto'),'format');
