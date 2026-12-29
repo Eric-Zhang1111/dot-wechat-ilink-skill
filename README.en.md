@@ -20,6 +20,8 @@
 
 **[v1.5.0 is available](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0)**　Delegate parallel research to Dot or continue an existing Codex project on your computer. Receive updates, reports, archives, video and audio in the same WeChat conversation.
 
+**In testing** · [Message grouping fixes and the WeChat task center](#upgrade) are available separately. The default installation stays on v1.5.0.
+
 <a id="basic"></a>
 
 ## Install with one prompt
@@ -102,7 +104,12 @@ Each message or group gets one reply in one format. Use ChatGPT attachments for 
 
 ## Upgrade an existing installation
 
-**Optional preview** · [Try v1.6.0-rc.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/20d999a2d1b32bfcf1ddd5dfe53db7f2ff7fb24a/README.en.md#upgrade) for short message grouping, attachment delivery during a conversation and reply progress. Offline tests passed. Live WeChat checks are pending. The instructions below install the stable release.
+| Optional build | What to try | Verification |
+| --- | --- | --- |
+| [v1.6.0-rc.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/46daa4ccafd3c3526fb278c9a7c7f436cb7c1604/README.en.md#upgrade) | Group quick texts, check how they were grouped and review attachment receipts | 24 offline suites passed. Live retest pending |
+| [v1.7.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/5fb352cf47bdb7ec078e0dc5305e2319e93bdf33/README.en.md#upgrade) | Includes the grouping fix. Track new assignments with `/tasks` or extend memory to 24 exchanges over seven days | 27 offline suites passed. Live test pending |
+
+**Upgrade directly to either build.** Follow the instructions in the selected link. The task center and extended memory each require opt-in. Switching memory policies clears prior turns. The prompt below is for the stable release.
 
 To upgrade from an earlier release, delivery-1 or a v1.5 release candidate, send this to **your original Dot**. [Upgrades in place](references/deploy.md#existing-installations) keep existing settings. New permissions start off.
 

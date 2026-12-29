@@ -2,6 +2,11 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## 试用版 · 2026-12-29
+
+- [v1.7.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/5fb352cf47bdb7ec078e0dc5305e2319e93bdf33/docs/verification.md#v17)　微信任务中心和可选的 24 轮、7 天记忆。已包含 RC2 的修复，可直接从 v1.5.0 或 v1.6.0-rc.1 升级。
+- [v1.6.0-rc.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/46daa4ccafd3c3526fb278c9a7c7f436cb7c1604/docs/verification.md#v16)　修复 RC1 在短句连发期间过早结束合并的问题。针对空页、重复游标和间隔两秒的三条消息完成离线回归。微信端连发效果仍待复测，主动附件并发仅做过离线验证。
+
 ## [v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0) · 2026-12-28
 
 ### 微信派工与成果交付

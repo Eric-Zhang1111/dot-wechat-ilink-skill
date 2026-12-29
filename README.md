@@ -20,6 +20,8 @@
 
 **[v1.5.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0)**　现在可以在微信里让 Dot 分头调研，或让电脑上的 Codex 接着做已有项目。工作完成后，报告、压缩包、视频和音频可以直接发回原私聊。
 
+**开发进展**　[连发合并修复与微信任务中心](#upgrade)已开放试用，默认安装仍为 v1.5.0。
+
 <a id="basic"></a>
 
 ## 一句话安装
@@ -102,7 +104,12 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 
 ## 已经装过，怎么升级？
 
-**可选试用**　[v1.6.0-rc.1 候选版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/20d999a2d1b32bfcf1ddd5dfe53db7f2ff7fb24a#upgrade)支持合并连续短句，传文件时可以继续聊天。没收到回复时，能在「收发记录」查看进度。新版已通过离线测试，等待微信实测。下方指令仍安装稳定版。
+| 可选版本 | 适合谁 | 验证进度 |
+| --- | --- | --- |
+| [v1.6.0-rc.2 候选版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/46daa4ccafd3c3526fb278c9a7c7f436cb7c1604/README.md#upgrade) | 想解决连发三条却分别收到回复的问题。可查看每轮分组和附件回执 | 24 组离线测试通过，待微信复测 |
+| [v1.7.0-preview.1 预览版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/5fb352cf47bdb7ec078e0dc5305e2319e93bdf33/README.md#upgrade) | 包含上述修复。可选用 `/tasks` 追踪新派工，或将连续对话记忆延长至 24 轮、7 天 | 27 组离线测试通过，待微信实测 |
+
+**可以直接选一个版本升级。** 两个链接均附原地升级指令。任务中心和扩展记忆需要单独开启，切换记忆档位会清空旧记忆。以下指令用于稳定版。
 
 从旧版、delivery-1 或 v1.5 候选版升级时，把这段话发给 **原来的 Dot**。[原地升级](references/deploy.md#existing-installations)会保留已保存的选项，新增权限默认关闭。
 
