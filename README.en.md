@@ -102,6 +102,8 @@ Each message or group gets one reply in one format. Use ChatGPT attachments for 
 
 ## Upgrade an existing installation
 
+**Optional preview** · [Try v1.6.0-rc.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/20d999a2d1b32bfcf1ddd5dfe53db7f2ff7fb24a/README.en.md#upgrade) for short message grouping, attachment delivery during a conversation and reply progress. Offline tests passed. Live WeChat checks are pending. The instructions below install the stable release.
+
 To upgrade from an earlier release, delivery-1 or a v1.5 release candidate, send this to **your original Dot**. [Upgrades in place](references/deploy.md#existing-installations) keep existing settings. New permissions start off.
 
 ```text

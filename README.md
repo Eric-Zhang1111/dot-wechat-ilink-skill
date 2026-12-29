@@ -102,6 +102,8 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 
 ## 已经装过，怎么升级？
 
+**可选试用**　[v1.6.0-rc.1 候选版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/20d999a2d1b32bfcf1ddd5dfe53db7f2ff7fb24a#upgrade)支持合并连续短句，传文件时可以继续聊天。没收到回复时，能在「收发记录」查看进度。新版已通过离线测试，等待微信实测。下方指令仍安装稳定版。
+
 从旧版、delivery-1 或 v1.5 候选版升级时，把这段话发给 **原来的 Dot**。[原地升级](references/deploy.md#existing-installations)会保留已保存的选项，新增权限默认关闭。
 
 ```text
