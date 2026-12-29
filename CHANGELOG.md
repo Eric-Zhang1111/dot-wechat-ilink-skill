@@ -2,6 +2,13 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## [v1.6.0-rc.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1) · 2026-12-29 · 候选版
+
+- 开启合并后，同一轮可以多次查收连续短句，共用原来的等待时间。`/dot`、`/codex` 等命令单独处理，避免把前后的聊天带进任务。
+- 主动附件上传时，若同一绑定的本人又发了消息，发送前可使用更新的有效会话凭据。暂停、撤销授权或无法确认会话顺序时停止。保留原收件人和发送编号，不自动重发。
+- 「收发记录」和 `wechat_status.replyQueue` 分开显示通知、读取、发送和待核对的数量。文字提醒有独立回执，最近 12 次主动附件可展开逐条核对。
+- 支持从 v1.5.0 [原地升级](README.md#upgrade)，保留绑定、订阅、收信器和原有权限。[新增行为待微信实测](docs/verification.md#v16)。稳定版仍为 v1.5.0。
+
 ## [v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0) · 2026-12-28
 
 ### 微信派工与成果交付

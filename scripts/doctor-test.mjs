@@ -32,7 +32,7 @@ assert.deepEqual(anonymous.local,{node:true,files:true});
 assert.equal(anonymous.receiver,null);
 assert.ok(anonymous.missing.includes('inspect_site'));
 assert.match(anonymous.prompt,/基础/);
-assert.ok(anonymous.prompt.includes('/tree/v1.5.0 '));
+assert.ok(anonymous.prompt.includes('/tree/release/v1.6.0-rc.1 '));
 const offline=async (change={},mode='basic',taskVerified=true)=>{
   const data=await doctor({status:{...status,...change},mode,taskVerified},{now});
   clean(data);
@@ -42,6 +42,11 @@ const offline=async (change={},mode='basic',taskVerified=true)=>{
   return data;
 };
 assert.deepEqual((await offline()).missing,['verify_reply']);
+assert.deepEqual((await offline({replyQueue:{uncertain:1,exhausted:2,opened:1,body:secret}})).missing,
+  ['confirm_send','check_pending','check_task']);
+assert.deepEqual((await offline({replyQueue:{uncertain:secret,exhausted:0,notified:1}})).missing,
+  ['check_task']);
+assert.deepEqual((await offline({replyQueue:{waiting:1,sending:1}})).missing,['wait_progress']);
 assert.deepEqual((await offline({},'cloud')).missing,['verify_background','verify_reply']);
 assert.deepEqual((await offline({timer:0})).missing,['keep_open','verify_reply']);
 assert.deepEqual((await offline({timer:0},'cloud')).missing,['inspect_receiver']);

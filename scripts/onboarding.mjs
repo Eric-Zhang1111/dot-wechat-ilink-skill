@@ -15,8 +15,9 @@ const qr = {nonce:'offline', img:'data:image/png;base64,AA=='};
 async function open(overrides = {}, active = false, hidden = false) {
   const state = {bound:false, subscribed:true, paused:false, pending:0, sent:0, ...overrides};
   const nodes = Object.fromEntries([...html.matchAll(/<[^>]+\bid="([^"]+)"[^>]*>/g)].map(([tag,id]) =>
-    [id, {hidden:/\bhidden\b/.test(tag), removeAttribute(key) { delete this[key]; }}]));
+    [id, {parentElement:{}, replaceChildren(...children){this.children=children;this.textContent=children.map(x=>x.textContent).join('')}, hidden:/\bhidden\b/.test(tag), removeAttribute(key) { delete this[key]; }}]));
   const document = {hidden, getElementById:id => nodes[id],
+    createElement:tag=>({tag,append(child){this.child=child}}),
     addEventListener(name, cb) { this[name] = cb; }
   };
   const calls = [], timers = [];
@@ -96,8 +97,93 @@ assert.equal(seen.nodes.receipts.hidden,false);
 assert.match(seen.nodes.sentImage.textContent,/接口已接受/);
 assert.match(seen.nodes.sentReminder.textContent,/勿重发/);
 assert.match(seen.nodes.mediaCheck.textContent,/已上传/);
-assert.equal(seen.nodes.sentText.textContent,'暂无');
+assert.equal(seen.nodes.sentText.parentElement.hidden,true);
+assert.match(seen.nodes.reminderKind.textContent,/未分类/);
 console.log('OK: separate text, picture and reminder receipts, independent upload and readback');
+
+// The old uncertain count includes messages that may still be in flight.
+const queue=await open({bound:true,pending:3,uncertain:1,sent:4,replyQueue:{waiting:1,notified:1,opened:1,
+ blocked:0,exhausted:0,sending:1,uncertain:0,oldestAt:Date.now()-10000}});
+assert.match(queue.nodes.pending.textContent,/发送中 1/);
+assert.match(queue.nodes.queue.textContent,/等待通知 1.*事件已接收 1.*已读取待回复 1.*发送中 1.*最早待回复/);
+assert.doesNotMatch(queue.nodes.queue.textContent,/待核对|已回复/);
+assert.equal(queue.nodes.queueAdvice.textContent,'');
+queue.state.replyQueue={exhausted:1,blocked:2,sending:0,uncertain:0};
+await queue.nodes.recheck.onclick();
+assert.match(queue.nodes.queue.textContent,/无匹配订阅 2.*通知失败 1/);
+assert.match(queue.nodes.queueAdvice.textContent,/核对订阅/);
+queue.state.replyQueue={uncertain:1};
+await queue.nodes.recheck.onclick();
+assert.match(queue.nodes.pending.textContent,/待核对 1/);
+assert.match(queue.nodes.queueAdvice.textContent,/勿重复/);
+queue.state.replyQueue={uncertain:0};
+queue.state.pending=0;
+await queue.nodes.recheck.onclick();
+assert.equal(queue.nodes.queue.textContent,'');
+assert.equal(queue.nodes.queueAdvice.textContent,'');
+assert.match(queue.nodes.pending.textContent,/已回复 4/);
+assert.equal(queue.nodes.receipts.hidden,true);
+assert.equal(queue.nodes.subscriptionLog.hidden,true);
+assert.ok(queue.paths().every(p=>['/state','/poll'].includes(p)));
+const pausedQueue=await open({bound:true,paused:true,pending:1,replyQueue:{blocked:1}});
+assert.match(pausedQueue.nodes.queue.textContent,/暂停通知/);
+assert.doesNotMatch(pausedQueue.nodes.pending.textContent,/无匹配订阅/);
+const firstMessage=await open({bound:true,pending:1,sent:0,replyQueue:{notified:1}});
+assert.match(firstMessage.nodes.hint.textContent,/已收到来信/);
+assert.doesNotMatch(firstMessage.nodes.hint.textContent,/你好/);
+console.log('OK: pending stages, active sends and uncertain results shown separately, gaps never trigger another send');
+
+const at=Date.now();
+const history=[{at,stage:'accepted',format:'wav',verified:true},{at:at-1000,stage:'uncertain',format:'mp4',verified:true},
+ {at:at-2000,stage:'output_mismatch',format:'zip'},{at:at-3000,stage:'notify_context_changed'}];
+const delivery=await open({bound:true,outbound:{textReminder:{at:at-5000,stage:'uncertain'},
+ reminder:{at,stage:'accepted'},mediaReminder:{at,stage:'accepted'}},outputHistory:history});
+assert.equal(delivery.nodes.reminderKind.textContent,'文字提醒');
+assert.match(delivery.nodes.sentReminder.textContent,/勿重发/);
+assert.match(delivery.nodes.sentRich.textContent,/WAV.*校验一致.*接口已接受/);
+assert.equal(delivery.nodes.outputLog.hidden,false);
+assert.match(delivery.nodes.outputCount.textContent,/4 条/);
+const items=delivery.nodes.outputList.children;
+assert.equal(items.length,4);
+assert.match(items[1].textContent,/MP4.*勿重发/);
+assert.match(items[2].textContent,/ZIP.*原件不一致/);
+assert.match(items[3].textContent,/无法安全确认会话/);
+assert.ok(items.every(i=>i.tag==='li'&&i.child.tag==='small'&&i.child.textContent));
+delivery.nodes.outputLog.open=true;
+delivery.state.outputHistory=Array.from({length:15},(_,i)=>({...history[0],at:at-i*1000}));
+await delivery.nodes.recheck.onclick();
+assert.equal(delivery.nodes.outputList.children.length,12);
+assert.equal(delivery.nodes.outputLog.open,true);
+delivery.state.outbound.textReminder=null;
+delivery.state.outputHistory=history.slice(0,1);
+await delivery.nodes.recheck.onclick();
+assert.equal(delivery.nodes.sentReminder.parentElement.hidden,true);
+assert.equal(delivery.nodes.outputLog.hidden,true);
+assert.equal(delivery.nodes.outputLog.open,false);
+assert.equal(delivery.nodes.outputList.children.length,0);
+delivery.state.bound=false;
+await delivery.nodes.recheck.onclick();
+assert.equal(delivery.nodes.receipts.hidden,true);
+assert.equal(delivery.nodes.sentRich.textContent,'');
+console.log('OK: text reminders stay independent, file receipts collapse, cap at 12 and clear on disconnect');
+
+const expiredLogin=await open({bound:true,paused:true,error:'expired',receiver:{state:'expired'}});
+assert.match(expiredLogin.nodes.healthTitle.textContent,/登录已过期/);
+assert.doesNotMatch(expiredLogin.nodes.mode.textContent,/暂停/);
+assert.equal(expiredLogin.nodes.alert.textContent,'');
+assert.equal(expiredLogin.nodes.resume.hidden,true);
+assert.equal(expiredLogin.nodes.recheck.hidden,false);
+assert.deepEqual(expiredLogin.paths(),['/state']);
+const expiredSub=await open({bound:true,subscribed:true,images:true,renewal:{state:'expired'}});
+assert.match(expiredSub.nodes.sub.textContent,/到期/);
+assert.equal(expiredSub.nodes.sub.className,'');
+assert.match(expiredSub.nodes.healthTitle.textContent,/订阅已到期/);
+assert.equal(expiredSub.nodes.handoff.hidden,true);
+assert.equal(expiredSub.nodes.subscriptionLog.hidden,false);
+const expiredBeforeBind=await open({subscribed:true,renewal:{state:'expired'}});
+assert.deepEqual(expiredBeforeBind.paths(),['/state']);
+assert.match(expiredBeforeBind.nodes.journey.textContent,/第 1 步/);
+console.log('OK: expired login overrides pause, expired subscription prompts review and never starts an automatic QR');
 
 const waiting=await open({subscribed:false});
 waiting.state.subscribed=true;

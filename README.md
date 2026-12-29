@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1"><img alt="候选版 v1.6.0-rc.1" src="https://img.shields.io/badge/preview-v1.6.0--rc.1-b56a0b?style=flat-square"></a>
   <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0"><img alt="正式版 v1.5.0" src="https://img.shields.io/badge/stable-v1.5.0-09855e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
@@ -18,22 +19,22 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#basic">开始使用</a> · <a href="#cloud">关页收信</a> · <a href="#features">全部功能</a> · <a href="#work">微信派工</a> · <a href="#upgrade">升级</a> · <a href="docs/verification.md">排障</a> · <a href="CHANGELOG.md">更新记录</a>
 </p>
 
-**[v1.5.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0)**　现在可以在微信里让 Dot 分头调研，或让电脑上的 Codex 接着做已有项目。工作完成后，报告、压缩包、视频和音频可以直接发回原私聊。
+**[v1.6.0-rc.1 候选版](docs/verification.md#v16)**　连发几条消息，Dot 可以合在一起答。等 Dot 发文件时也能继续聊天。没收到回复时，在「收发记录」看进度。日常使用推荐 [v1.5.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0#readme)。
 
 <a id="basic"></a>
 
 ## 一句话安装
 
-需要微信支持 **ClawBot**，ChatGPT 账号支持 **Dot、私有 Sites、插件和 MCP Events**。选一段复制到你想接入的 **Dot 私聊**。两种方式都安装 [v1.5.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0)，指令已包含来信订阅。
+需要微信支持 **ClawBot**，ChatGPT 账号支持 **Dot、私有 Sites、插件和 MCP Events**。选一段复制到你想接入的 **Dot 私聊**。两段指令均用于**试用候选版**，已包含来信订阅。
 
 ### 基础接入 · 保持页面打开
 
 适合先试用，无需其他云账号。关页或设备休眠后，可让 Dot 手动查收。
 
 ```text
-请安装 dot-wechat-ilink-skill v1.5.0，把你接进我的微信，开启私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
-读取此版本的 AGENTS.md 和 SKILL.md，部署或复用我的私有站点，订阅来信。
+请试用 dot-wechat-ilink-skill v1.6.0-rc.1 候选版，把你接进我的微信，开启私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1
+固定同一提交，按 AGENTS.md 和 SKILL.md 部署或复用我的私有站点，订阅来信。
 未绑定时给我扫码入口，需要本人授权时再叫我。
 ```
 
@@ -44,9 +45,9 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 适合日常使用。Dot 需要能运行部署命令，你需要自己的 **Cloudflare** 账号。已有基础版也可以直接用这一段。
 
 ```text
-请安装或升级到 dot-wechat-ilink-skill v1.5.0，开启关页后的微信私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
-按此版本 AGENTS.md 和 SKILL.md 的进阶流程部署我的私有站点和 Cloudflare 收信器。
+请试用 dot-wechat-ilink-skill v1.6.0-rc.1 候选版，开启关页后的微信私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1
+固定同一提交，按 AGENTS.md 和 SKILL.md 的进阶流程部署我的私有站点和 Cloudflare 收信器。
 复用已有连接和任务。需要本人授权或扫码时再叫我，最后核对关页收信和微信回信。
 ```
 
@@ -84,7 +85,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 | 功能 | 用法与边界 |
 | --- | --- |
 | 连续对话 | 等 Dot 回复后直接追问。最多记住同一私聊 6 轮已回复的纯文字问答，每条保留前 500 字符，24 小时过期，可随时清空 |
-| 连发合并 | 同一轮内，3 秒内的短句或 5 秒内的附件与提问可合答。最多 6 条、共 3,500 字符。可开启「正在输入」提示，显示取决于微信 |
+| 连发合并 | 同一轮可多次查收，3 秒内的短句或 5 秒内的附件与提问可合答，最多 6 条、共 3,500 字符。以 `/dot`、`/codex` 等命令开头的消息单独处理。「正在输入」提示取决于微信 |
 | [引用文字](references/quotes.md) | 引用自己或 Dot 的文字提问。微信只给编号时，可另开短期匹配。若既没有文字或摘要，也匹配不到编号，请粘贴原文 |
 | [图片收发](docs/verification.md#images) | 每张最多 **12 MiB**。可读 JPEG、PNG 和部分静态 WebP、GIF，支持缩略图。实验性回图支持 JPEG、PNG |
 | 多图一起看 | 开启图片、合并和「多图一起看」，一次选 2–3 张图，紧接着问「按顺序比较这几张」。同轮 5 秒内到达时可一起回答 |
@@ -94,7 +95,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 | [语音回复](references/voice-reply.md) · 实验 | 明确要求「用语音回答」。任务需能合成并发送 MP3 或 PCM16 WAV，微信里显示为文件。原声和语音回复均限 **60 秒、3 MiB** |
 | [文档收发](references/deploy.md#file-limits-and-text-pages) | PDF、DOCX 每份最多 **20 MiB**。扩展格式支持 XLSX、PPTX 及 UTF-8 的 TXT、MD、LOG、CSV、TSV、JSON。文本可分页读取，扫描件建议发图片 |
 | [主动提醒](references/deploy.md#owner-reminders) | 保存最多 5 个主题，先发一条新私聊，再在 ChatGPT 单独授权时间和内容。另开附件提醒和对应格式权限，可发送指定的[任务成果](docs/delivery.md) |
-| 订阅与诊断 | 「收发记录」可查自动续订、到期时间、记忆条数、逐张读图、引用与发送状态。「功能测试」提供图片通道检查、示例文档和听音测试文件 |
+| 订阅与诊断 | [收发记录](docs/verification.md#v16)可查待回复进度、自动续订、记忆条数、读图、引用和发送状态。文字提醒单独记录，最近 12 次主动附件可逐条核对 |
 
 每条来信或合并后的一组消息只回复一次，可选文字、图片、语音文件或文档。大文件请使用 ChatGPT 附件，内联数据和整份文档返回上限为 3 MiB。微信、任务与客户端还可能有[额外限制](docs/verification.md#sizes)。
 
@@ -102,13 +103,13 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 
 ## 已经装过，怎么升级？
 
-从旧版、delivery-1 或 v1.5 候选版升级时，把这段话发给 **原来的 Dot**。[原地升级](references/deploy.md#existing-installations)会保留已保存的选项，新增权限默认关闭。
+希望从 v1.5.0 [原地升级](references/deploy.md#existing-installations)试用候选版时，把这段话发给 **原来的 Dot**。保留现有设置和权限。
 
 ```text
-请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
-原地升级微信助手和私有站点到 v1.5.0。保留绑定、密钥、数据库、原订阅、提醒任务和已有收信器。
-核对 wechat_status.version 为 1.5.0，检查可用工具并给我设置页。
-确认 outputSupport=delivery-1、21 种主动附件及原派工权限。不要另建任务或补发旧消息。
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1
+固定同一提交，阅读 AGENTS.md 和 SKILL.md，原地升级微信助手和私有站点到 v1.6.0-rc.1 候选版。
+保留绑定、密钥、数据库、订阅、收信器、提醒和现有权限。不要另建任务或补发旧消息。
+核对 wechat_status.version 为 1.6.0-rc.1、replyQueue 可见、outputSupport=delivery-1 和已授权的格式，给我原设置页。
 ```
 
 <a id="muse"></a>
@@ -142,7 +143,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 <details>
 <summary>怎样判断收发是否成功？</summary>
 
-在「收发记录」核对时间和结果。微信接口接受发送后，还要在手机上核对回复、图片或文件。结果不明时不要重发。[逐项验收](docs/verification.md#v15)列出了真机测试方法和模拟测试范围。
+在「收发记录」核对时间和结果。微信接口接受发送后，还要在手机上核对回复、图片或文件。结果不明时不要重发。[逐项验收](docs/verification.md#v16)列出了真机测试方法和模拟测试范围。
 
 </details>
 
@@ -160,7 +161,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
 使用 Node.js 22.13 或更新版本，无需登录微信。
 
 ```bash
-git clone --branch v1.5.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch release/v1.6.0-rc.1 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/doctor.mjs
 node scripts/test.mjs

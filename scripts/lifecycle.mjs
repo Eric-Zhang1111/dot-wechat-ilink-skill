@@ -6,12 +6,16 @@ import { createHmac } from 'node:crypto';
 import { tick } from '../assets/timer.mjs';
 
 const db = new DatabaseSync(':memory:');
+let rejectWrite=false;
 db.exec(readFileSync(new URL('../assets/schema.sql', import.meta.url), 'utf8'));
 const env = {
   BRIDGE_KEY: Buffer.alloc(32, 7).toString('base64'),
   DB: { prepare(sql) {
     const q = db.prepare(sql);
-    return { first: () => q.get(), bind: (...args) => ({run: () => ({meta: q.run(...args)})}) };
+    return { first: () => q.get(), bind: (...args) => ({run: () => {
+      if(rejectWrite)throw Error('fixture DB write refused');
+      return {meta:q.run(...args)};
+    }}) };
   }}
 };
 const origin = 'https://demo.example.chatgpt.site';
@@ -102,6 +106,7 @@ assert.deepEqual((await call('/state')).renewal,
 await timer();
 assert.deepEqual(cursors, ['', 'c1']);
 assert.equal((await call('/state')).timer, clock);
+assert.equal((await call('/state')).replyQueue.blocked,1);
 assert.equal(events.length, 0);
 pass('cold worker restores login and cursor, timer excludes pre-subscription mail');
 
@@ -109,6 +114,7 @@ batch.push('new', 'new');
 status = 503;
 await timer();
 assert.equal((await call('/state')).delivery, 503);
+assert.equal((await call('/state')).replyQueue.waiting,1);
 assert.equal(events.length, 1);
 const ref = events[0].body.eventId;
 assert.ok(ref);
@@ -124,6 +130,16 @@ await timer();
 assert.equal(events.length, 2);
 assert.deepEqual(events[1].body, events[0].body);
 assert.equal((await call('/state')).ack, clock);
+const queue=async()=> (await call('/state')).replyQueue;
+assert.equal((await queue()).notified,1);
+await tool('wechat_inbox',{});
+await tool('wechat_inbox',{ref:'nonexistent'});
+assert.equal((await queue()).opened,0);
+rejectWrite=true;
+const fallback=await tool('wechat_inbox',{ref});
+rejectWrite=false;
+assert.deepEqual(JSON.parse(fallback.content[0].text).messages.map(m=>m.body),['message new']);
+assert.equal((await queue()).opened,0);
 pass('503 retry survives restart and preserves event ID after backoff');
 
 batch.push('new');
@@ -132,11 +148,15 @@ await timer();
 assert.equal(events.length, 2);
 const inbox = await tool('wechat_inbox', {ref});
 assert.deepEqual(JSON.parse(inbox.content[0].text).messages.map(m => m.body), ['message new']);
+await restart();
+assert.deepEqual(await queue(),{waiting:0,notified:0,opened:1,blocked:1,exhausted:0,sending:0,uncertain:0,oldestAt:1800000000000});
+assert.ok(!(JSON.stringify(await queue()).includes(ref)));
 const replies = await Promise.all([1,2].map(() => tool('wechat_reply', {ref,text:'OK'})));
 assert.equal(replies.filter(r => r.isError).length, 1);
 assert.equal(sent.length, 1);
 assert.equal(sent[0].context_token, 'ctxnew');
 assert.equal((await call('/state')).sent, 1);
+assert.equal((await queue()).opened,0);
 pass('duplicate input, acknowledged event and concurrent replies stay idempotent');
 
 const renewed = await subscribe();

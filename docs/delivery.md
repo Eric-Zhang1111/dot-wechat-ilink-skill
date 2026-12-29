@@ -25,14 +25,13 @@
 ### 1. 只用 Dot 子代理
 
 ```text
-请核对原微信助手是否为 v1.5.0 正式版。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0
-先核对源码，固定同一提交，阅读 AGENTS.md、SKILL.md 和 references/project-work.md。
-需要升级时原地更新私有站点与个人配置。保留密钥、绑定、收信器、订阅和已有权限。
+请核对原微信助手当前版本和工具，沿用已安装的 v1.5.0 正式版或 v1.6.0-rc.1 候选版。
+在同一版本阅读 AGENTS.md、SKILL.md 和 references/project-work.md。
+保留密钥、绑定、收信器、订阅和已有权限。需要升级时另行确认。
 我授权本人微信新私聊明确派工时使用你自己的后台子代理，直到我撤销。
 收到 /dot 或“只用 Dot 子代理”时，限你的内部代理，不得转交 ChatGPT Work、Codex 或电脑。
 无法确认执行来源时直接说明。实际接单后用原消息回复短号和分工，允许我查进度和结果。
-保存并读回原任务，检查 version=1.5.0、outputSupport=delivery-1 和实际可用工具。不要另建订阅或测试任务。
+保存并读回原任务，检查 outputSupport=delivery-1 和实际可用工具。不要另建订阅或测试任务。
 ```
 
 ### 2. 可选 · 电脑上的 Codex 项目
@@ -92,18 +91,19 @@ node /path/to/scripts/collect-output.mjs out/report.pdf out/demo.mp4
 
 - 核对 `wechat_status.outputSupport` 为 `delivery-1`，`outboundFormats` 列出当前格式。该值取决于当前权限。若工具列表仍是旧版，让原 Dot 刷新工具后再核对。无需重新扫码或订阅。
 - `outputHistory` 最多保留最近 12 条主动附件记录，包含时间、阶段及可用的格式和校验标志。`verified:true` 表示文件与提交的 SHA-256 相符，`stage:accepted` 表示微信接口接受请求。站点不记录任务号、设备、路径、文件名、散列或手机打开情况。
-- **子代理实测**　根据测试者转述的原 Dot 完成报告，3 个内部子代理并行执行，未另开 Work 或 Codex。站点无法独立核实代理记录，本次实际用量未知。
-- **文件实测**　9 种新增格式已通过私有站点预检。ZIP、MP4、WAV 各有一次 SHA-256 校验通过且获微信接口接受的记录。测试者另在手机确认 ZIP 解压内容正确、视频按红绿蓝播放、音频有两声提示。详见[分步验收](verification.md#v15)。
+- 按[候选版验收](verification.md#v16)步骤，单独核对 `outbound.textReminder` 和 `outbound.mediaReminder`。主动附件上传时，同一绑定的新私聊可以更新会话凭据。收件人、任务和文件保持不变。
+- **v1.5 子代理实测**　根据测试者转述的原 Dot 完成报告，3 个内部子代理并行执行，未另开 Work 或 Codex。站点无法独立核实代理记录，本次实际用量未知。
+- **v1.5 文件实测**　9 种新增格式已通过私有站点预检。ZIP、MP4、WAV 各有一次 SHA-256 校验通过且获微信接口接受的记录。测试者另在手机确认 ZIP 解压内容正确、视频按红绿蓝播放、音频有两声提示。详见[分步验收](verification.md#v15)。
 - 在 ChatGPT 对原 Dot 说「关闭微信派工和交付，保留普通聊天」。停止接新任务和后续发件。若还需取消运行中的任务或撤销电脑访问，请分别明确指出。
 
 <a id="english"></a>
 
 ## English
 
-[v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0) includes optional project work and file delivery. Ask the original Dot in ChatGPT to review one release commit, upgrade in place if needed and verify `version=1.5.0` and `outputSupport=delivery-1`. Keep the existing binding, receiver, subscription and approvals. Authorize each workflow separately in ChatGPT.
+Both [stable v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0) and the [v1.6.0-rc.1 candidate](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1) support optional project work and file delivery. Ask the original Dot in ChatGPT to review the installed revision and verify its version and `outputSupport=delivery-1`. Keep the existing binding, receiver, subscription and approvals. Authorize each workflow separately in ChatGPT.
 
 - **Dot only.** Authorize internal agents once. Send `/dot Have two internal agents research the options and check the sources.` If unavailable, stop without switching to Work or Codex. [Usage rules](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits) depend on where work runs.
 - **Connected computer.** Separately authorize selected existing Codex projects and operations. Ask for a new run or identify the exact thread to resume. Check progress using the short job ID.
 - **Delivery.** Approve a specific topic, triggers, outputs and the bound owner as sole recipient. After a real acceptance, reply once to the initial message. Use independent authorized tracking for one terminal report. Verify the actual file against the source SHA-256 before sending. A computer path alone cannot transfer files.
 - **Limits.** JPEG and PNG up to 12 MiB. Supported documents, restricted ZIP, MP4, MOV, WebM, MP3, M4A, WAV, OGG and FLAC up to 20 MiB each. Audio and video travel as files. Revoke project work and delivery in the original Dot chat.
-- **Live tests.** A tester relayed Dot’s completion report of three internal agents running in parallel with no separate Work or Codex task. Actual usage is unknown. The Site cannot independently verify agent counts, usage or the source computer. WeChat accepted one ZIP, one MP4 and one WAV, each matching its supplied SHA-256. The tester separately confirmed the extracted text, red-green-blue video sequence and two audio tones on the phone.
+- **v1.5 live tests.** A tester relayed Dot’s completion report of three internal agents running in parallel with no separate Work or Codex task. Actual usage is unknown. The Site cannot independently verify agent counts, usage or the source computer. WeChat accepted one ZIP, one MP4 and one WAV, each matching its supplied SHA-256. The tester separately confirmed the extracted text, red-green-blue video sequence and two audio tones on the phone.

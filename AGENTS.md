@@ -1,16 +1,16 @@
 # Installing for the current Dot
 
-For stable installs and upgrades, use the complete [v1.5.0 release](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0). Use one reviewed revision for the entire installation. Inspect SKILL.md first. Use the supported personal skill manager for SKILL.md, agents, assets, scripts and references, or work from the reviewed checkout.
+Use [v1.6.0-rc.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.1) only when the owner explicitly requests the candidate. For a stable installation use [v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0). Use one reviewed revision for the entire installation. Inspect SKILL.md first. Use the supported personal skill manager for SKILL.md, agents, assets, scripts and references, or work from the reviewed checkout.
 
 **升级只更新本人原站点。** 保留微信绑定、密钥、数据库、已有订阅和收信器。沿用本人已保存的设置。派工、独立通知和电脑文件交付按原有授权范围执行。未经本人在 ChatGPT 明确授权，不扩展旧任务权限，也不另建订阅。
 
 For an [explicit upgrade](references/deploy.md#existing-installations), first check the existing version and preserve the current owner, access policy, binding, key, database, task and receiver. Keep all credentials out of chat and Git. Upgrade alone grants no additional permissions.
 
-Run the [installation helper](references/deploy.md#installation-helper) in plan mode on a verified checkout. Apply only the intended changes, then continue the private deployment and existing Dot setup. Do not replace customized code automatically. For testing, see [the owner-authorized sample procedure](docs/verification.md#v15).
+Run the [installation helper](references/deploy.md#installation-helper) in plan mode on a verified checkout. Apply only the intended changes, then continue the private deployment and existing Dot setup. Do not replace customized code automatically. Verify `wechat_status.version=1.6.0-rc.1` and the new `replyQueue` after a candidate upgrade. See [candidate checks](docs/verification.md#v16).
 
-## Project work and file delivery · v1.5.0
+## Project work and file delivery
 
-Verify `wechat_status.version=1.5.0`, `outputSupport=delivery-1`, `outboundFormats` and the actual tool schemas. Project work is optional. When requested, follow [the project workflow](references/project-work.md). Preserve existing grants and update only the matching inbound task and authorized follow-up. Never replace a customized handler with the ordinary example below.
+Verify the requested version, `outputSupport=delivery-1`, `outboundFormats` and the actual tool schemas. Project work is optional. When requested, follow [the project workflow](references/project-work.md). Preserve existing grants and update only the matching inbound task and authorized follow-up. Never replace a customized handler with the ordinary example below.
 
 For `/dot`, use only the original Dot's internal background agents. If unavailable, say so and stop. Do not delegate to Work or Codex. Report what the native records show without promising any allowance outcome. An approved computer task requires genuine project access. Verify each requested output against its source before sending it to the owner. Keep package installation, delegation, notifications and file delivery permissions separate.
 

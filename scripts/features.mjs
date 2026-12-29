@@ -139,7 +139,7 @@ assert.equal(events.length,4);
 const prior=events.length, before=cursors.length;
 const one=dm('p1','first',-2000),two=dm('p2','second',-1000),three=dm('p3','third');
 await batch([one,two],[two,three]);
-assert.equal(cursors.length,before+2);
+assert.equal(cursors.length,before+3); // One empty follow-up ends the burst.
 assert.equal(cursors.at(-1),'c'+(cursors.length-1));
 assert.equal(events.length,prior+1);
 const group=events.at(-1).data.ref;
@@ -198,9 +198,16 @@ passed('file attachment reply, invalid input unlocks ref, successful reply consu
 
 await batch([img('interrupt')]);
 const interrupt=events.at(-1).data.ref;
-intercept=()=>post('/pause');
+let inFlight;
+intercept=async()=>{
+ inFlight=(await result('wechat_status')).replyQueue;
+ return post('/pause')
+};
 await denied('wechat_reply_image',{ref:interrupt,...pic},'not_pending');
 intercept=null;
+assert.equal(inFlight.sending,1);
+assert.equal(inFlight.uncertain,0);
+assert.equal((await result('wechat_status')).replyQueue.sending,0);
 assert.equal(sent.length,3);
 await post('/resume');
 sendFail=true;
@@ -209,6 +216,7 @@ sendFail=false;
 await denied('wechat_reply',{ref:interrupt,text:'fallback'},'not_pending');
 assert.equal(sent.length,4);
 assert.equal((await result('wechat_status')).uncertain,1);
+assert.equal((await result('wechat_status')).replyQueue.uncertain,1);
 passed('pause during upload blocks final send, no duplicate after unknown result');
 
 await batch([img('drop'),dm('mixed','caption',0,{item_list:[photo,{type:1,text_item:{text:'caption'}}]})]);
@@ -381,7 +389,7 @@ assert.equal(report.uploaded,true);
 assert.equal((await status()).outbound.image.stage,'image_timeout');
 assert.ok(!JSON.stringify(await status()).includes('private-fixture'));
 await post('/disconnect');
-assert.deepEqual((await status()).outbound,{voice:null,generated:null,document:null,image:null,text:null,reminder:null,mediaReminder:null});
+assert.deepEqual((await status()).outbound,{voice:null,generated:null,document:null,image:null,text:null,reminder:null,textReminder:null,mediaReminder:null});
 passed('image deadline, separate upload/readback reports and removal of private receipts');
 
 await rpc('events/subscribe',sub);
@@ -523,9 +531,15 @@ assert.equal(sent.length,beforeRace+1);
 passed('revocation during document read discards bytes and a three-way reply race sends once');
 
 const mediaNotice={topic:prompt.topic,id:'owner-media',file:fileDoc,kind:'document'};
+await result('wechat_notify',{...prompt,id:'owner-text'});
+const textReceipt=(await status()).outbound.textReminder;
+assert.deepEqual(textReceipt,{at:clock,stage:'accepted'});
+clock+=500;
 await result('wechat_notify_media',mediaNotice);
 assert.equal(sent.at(-1).item_list[0].type,4);
 assert.equal((await status()).outbound.mediaReminder.stage,'accepted');
+assert.deepEqual((await status()).outbound.textReminder,textReceipt);
+assert.equal((await status()).outbound.reminder.at,clock);
 // Independent completion tracker, simulated private handoff, same real Worker
 // as production. Checking an output never reserves an ID or uploads to iLink.
 {
@@ -544,7 +558,7 @@ assert.equal((await status()).outbound.mediaReminder.stage,'accepted');
  assert.ok(!(await status()).outboundFormats.includes('zip'));
  await denied('wechat_check_output',spec('zip'),'extended_disabled');
  await post('/settings',{...v12,extended:true});
- assert.equal((await status()).version,'1.5.0');
+ assert.equal((await status()).version,'1.6.0-rc.1');
  assert.deepEqual((await status()).routeHints,['dot_background_only']);
  assert.equal((await status()).outputSupport,'delivery-1');
  assert.equal((await status()).outboundFormats.length,21);
@@ -599,11 +613,15 @@ assert.equal((await status()).outbound.mediaReminder.stage,'accepted');
  assert.ok((await result('wechat_notify_media',run('pdf-meta',pdfMeta))).accepted);
  const startCount=sent.length;
  whileTicket=async()=>{clock+=3000;await batch([dm('more-output','another message')])};
- await denied('wechat_notify_media',run('output-race',pdfMeta),'notify_context_changed');
+ assert.deepEqual(await result('wechat_notify_media',run('output-race',pdfMeta)),{accepted:true});
  whileTicket=null;
- assert.equal(sent.length,startCount);
- assert.equal((await status()).outputHistory[0].stage,'notify_context_changed');
+ assert.equal(sent.length,startCount+1);
+ assert.equal(sent.at(-1).context_token,'ctx-more-output');
+ assert.equal(sent.at(-1).to_user_id,'owner');
+ assert.equal((await status()).outputHistory[0].stage,'accepted');
  await denied('wechat_notify_media',run('output-race',pdfMeta),'notify_duplicate');
+ assert.equal(sent.length,startCount+1);
+ assert.deepEqual((await status()).outbound.textReminder,textReceipt);
  globalThis.fetch=priorFetch;
  passed('9 proactive file types, preflight without sending, original digest and type, same owner, no replay, 12 private receipts, replies unaffected');
 }
@@ -1091,7 +1109,7 @@ assert.equal((await one(earlier)).history.length,2);
 assert.equal((await one(quote14)).quote,'paper kite');
 assert.equal((await one(quote14)).history,undefined);
 assert.equal((await status()).lastQuote.detail,'placeholder');
-assert.equal((await status()).lastQuote.version,'1.5.0');
+assert.equal((await status()).lastQuote.version,'1.6.0-rc.1');
 await replyOnce(quote14,'quote-only');
 const beforeFailed=(await status()).memoryCount;
 sendFail=true;await denied('wechat_reply',{ref:earlier,text:'not-confirmed'},'uncertain');sendFail=false;

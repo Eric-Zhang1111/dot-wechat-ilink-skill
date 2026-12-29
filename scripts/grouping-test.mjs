@@ -27,7 +27,8 @@ async function fixture(t){
     return {first:()=>q.get(),bind:(...args)=>({run:()=>({meta:q.run(...args)})})}
   }}};
   let clock=1800000000000, cursor=0;
-  const queue=[],refs=[],downloads=[],sent=[];
+  const queue=[],refs=[],downloads=[],sent=[],polls=[];
+  let delay=0;
   t.mock.method(Date,'now',()=>clock);
   t.mock.method(globalThis,'fetch',async(raw,init)=>{
     const url=new URL(raw),body=JSON.parse(init.body||'{}');
@@ -43,6 +44,8 @@ async function fixture(t){
       case '/ilink/bot/get_bot_qrcode':return Response.json({qrcode:'test',qrcode_img_content:'data:image/png;base64,AA=='});
       case '/ilink/bot/get_qrcode_status':return Response.json({status:'confirmed',ilink_user_id:'owner',ilink_bot_id:'bot',bot_token:'offline'});
       case '/ilink/bot/getupdates':{
+        polls.push(body.get_updates_buf);
+        clock+=delay;
         // An explicit [] advances the cursor. Exhausting the fixture does not.
         if(!queue.length)return Response.json({msgs:[],get_updates_buf:body.get_updates_buf});
         return Response.json({msgs:queue.shift(),get_updates_buf:'cursor-'+(++cursor)})
@@ -88,8 +91,51 @@ async function fixture(t){
   const settings=await post('/settings',{images:true,merge:true,gallery:true,memory:true,topics:[]});
   assert.ok(settings.gallery&&settings.memory);
   clock+=30000;
-  return {poll,read,reply,downloads,sent,advance:ms=>{clock+=ms},image:(ref,index)=>tool('wechat_image',{ref,index})}
+  return {poll,read,reply,downloads,sent,polls,delayEach:ms=>{delay=ms},advance:ms=>{clock+=ms},image:(ref,index)=>tool('wechat_image',{ref,index})}
 }
+
+test('six short texts across six cursors share one event and the final reply context',async t=>{
+  const {poll,reply,sent,polls}=await fixture(t);
+  const burst=Array.from({length:6},(_,i)=>[words('part'+i,-3000+i*600)]);
+  const events=await poll(...burst,[words('seventh')]);
+  assert.deepEqual(events.map(m=>[m.parts,m.body]),[[6,'part0\npart1\npart2\npart3\npart4\npart5']]);
+  assert.equal(polls.length,6);
+  await reply(events[0].ref);
+  assert.deepEqual(sent,['ctx-part5']);
+  assert.equal((await poll())[0].body,'seventh')
+});
+
+test('text follow-ups share the original two-second budget, with gallery enabled',async t=>{
+  const {poll,polls,delayEach}=await fixture(t);
+  delayEach(980);
+  const events=await poll([words('a',-700)],[words('b',-500)],[words('c',-200)],[words('d')]);
+  assert.deepEqual(events.map(m=>m.body),['a\nb\nc']);
+  assert.equal(polls.length,3);
+  assert.equal((await poll())[0].body,'d')
+});
+
+test('commands preserve their own ref and cannot absorb nearby chat, photos or each other',async t=>{
+  const {poll}=await fixture(t);
+  const group=await poll([words('chat',-800),message('dot',-600,null,[textItem('/dot')]),
+    message('codex',-400,null,[textItem('/codex')]),words('end',-200)]);
+  assert.deepEqual(group.map(m=>m.body),['chat','/dot','/codex','end']);
+  assert.deepEqual(group.map(m=>m.routeHint),[undefined,'dot_background_only',undefined,undefined]);
+  const pages=await poll([words('before',-500)],[message('one',-200,'',[textItem('只用 Dot 子代理，汇总')])]);
+  assert.deepEqual(pages.map(m=>m.parts),[1,1]);
+  assert.equal(pages[1].routeHint,'dot_background_only');
+  const media=await poll([photo('left',-800),message('two',-300,null,[textItem(' ／dot review')]),photo('right',0)]);
+  assert.deepEqual(media.map(m=>m.imageCount),[1,0,1]);
+  assert.equal(media[1].routeHint,'dot_background_only')
+});
+
+test('three text pages followed by three photo pages retain all photo positions',async t=>{
+  const {poll,reply,sent}=await fixture(t);
+  const group=await poll([words('a',-2000)],[words('b',-1700)],[words('c',-1500)],
+    [photo('first',-1000)],[],[photo('second',-500)],[photo('third',0)]);
+  assert.deepEqual(group.map(m=>[m.body,m.parts,m.imageCount]),[['a\nb\nc',6,3]]);
+  await reply(group[0].ref);
+  assert.deepEqual(sent,['ctx-third'])
+});
 
 test('empty, null and omitted sessions form one gallery across polls',async t=>{
   const {poll}=await fixture(t);
