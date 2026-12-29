@@ -1,5 +1,11 @@
 # Security and privacy
 
+## v2 browser deployment pilot
+
+Read the [pilot prerequisites and trust boundaries](docs/cloud-v2.md) before testing. A private Site holding its service credential may install it on the owner's selected Worker. The Workers write scope is broader than a single Worker. Trust the Site source, verified operator, the exact callback and every account administrator before authorizing it. Keep credentials out of public pages and issue reports. The optional redirect page runs only on a dedicated origin, checks an explicit list of approved Site digests, and receives no Cloudflare bearer or Site service credential. Never accept an arbitrary return origin. There is no open enrollment.
+
+The browser keeps a single-use tab proof. The private server stores short-lived PKCE session state in encrypted storage, exchanges the code once, and requests revocation after use. Cloudflare access and refresh grants are never persisted. If revocation fails or a request is interrupted, review authorized applications on Cloudflare. A partial deployment may still have a secret or trigger. Inspect the exact Worker instead of assuming a retry is safe. Always stop the receiver before changing Site ownership, audience or credentials. An application grant, the Worker secret and the Site's service credential have separate lifecycles.
+
 Install the stable release [v1.8.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0). Keep the entire installation on one reviewed revision. For an authorized upgrade from v1.8.0-preview.1 or an older recognized build, follow the [in-place upgrade procedure](references/deploy.md#existing-installations). Review [what was tested](docs/verification.md#v18) before relying on optional features.
 
 ## Keep each Site private

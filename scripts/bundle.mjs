@@ -9,7 +9,20 @@ import {fileURLToPath} from 'node:url';
 const asset = name => readFileSync(new URL('../assets/'+name, import.meta.url),'utf8').replaceAll('\r\n','\n');
 export function bundle() {
   let bridge = asset('bridge.mjs');
-  const sources = [];
+  // Include only fixed provider code and the reviewed, scheduled-only module.
+  // No runtime project identity or secret is part of the bundle.
+  const timer=Buffer.from(asset('timer.mjs'),'utf8').toString('base64');
+  const sources = ["const CLOUD_TIMER_SOURCE=new TextDecoder().decode(Uint8Array.from(atob('"+timer+"'),x=>x.charCodeAt(0)));"];
+  let cloud = asset('cloud.mjs');
+  for (const name of ['cloud-oauth','provision','cloud']) {
+    const src=name==='cloud'?cloud:asset(name+'.mjs');
+    const names=[...src.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map(x=>x[1]);
+    const line="import {"+names.join(', ')+"} from './"+name+".mjs';";
+    if(!names.length || !(name==='cloud'?bridge:cloud).includes(line))throw Error('Check cloud import '+name);
+    if(name==='cloud')bridge=bridge.replace(line,'');
+    else cloud=cloud.replace(line,'');
+    sources.push(src.replace(/^export /gm,''));
+  }
   for (const name of ['inline','media','notify','documents','health','samples','typing','quotes','audio','memory','tasks','voice-reply','outbound-av','outbound-zip','outbound']) {
     let src = asset(name+'.mjs');
     if(name==='voice-reply')src=src.replace("import {audioParseWav, audioMp3} from './audio.mjs';",'');

@@ -1,5 +1,7 @@
 # 关掉绑定页以后，谁来查收微信？
 
+**v2 开发预览**　受邀站点可用[网页授权](cloud-v2.md)创建本人 Cloudflare 收信器。以下为 v1.8.0 稳定版流程。已有后台收信器时保留原连接。
+
 [v1.8.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0) · [返回首页](../README.md) · [连接和升级](connect.md) · [关页验收](../references/deploy.md#closed-page-verification-and-shutdown)
 
 在 ChatGPT 给原来的 Dot 发一句话即可开始。已有微信接入时，沿用原来的绑定和收信器。

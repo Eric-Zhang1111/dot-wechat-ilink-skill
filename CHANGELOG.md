@@ -2,6 +2,12 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## v2.0.0-alpha.1 · 开发中
+
+- [Cloudflare 网页授权](docs/cloud-v2.md)由私有站点发起。无需在 Dot 里安装 Wrangler、粘贴令牌或开放公网收信接口。接入前仍需具备可用的私有站点、原来信任务和已注册的 OAuth 应用。
+- 部署前核对账号，多账号重新确认，遇到同名资源或部分写入时停止。部署后读取 Cron 配置，依据真实查收时间显示状态。
+- 新增免终端的站点配置适配器、可选的固定回调、授权页和模拟测试。尚未开放公共注册或完成真实账号验收。
+
 ## [v1.8.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.8.0) · 2026-12-29
 
 - 首次接入和已有连接升级共用[一句指令](README.md#basic)。Dot 先查当前状态，缺少时才创建资源。已绑定跳过扫码，已更新则核对发布，不反复写入。

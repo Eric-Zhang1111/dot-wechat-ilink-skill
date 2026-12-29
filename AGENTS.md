@@ -1,5 +1,11 @@
 # Installing for the current Dot
 
+## v2.0.0-alpha.1 pilot only
+
+For an explicit v2 web authorization test, follow the [browser setup pilot](docs/cloud-v2.md) first. Use one reviewed preview commit throughout. The stable installation steps below remain for all other users. Never mix a v1.8 checkout with a v2 deployment. Do not upgrade a working receiver for a test.
+
+A prepared private v2 Site supports a terminal-free Cloudflare flow. Confirm the original Dot, owner-private Site, subscription, absence of a competing receiver and a registered, trusted OAuth client. Read wechat_status.cloudSetup. With permission to configure and privately republish the same reviewed v2 version, the host can use scripts/cloud-config.mjs through protected in-memory tool calls. Never send raw inputs to chat. Once ready, give one private /#cloud link. Only the owner scans and approves Cloudflare. Do not start Wrangler, create a separate schedule, generate service credentials or make the Site public. The v1.8 command-line checks below apply to building a Site or using the legacy route. They are unnecessary for a configured v2 Site. If building a new Site is unavailable, report that separately. The simulated pilot is not a public service.
+
 Use the [v1.8.0 release](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0) for installation and upgrades. Read SKILL.md first. Keep SKILL.md, AGENTS.md, agents/, assets/, scripts/, references/ and docs/ from that same tag together. If the installed copy lacks a directory or is outdated, fetch the complete tag through GitHub into an isolated checkout. Do not combine local preview scripts with stable assets.
 
 ## First connection

@@ -19,6 +19,7 @@ const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
 const starter='911587622ca3759ce2db3ffce335e9f850f14496559a39ff41c26c71d2ec7e0d';
 const builder='5baea93aee881d80823ca4643bd4bddd4c2c91fbd2357a420d5e478ae4a93895';
 const known=new Map([
+  ['087682d66668a352a4224909c46a5900316cbe966c786b9ae7f35e643ab183da','1.8.0'],
   ['bf573a306d9d67279068c60c03c6c9de939dd93b2c3c72b0f6f4114b6a3e2a7c','1.8.0-preview.1'],
   // Older bundles escaped CRLF inside the embedded page. Match those full
   // fingerprints explicitly. Arbitrary edits still require a manual review.

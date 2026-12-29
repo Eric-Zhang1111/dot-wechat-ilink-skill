@@ -1,3 +1,7 @@
+> **v2.0.0-alpha.1 开发分支**　[查看 Cloudflare 网页授权试点](docs/cloud-v2.md)
+>
+> 已配置的私有站点可从扫码页授权部署。不要求 Dot 使用终端或 Wrangler。当前只做了隔离测试，公共授权尚未开通。下面的普通安装指令继续使用 [v1.8.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0)。
+
 <p align="center">
   <img src="docs/connection.svg" width="246" alt="微信 ClawBot 通过 iLink 连接 ChatGPT Dot">
 </p>

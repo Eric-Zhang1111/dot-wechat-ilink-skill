@@ -1,5 +1,7 @@
 # Private cloud deployment
 
+For a requested [v2 browser setup pilot](../docs/cloud-v2.md), use one reviewed preview commit. A prepared v2 Site can run the authorization and receiver deployment without Wrangler. Skip CLI preflight on an already published, configured v2 Site. Retain the source checks below for building or upgrading a Site. All stable instructions and release numbers on this page refer to v1.8.0.
+
 Use only the owner's resources. The templates are public. Keep each deployed Site, its configuration, credentials and data private.
 
 ## Preflight

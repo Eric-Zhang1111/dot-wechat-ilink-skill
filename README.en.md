@@ -1,3 +1,7 @@
+> **v2.0.0-alpha.1 development branch** · [Browser-based Cloudflare setup pilot](docs/cloud-v2.md)
+>
+> A prepared private Site can deploy the receiver without a shell or Wrangler on Dot. The OAuth integration has only been tested with simulated accounts. Public enrollment is closed. The instructions below still install [stable v1.8.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0).
+
 <p align="center">
   <img src="docs/connection.svg" width="246" alt="WeChat ClawBot connects to ChatGPT Dot over iLink">
 </p>
