@@ -33,7 +33,7 @@
 
 ## 为什么使用音频文件
 
-腾讯的 [iLink 协议](https://github.com/Tencent/openclaw-weixin/blob/main/docs/protocol.md#getuploadurl)列出了语音上传类型，现有文件发送流程使用图片、视频或普通文件。[类型声明](https://github.com/Tencent/openclaw-weixin/blob/main/src/api/types.ts)中的 `voice_item` 定义了 SILK、MP3 等编码。[社区测试记录](https://github.com/Tencent/openclaw-weixin/issues/215)显示，原生语音消息即使接口返回成功，微信端仍可能看不到。因此当前版本走普通文件通道，不承诺出现原生语音气泡。
+腾讯的 [iLink 协议](https://github.com/Tencent/openclaw-weixin/blob/main/docs/protocol.md#getuploadurl)列出了语音上传类型，现有文件发送流程使用图片、视频或普通文件。[类型声明](https://github.com/Tencent/openclaw-weixin/blob/main/src/api/types.ts)中的 `voice_item` 定义了 SILK、MP3 等编码。[社区测试记录](https://github.com/Tencent/openclaw-weixin/issues/215)显示，原生语音消息即使接口返回成功，微信端仍可能看不到。因此 [v1.8.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0) 通过普通文件发送语音，不承诺出现原生语音气泡。另行授权的[主动音频附件](../docs/media-limits.md)可达 32 MiB，语音回复仍限 3 MiB、60 秒。
 
 ## 离线自测
 

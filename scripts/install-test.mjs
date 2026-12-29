@@ -75,6 +75,13 @@ try {
   assert.deepEqual(JSON.parse(from(dir,config)),{project_id:project,r2:null,d1:'DB',capabilities:['mcp']});
   assert.equal(from(dir,migrated),from(root,'assets/schema.sql'));
   assert.equal(from(dir,entry),bundle());
+  // Re-reading a checkout with CRLF must neither alter the embedded HTML
+  // nor cause an unnecessary upgrade of a site built on an LF checkout.
+  for(const asset of ['assets/page.html','assets/bridge.mjs','assets/qr.mjs']){
+    const text=from(temp,asset).replaceAll('\r\n','\n');
+    put(temp,asset,text.replaceAll('\n','\r\n'));
+  }
+  assert.equal(cli(dir).state,'current');
   const installed=snapshot(dir);
   assert.equal(cli(dir,['--apply']).state,'current');
   assert.equal(cli(dir,['--new','--apply']).applied,false);

@@ -4,7 +4,9 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const asset = name => readFileSync(new URL('../assets/'+name, import.meta.url),'utf8');
+// Normalize before embedding HTML as a JSON string. CRLF must not affect
+// the full template fingerprint when the same tag is built on Windows.
+const asset = name => readFileSync(new URL('../assets/'+name, import.meta.url),'utf8').replaceAll('\r\n','\n');
 export function bundle() {
   let bridge = asset('bridge.mjs');
   const sources = [];

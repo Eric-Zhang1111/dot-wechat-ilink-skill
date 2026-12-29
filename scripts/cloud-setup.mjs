@@ -37,6 +37,15 @@ function checkStatus(s) {
     'Check the binding, subscription, pause state and last error before setup.');
 }
 
+function needsScheduleReview(s, confirmed, previous = s) {
+  // v1.7 predates schedule. A change after preflight invalidates the review.
+  if ((s.schedule ?? 0) !== (previous.schedule ?? 0)) return true;
+  if (s.schedule === undefined || s.schedule === 0) return false;
+  const at = s.receiver?.checkedAt;
+  return confirmed !== true || !Number.isSafeInteger(s.schedule) || s.schedule < 0 ||
+    !Number.isSafeInteger(at) || at - s.schedule <= 130_000;
+}
+
 async function readHealth(origin, token) {
   const response = await fetch(origin + '/health', {
     method:'POST', redirect:'error', signal:AbortSignal.timeout(15000),
@@ -51,10 +60,11 @@ const wrangler = (args, opts) => spawnSync('wrangler', args, {
 });
 
 export async function setup(input, {deploy=false, run=wrangler, health=readHealth}={}) {
-  const {site, accountId, status, taskVerified, allowServiceSecret} = input ?? {};
+  const {site, accountId, status, taskVerified, allowServiceSecret, scheduleInactive} = input ?? {};
   const origin = privateOrigin(site);
   checkStatus(status);
   requireState(taskVerified === true, 'Confirm the saved task in the intended Dot.');
+  if (needsScheduleReview(status, scheduleInactive)) return {state:'inspect_schedule'};
   if (status.timer > 0) return {state:'existing'};
   requireState(typeof accountId === 'string' && /^[a-f0-9]{32}$/.test(accountId),
     'Select a specific Cloudflare account.');
@@ -103,6 +113,7 @@ export async function setup(input, {deploy=false, run=wrangler, health=readHealt
     const latest = await health(origin,token);
     requireState(latest?.available === true,'Private Site health check failed.');
     checkStatus(latest);
+    if (needsScheduleReview(latest, scheduleInactive, status)) return {state:'inspect_schedule'};
     if (latest.timer > 0 || await exists()) return {state:'existing'};
     stage = 'worker creation';
     await command(['deploy']);

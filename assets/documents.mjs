@@ -15,6 +15,9 @@ const docPresentation='application/vnd.openxmlformats-officedocument.presentatio
 const docInlineLimit=3*1024*1024;
 const docOffice=new Map([[docWord,'word/document.xml'],[docSheet,'xl/workbook.xml'],[docPresentation,'ppt/presentation.xml']]);
 const docPlain={txt:'text/plain',md:'text/markdown',csv:'text/csv',tsv:'text/tab-separated-values',json:'application/json',log:'text/plain'};
+// Only streaming UTF-8 validation can use the larger budget. JSON/CSV/TSV
+// require a full decoded string, PDF scans object names and Office inflates XML.
+const docLimit=mime=>mime==='text/plain'||mime==='text/markdown'?mediaTransport.largeLimit:mediaTransport.limit;
 const docMimeMap=Object.freeze({pdf:docPDF,docx:docWord,xlsx:docSheet,pptx:docPresentation,...docPlain});
 const docUtf8=bytes=>new TextDecoder('utf-8',{fatal:true}).decode(bytes);
 function docCheck(value) {
@@ -41,7 +44,7 @@ export function captureDocument(item,reportSize=false) {
     const mimeType=docType(name);
     if(len!=null){
       docCheck((typeof len==='string'||typeof len==='number')&&/^[1-9]\d{0,11}$/.test(String(len)));
-      if(Number(len)>mediaTransport.limit)return reportSize===true?{tooLarge:true,mimeType}:null;
+      if(Number(len)>docLimit(mimeType))return reportSize===true?{tooLarge:true,mimeType}:null;
     }
     const ref=mediaTransport.capture(media);
     return ref?{name,mimeType,size:len==null?null:Number(len),...ref}:null;
@@ -412,7 +415,7 @@ function docPlainText(raw,mime){
   return value;
 }
 export function docValidate(raw,mimeType,keepPDF=false){
-  docCheck(raw.length>0 && raw.length<=mediaTransport.limit);
+  docCheck(raw.length>0 && raw.length<=docLimit(mimeType));
   if(docOffice.has(mimeType))return docOfficeBody(raw,mimeType);
   if(mimeType===docPDF){
     const source=docPDFCheck(raw);
@@ -425,27 +428,54 @@ function* docWordRuns(xml){
   const run=/<w:t(?:\s[^<>]*)?>([^<]*)<\/w:t\s*>|<w:(tab|br|cr)\b[^<>]*\/>|<\/w:(p|tc)\s*>/g;
   for(const m of xml.matchAll(run))yield m[1]!=null?docEntities(m[1]):m[2]==='tab'||m[3]==='tc'?'\t':'\n';
 }
-function docWindow(chunks,offset=0,limit=docExpandedLimit){
+function docPage(offset,limit){
   let value='',cursor=0,started=false,more=false;
-  for(let chunk of chunks){
+  function append(chunk){
+    if(more)return;
     chunk=chunk.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,'');
-    if(!started){chunk=chunk.trimStart();if(!chunk)continue;started=true}
+    if(!started){chunk=chunk.trimStart();if(!chunk)return;started=true}
     const start=cursor;
     cursor+=chunk.length;
     docCheck(cursor<=limit);
-    if(cursor<=offset)continue;
+    if(cursor<=offset)return;
     const from=Math.max(0,offset-start);
     const take=Math.min(docTextLimit-value.length,chunk.length-from);
     if(take)value+=chunk.slice(from,from+take);
     // A paragraph ending exactly on the page boundary needs no empty page.
-    if(/\S/.test(chunk.slice(from+take))){more=true;break}
+    if(/\S/.test(chunk.slice(from+take)))more=true;
+    return more;
   }
-  if(!value||(!more&&!value.trimEnd())||/^[\uDC00-\uDFFF]/.test(value))throw docFailure('document_unavailable',offset?'offset':'text');
-  if(more){
-    value=value.slice(0,docTextLimit).replace(/[\uD800-\uDBFF]$/,'');
-    return value+'\n[正文已截断，下一页 offset='+(offset+value.length)+']';
+  function finish(){
+    if(!value||(!more&&!value.trimEnd())||/^[\uDC00-\uDFFF]/.test(value))
+      throw docFailure('document_unavailable',offset?'offset':'text');
+    if(more){
+      value=value.slice(0,docTextLimit).replace(/[\uD800-\uDBFF]$/,'');
+      return value+'\n[正文已截断，下一页 offset='+(offset+value.length)+']';
+    }
+    return value.trimEnd();
   }
-  return value.trimEnd();
+  return {append,finish};
+}
+function docWindow(chunks,offset=0,limit=docExpandedLimit){
+  const page=docPage(offset,limit);
+  for(const chunk of chunks)if(page.append(chunk))break;
+  return page.finish();
+}
+// Keep only one requested text page. Validate UTF-8 and controls through
+// the end, including bytes after the page. Expose no partial results.
+function docTextSink(offset,limit){
+  const page=docPage(offset,limit);
+  const decoder=new TextDecoder('utf-8',{fatal:true});
+  let valid=true;
+  const consume=part=>{
+    if(!valid)return;
+    try{
+      const text=part===undefined?decoder.decode():decoder.decode(part,{stream:true});
+      docCheck(!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text));
+      page.append(text);
+    }catch{valid=false}
+  };
+  return {consume,validate(){consume();docCheck(valid)},finish:page.finish};
 }
 // Used by the standalone workerd smoke test, too.
 function docText(xml,offset=0){return docWindow(docWordRuns(xml),offset)}
@@ -560,10 +590,29 @@ export async function readDocument(descriptor,deadline=Infinity,mode='resource',
     const {name,mimeType,size}=descriptor;
     docCheck(docType(name)===mimeType && ['resource','text','auto'].includes(mode));
     stage='offset';
-    docCheck(Number.isSafeInteger(offset)&&offset>=0&&offset<=mediaTransport.limit&&!(mode==='resource'&&offset));
+    docCheck(Number.isSafeInteger(offset)&&offset>=0&&offset<=docLimit(mimeType)&&!(mode==='resource'&&offset));
     if(mode==='resource'&&size>docInlineLimit){stage='use_text';docCheck(false)}
     stage='download';
-    const raw=await mediaTransport.read(descriptor,deadline);
+    const limit=docLimit(mimeType);
+    if(mode!=='resource'&&limit===mediaTransport.largeLimit){
+      const page=docTextSink(offset,limit);
+      const bytes=await mediaTransport.read(descriptor,deadline,limit,page.consume);
+      stage='size';
+      docCheck(size===null||size===bytes);
+      stage='format';
+      page.validate();
+      stage='text';
+      return {type:'text',text:page.finish()};
+    }
+    // If the sender omitted or understated the length, stop at the smaller
+    // resource budget. A large text page never needs the whole raw document.
+    let raw;
+    try{
+      raw=await mediaTransport.read(descriptor,deadline,mode==='resource'?docInlineLimit:limit);
+    }catch(e){
+      if(mode==='resource'&&e?.stage==='size')stage='use_text';
+      throw e;
+    }
     stage='size';
     docCheck(size===null||size===raw.length);
     if(mode==='auto')mode=mimeType===docPDF&&raw.length<=docInlineLimit&&!offset?'resource':'text';
@@ -578,7 +627,7 @@ export async function readDocument(descriptor,deadline=Infinity,mode='resource',
         return {type:'text',text:'[仅提取可识别的 PDF 文字层，不含图片或排版]\n'+value};
       }
       const text=mimeType===docWord?docText(content,offset):docWindow(
-        typeof content==='string'?[content]:content,offset,docOffice.has(mimeType)?docExpandedLimit:mediaTransport.limit);
+        typeof content==='string'?[content]:content,offset,docOffice.has(mimeType)?docExpandedLimit:docLimit(mimeType));
       return {type:'text',text};
     }
     const uri='wechat-document://private/'+crypto.randomUUID()+'/'+encodeURIComponent(name);
@@ -599,7 +648,7 @@ export async function uploadDocument({data,mimeType,fileName,owner,wx,deadline=I
     }
     docValidate(raw,mimeType);
   }catch{throw docFailure('invalid_document','format');}
-  const media=await mediaTransport.upload(raw,owner,wx,deadline);
+  const media=await mediaTransport.upload(raw,owner,wx,deadline,docLimit(mimeType));
   return {type:4,file_item:{media,file_name:fileName,len:String(raw.length)}};
 }
 
@@ -608,9 +657,9 @@ export async function readDocumentAttachment(file,deadline=Infinity,direct=false
     docCheck(file && Date.now()<deadline);
     const {file_name:provided,mime_type:mime}=file;
     const declared=typeof mime==='string'?mime.split(';')[0].trim().toLowerCase():mime;
-    if(provided!==undefined)docType(provided);
+    const hinted=provided!==undefined?docType(provided):declared;
     docCheck(declared===undefined||Object.values(docMimeMap).includes(declared)||declared==='application/octet-stream');
-    const raw=await mediaTransport.attachment(file,deadline);
+    const raw=await mediaTransport.attachment(file,deadline,direct?docLimit(hinted):docInlineLimit);
     let fileName=provided;
     if(fileName===undefined){
       let ext=Object.keys(docMimeMap).find(k=>docMimeMap[k]===declared);

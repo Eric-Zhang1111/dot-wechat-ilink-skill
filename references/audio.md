@@ -10,7 +10,7 @@
 
 [MCP 允许工具返回音频](https://modelcontextprotocol.io/specification/2025-06-18/server/tools#tool-result)。客户端是否把音频交给 Dot 理解，需要在目标账号实测。收到文字转写、音频块或文件资源，都不能单独证明模型听到了声音。
 
-在 v1.3 中，即使音频已返回，某些自动任务仍会提示模型不支持音频输入。v1.4 新增波形分析，让这些任务可以回答时长和停顿问题。它无法为模型增加原生听音能力。希望 Dot **用声音回答**时，请单独查看[语音回复](voice-reply.md)。
+部分自动任务收到音频后仍会提示模型不支持音频输入。[v1.8.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.8.0) 可以用波形分析回答时长和停顿问题，但无法为模型增加原生听音能力。希望 Dot **用声音回答**时，请单独查看[语音回复](voice-reply.md)。
 
 ## 支持的输入
 

@@ -38,7 +38,12 @@ export function plan(x){
   if(!extra&&!image&&!Object.hasOwn(documentTypes,ext))return stop('unsupported_format');
   if(image?s.images!==true:s.documents!==true||(!['docx','pdf'].includes(ext)&&s.extended!==true))
     return stop('format_disabled');
-  if(!Number.isSafeInteger(f.bytes)||f.bytes<=0||f.bytes>(image?12:20)*mbyte)
+  // Older Sites stay on their own bounds until a fresh status explicitly
+  // advertises larger support. A bogus status can never enlarge local limits.
+  const cap=(key,old,max)=>s.limits?.[key]===max?max:old;
+  const limit=image?cap('imageMiB',12,16):['txt','log','md'].includes(ext)?
+    cap('textFileMiB',20,32):extra&&ext!=='zip'?cap('mediaFileMiB',20,32):20;
+  if(!Number.isSafeInteger(f.bytes)||f.bytes<=0||f.bytes>limit*mbyte)
     return stop('size');
   const proof={};
   if(f.computer===true){

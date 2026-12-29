@@ -50,7 +50,7 @@ globalThis.fetch=async(url,init)=>{
 check((await request('/begin',{},'')).status===403,'No anonymous QR');
 check((await request('/begin',{},'me','https://evil.test')).status===403,'Reject cross-origin');
 check((await rpc('server/discover')).result.capabilities.events,'MCP discovery');
-check((await rpc('tools/list')).result.tools.length===20,'Twenty tools including two card-only actions');
+check((await rpc('tools/list')).result.tools.length===21,'Twenty-one tools including two card-only actions');
 check((await rpc('events/list')).result.events[0].name===sub.name,'Event discovery');
 check((await rpc('events/subscribe',{...sub,delivery:{...sub.delivery,url:'https://chatgpt.com.example.org/x'}})).error,'Callback allowlist');
 check((await rpc('events/subscribe',sub)).error.code===-32015,'Invalid challenge');
@@ -110,7 +110,7 @@ globalThis.fetch=async (url,opts)=>{
   }else notices++;
   return mainFetch('https://chatgpt.com/test',opts)
  }
- if(sequence&&url.includes('getupdates'))return Response.json({msgs:[{...msg,message_id:'recent-'+sequence}]});
+ if(sequence&&url.includes('getupdates'))return Response.json({msgs:[{...msg,create_time_ms:Date.now(),message_id:'recent-'+sequence}]});
  return mainFetch(url,opts)
 };
 assert.equal((await call('/begin',{auto:true})).error,'subscription_required');
@@ -142,6 +142,7 @@ sequence=2;await call('/poll');
 await rpc('events/subscribe',nextSub);
 await call('/poll');
 check(notices===1,'Do not replay items from a subscription gap');
+await new Promise(resolve=>setTimeout(resolve,2));
 sequence=3;await call('/poll');
 check(notices===2,'Fresh post-reconnect message delivered');
 await call('/disconnect');

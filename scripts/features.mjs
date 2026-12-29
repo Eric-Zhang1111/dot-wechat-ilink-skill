@@ -38,7 +38,9 @@ const passed=label=>console.log('ok',++n,label);
 const sent=[],updates=[],events=[],cursors=[];
 Date.now=()=>clock;
 // The clock is controlled by the fixture, skip the real empty-page backoff.
-globalThis.setTimeout=fn=>queueMicrotask(fn);
+// Speed up grouping waits without firing the stream's cancellation deadline.
+const realTimeout=globalThis.setTimeout;
+globalThis.setTimeout=(fn,ms,...args)=>ms>=30000?realTimeout(fn,ms,...args):queueMicrotask(fn);
 const dm=(id,text,offset=0,extra={})=>({message_type:1,message_id:id,from_user_id:'owner',to_user_id:'bot',
   create_time_ms:clock+offset,context_token:'ctx-'+id,item_list:[{type:1,text_item:{text}}],...extra});
 const batch=async(...batches)=>{updates.push(...batches);const state=await post('/poll');assert.equal(state.error,null);return state};
@@ -122,6 +124,15 @@ assert.equal((await post('/settings',opts,'guest')).error,'identity');
 assert.deepEqual(await post('/settings',opts,''),{});
 assert.deepEqual(await post('/settings',opts,'me','https://elsewhere.test'),{});
 assert.equal((await post('/settings',{...opts,topics:['*']})).error,'notify_topics');
+const manyTopics=Array.from({length:25},(_,i)=>'提醒'+i);
+const freshConfig={images:false,merge:false};
+const savedMany=await post('/settings',{...freshConfig,ifSettingsAt:state.settingsAt,topics:manyTopics});
+assert.deepEqual(savedMany.notifications.topics,manyTopics);
+assert.equal((await post('/settings',{...freshConfig,ifSettingsAt:state.settingsAt,topics:[]})).error,'settings_changed');
+assert.deepEqual((await result('wechat_status')).notifications.topics,manyTopics);
+assert.equal((await post('/settings',{...freshConfig,topics:Array.from({length:120},(_,i)=>'提醒'.repeat(13)+i)})).error,'notify_topics');
+const clearedMany=await post('/settings',{...freshConfig,ifSettingsAt:savedMany.settingsAt,topics:[]});
+assert.ok(clearedMany.settingsAt>savedMany.settingsAt);
 await batch([dm('x','',0,{item_list:[photo]}),dm('a','first'),dm('b','second')]);
 assert.equal(events.length,2);assert.equal(cursors.length,1);
 const ref=events[0].data.ref;
@@ -560,7 +571,7 @@ assert.equal((await status()).outbound.reminder.at,clock);
  assert.ok(!(await status()).outboundFormats.includes('zip'));
  await denied('wechat_check_output',spec('zip'),'extended_disabled');
  await post('/settings',{...v12,extended:true});
- assert.equal((await status()).version,'1.7.0');
+ assert.equal((await status()).version,'1.8.0');
  assert.deepEqual((await status()).routeHints,['dot_background_only']);
  assert.equal((await status()).outputSupport,'delivery-1');
  assert.equal((await status()).outboundFormats.length,21);
@@ -746,7 +757,7 @@ passed('owner-only PDF and DOCX samples match the exact encrypted round-trip rep
 const originalPrefs=await status();
 assert.deepEqual(originalPrefs.formats,['pdf','docx']);
 assert.equal(originalPrefs.typing||originalPrefs.quote||originalPrefs.extended,false);
-assert.deepEqual(originalPrefs.limits,{imageMiB:12,documentMiB:20,inlineMiB:3,audioMiB:3,audioSeconds:60,pageCharacters:12000});
+assert.deepEqual(originalPrefs.limits,{imageMiB:16,documentMiB:20,textFileMiB:32,mediaFileMiB:32,inlineMiB:3,audioMiB:3,audioSeconds:60,pageCharacters:12000});
 const v13={...v12,quote:true,typing:true,extended:true};
 const active13={...v13,typing:false};
 assert.equal((await post('/settings',{...v13,quote:1})).error,'settings');
@@ -808,7 +819,7 @@ globalThis.fetch=oldFetch;
 passed('typing after webhook acceptance, no side effects on reads, stop on reply or opt-out');
 
 const largePhoto={type:2,image_item:{media:{encrypt_query_param:'never-download'},
- mid_size:12*1024*1024+17,thumb_media:{encrypt_query_param:'thumb'}}};
+ mid_size:16*1024*1024+17,thumb_media:{encrypt_query_param:'thumb'}}};
 const onlyMini=async(url,init)=>{
  if(url.includes('never-download'))throw Error('full size should be skipped');
  return oldFetch(url,init)
@@ -1111,7 +1122,7 @@ assert.equal((await one(earlier)).history.length,2);
 assert.equal((await one(quote14)).quote,'paper kite');
 assert.equal((await one(quote14)).history,undefined);
 assert.equal((await status()).lastQuote.detail,'placeholder');
-assert.equal((await status()).lastQuote.version,'1.7.0');
+assert.equal((await status()).lastQuote.version,'1.8.0');
 await replyOnce(quote14,'quote-only');
 const beforeFailed=(await status()).memoryCount;
 sendFail=true;await denied('wechat_reply',{ref:earlier,text:'not-confirmed'},'uncertain');sendFail=false;

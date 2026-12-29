@@ -12,7 +12,7 @@ assert.doesNotMatch(html, /<details[^>]+\bopen\b/);
 assert.equal((html.match(/<details class="group" name="preferences">/g)||[]).length,5);
 const qr = {nonce:'offline', img:'data:image/png;base64,AA=='};
 
-async function open(overrides = {}, active = false, hidden = false) {
+async function open(overrides = {}, active = false, hidden = false, hash = '') {
   const state = {bound:false, subscribed:true, paused:false, pending:0, sent:0, ...overrides};
   const nodes = Object.fromEntries([...html.matchAll(/<[^>]+\bid="([^"]+)"[^>]*>/g)].map(([tag,id]) =>
     [id, {parentElement:{}, focus(){document.activeElement=this}, setAttribute(k,v){this[k]=v}, replaceChildren(...children){this.children=children;this.textContent=children.map(x=>x.textContent).join('')}, hidden:/\bhidden\b/.test(tag), removeAttribute(key) { delete this[key]; }}]));
@@ -28,6 +28,7 @@ async function open(overrides = {}, active = false, hidden = false) {
     if (path === '/memory/clear') return Response.json({...state,memoryCount:0});
     if (path === '/pause'||path === '/resume') return Response.json({...state,paused:path==='/pause',memoryCount:0});
     if (path === '/settings') {
+      if(state.changedElsewhere)return Response.json({error:'settings_changed'},{status:409});
       const {topics,...prefs}=JSON.parse(opts.body);
       return Response.json({...state,...prefs,memoryPolicy:{mode:prefs.memoryMode},
         taskStats:{enabled:prefs.taskCenter,active:0,total:0,updatedAt:0},notifications:{enabled:!!topics.length,topics}});
@@ -36,10 +37,13 @@ async function open(overrides = {}, active = false, hidden = false) {
     if (path === '/scan') return Response.json({status:'wait'});
     return new Promise(() => {}); // Keep the bound page's long poll open.
   }
-  runInNewContext(source, {document, fetch,DataView,Blob,URL, navigator:{clipboard:{writeText:async value=>{document.copied=value}}}, confirm:text=>{document.confirmed=text;return !document.cancel}, setTimeout:fn => timers.push(fn)}, {filename:'page.html'});
+  const location={hash,pathname:'/',search:''};
+  const history={replaceState(_data,_title,path){location.hash='';document.replacement=path}};
+  const addEventListener=(name,fn)=>{document[name]=fn};
+  runInNewContext(source, {document,fetch,DataView,Blob,URL,TextEncoder,location,history,addEventListener,navigator:{clipboard:{writeText:async value=>{document.copied=value}}}, confirm:text=>{document.confirmed=text;return !document.cancel}, setTimeout:fn => timers.push(fn)}, {filename:'page.html'});
   await settle();
   assert.deepEqual(calls[0], {path:'/state', method:'POST', body:{}});
-  return {nodes, calls, timers, document, state, paths:() => calls.map(c => c.path)};
+  return {nodes, calls, timers, document, location, state, paths:() => calls.map(c => c.path)};
 }
 
 function checkQR(page, auto) {
@@ -200,6 +204,16 @@ timerPage.timers.shift()();
 await settle();
 assert.match(timerPage.nodes.healthTitle.textContent,/130/);
 assert.equal(timerPage.nodes.recheck.hidden,false);
+const deviceMode=await open({bound:true,sent:1,timerSource:'device',receiver:{state:'recent',background:'recent'}});
+assert.equal(deviceMode.nodes.mode.textContent,'常开设备');
+assert.match(deviceMode.nodes.hint.textContent,/设备.*唤醒/);
+assert.ok(deviceMode.paths().every(p=>p==='/state'));
+const scheduledMode=await open({bound:true,sent:1,schedule:Date.now(),receiver:{state:'foreground',background:'unseen'}});
+assert.equal(scheduledMode.nodes.mode.textContent,'前台');
+assert.equal(scheduledMode.nodes.lastSchedule.hidden,false);
+assert.match(scheduledMode.nodes.lastSchedule.textContent,/任务查收.*核对/);
+assert.ok(scheduledMode.paths().includes('/poll'));
+assert.equal(deviceMode.nodes.lastSchedule.hidden,true);
 timerPage.timers.shift()();
 await settle();
 assert.equal(timerPage.paths().at(-1),'/poll');
@@ -568,3 +582,185 @@ console.log('OK: reference misses explain a missing cache, session and message s
 
 const burst=await open({bound:true,merge:true,mergeHistory:[{at,groups:1,parts:[3]}]});
 assert.match(burst.nodes.combined.textContent,/1 组.*3 条消息/);
+
+// Fragments create an owner review. They are never a remote authorization.
+const suggestion=(value,patch={})=>open({bound:true,settingsAt:11,...patch},false,false,'#setup='+value);
+const writes=page=>page.calls.filter(c=>c.path==='/settings');
+const linked=await suggestion('gallery,voice,tasks,memory-extended',{
+ memory:true,memoryPolicy:{mode:'standard'},documents:true,rich:true,notifications:{topics:['Private name'],ready:true}
+});
+assert.equal(linked.document.replacement,'/');
+assert.equal(linked.location.hash,'');
+assert.equal(linked.nodes.features.open,true);
+assert.equal(linked.nodes.review.hidden,false);
+assert.equal(linked.nodes.handoff.hidden,true);
+assert.match(linked.nodes.reviewText.textContent,/查看和回复微信图片/);
+assert.match(linked.nodes.reviewText.textContent,/合并连发短句/);
+assert.match(linked.nodes.reviewText.textContent,/语音转写/);
+assert.match(linked.nodes.reviewText.textContent,/微信任务中心/);
+assert.match(linked.nodes.reviewText.textContent,/24 轮，7 天.*清空/);
+assert.doesNotMatch(linked.nodes.reviewText.textContent,/Private name|读取新语音/);
+assert.ok(linked.calls.every(c=>['/state','/poll'].includes(c.path)&&!Object.keys(c.body).length));
+assert.equal(linked.nodes.gallery.checked,false);
+assert.equal(linked.nodes.voice.checked,false);
+await linked.nodes.recheck.onclick();
+assert.equal(linked.nodes.review.hidden,false);
+await Promise.all([linked.nodes.confirmReview.onclick(),linked.nodes.confirmReview.onclick()]);
+assert.equal(writes(linked).length,1);
+const applied=writes(linked)[0].body;
+assert.equal(applied.ifSettingsAt,11);
+for(const k of ['gallery','images','merge','voice','taskCenter','memory','documents','rich'])assert.equal(applied[k],true);
+for(const k of ['extended','quote','quoteCache','audio','generated','typing','voiceReply'])assert.equal(applied[k],false);
+assert.equal(applied.memoryMode,'extended');
+assert.deepEqual(applied.topics,['Private name']);
+assert.match(linked.nodes.saved.textContent,/已保存.*核对来信任务权限/);
+assert.equal(linked.document.copied,undefined);
+assert.equal(linked.nodes.gallery.checked,true);
+console.log('OK: fragment prepares a detached owner-only review, dependencies visible, existing grants retained');
+
+for(const value of ['','tasks,tasks','tasks,memory,memory-extended','images,','all','rich','topic','project','topics=Private',
+ 'audio,voice%2Creply','voice,constructor','__proto__','voice&invite=secret','images,not-a-feature','#images','x'.repeat(500)]){
+ const bad=await suggestion(value);
+ assert.equal(bad.nodes.review.hidden,true);
+ assert.match(bad.nodes.saved.textContent,/无效/);
+ assert.doesNotMatch(bad.nodes.saved.textContent,/Private|secret/);
+ assert.equal(bad.nodes.images.checked,false);
+ await bad.nodes.confirmReview.onclick();
+ assert.equal(writes(bad).length,0);
+ assert.ok(bad.calls.every(c=>!Object.keys(c.body).length));
+}
+for(const unavailable of [{bound:false},{paused:true},{subscribed:false},{renewal:{state:'expired'}},{error:'expired'}]){
+ const blocked=await suggestion('images,voice',unavailable);
+ assert.equal(blocked.nodes.review.hidden,true);
+ assert.ok(blocked.paths().every(p=>['/state','/poll'].includes(p)));
+}
+const same=await suggestion('memory,images',{memory:true,memoryPolicy:{mode:'extended'},images:true});
+assert.match(same.nodes.saved.textContent,/已开启/);
+assert.equal(same.nodes.memoryMode.value,'extended');
+assert.equal(same.nodes.review.hidden,true);
+assert.equal(writes(same).length,0);
+console.log('OK: malformed, conflicting, unavailable and already active requests cannot change settings');
+
+const skip=await suggestion('quote-cache,generated,audio,voice-reply,formats,typing');
+assert.match(skip.nodes.reviewText.textContent,/24 小时后过期/);
+assert.match(skip.nodes.reviewText.textContent,/图片额度/);
+skip.nodes.cancelReview.onclick();
+assert.equal(skip.nodes.instructions.value,'');
+assert.equal(skip.nodes.generated.checked,false);
+assert.equal(writes(skip).length,0);
+skip.location.hash='#setup=quote-cache,generated,audio,voice-reply,formats,typing';
+skip.document.hashchange();
+await skip.nodes.confirmReview.onclick();
+assert.equal(writes(skip).length,1);
+for(const k of ['images','quote','quoteCache','generated','audio','voiceReply','documents','extended','typing'])
+ assert.equal(writes(skip)[0].body[k],true);
+for(const k of ['voice','taskCenter','memory','merge','gallery','rich'])
+ assert.equal(writes(skip)[0].body[k],false);
+const manualEdit=await suggestion('images,audio');
+manualEdit.nodes.typing.checked=true;
+manualEdit.nodes.typing.oninput();
+await manualEdit.nodes.confirmReview.onclick();
+assert.equal(writes(manualEdit).length,0);
+manualEdit.location.hash='#setup=voice';
+manualEdit.document.hashchange();
+assert.match(manualEdit.nodes.saved.textContent,/尚未|未保存/);
+await manualEdit.nodes.save.onclick();
+assert.equal(writes(manualEdit).length,1);
+assert.equal(writes(manualEdit)[0].body.typing,true);
+for(const k of ['voice','images','audio'])assert.equal(writes(manualEdit)[0].body[k],false);
+const restored=await open({bound:true,settingsAt:1,documents:true,notifications:{topics:['Existing']}});
+restored.nodes.documents.checked=false;
+restored.nodes.topics.value='Autofill';
+restored.nodes.audio.checked=true;
+restored.location.hash='#setup=images';
+restored.document.hashchange();
+await restored.nodes.confirmReview.onclick();
+assert.equal(writes(restored)[0].body.images,true);
+assert.equal(writes(restored)[0].body.audio,false);
+assert.equal(writes(restored)[0].body.documents,true);
+assert.deepEqual(writes(restored)[0].body.topics,['Existing']);
+const changed=await suggestion('audio');
+changed.state.settingsAt=12;
+changed.state.voice=true;
+await changed.nodes.recheck.onclick();
+await changed.nodes.confirmReview.onclick();
+assert.equal(writes(changed).length,0);
+assert.equal(changed.nodes.voice.checked,true);
+assert.equal(changed.nodes.audio.checked,false);
+const race=await suggestion('images',{changedElsewhere:true});
+await race.nodes.confirmReview.onclick();
+assert.match(race.nodes.saved.textContent,/其他页面.*刷新/);
+assert.equal(race.nodes.images.checked,false);
+assert.equal(writes(race).length,1);
+console.log('OK: rejected, edited, paused and stale link suggestions never apply silently');
+
+const topicsPage=await open({bound:true});
+const topicNames=Array.from({length:256},(_,i)=>String(i).padStart(29,'A'));
+const editor=topicsPage.nodes.topics;
+editor.value=topicNames.join('\n');editor.oninput();
+assert.match(topicsPage.nodes.topicBudget.textContent,/8193 \/ 8192/);
+await topicsPage.nodes.save.onclick();
+assert.match(topicsPage.nodes.saved.textContent,/超过 8192/);
+assert.equal(writes(topicsPage).length,0);
+topicNames[0]=topicNames[0].slice(1);
+editor.value=topicNames.join('，');editor.oninput();
+assert.match(topicsPage.nodes.topicBudget.textContent,/8192 \/ 8192/);
+await topicsPage.nodes.save.onclick();
+assert.equal(topicsPage.nodes.review.hidden,false);
+await topicsPage.nodes.confirmReview.onclick();
+assert.deepEqual(writes(topicsPage)[0].body.topics,topicNames);
+editor.value='工作，工作';editor.oninput();
+await topicsPage.nodes.save.onclick();
+assert.match(topicsPage.nodes.saved.textContent,/重复/);
+assert.equal(writes(topicsPage).length,1);
+console.log('OK: topic editor checks UTF-8 bytes and duplicates without truncating pasted lists');
+
+const longMemory=await suggestion('memory-long',{memory:true,memoryPolicy:{mode:'extended'},memoryCount:18});
+assert.equal(longMemory.nodes.memoryMode.value,'extended');
+assert.equal(longMemory.nodes.longHint.hidden,true);
+assert.match(longMemory.nodes.reviewText.textContent,/100 轮，30 天，256 KiB.*清空/);
+assert.match(longMemory.nodes.reviewText.textContent,/3,500 字.*12,000 字.*完整问答/);
+assert.equal(writes(longMemory).length,0);
+longMemory.nodes.cancelReview.onclick();
+assert.equal(longMemory.nodes.memoryMode.value,'extended');
+assert.equal(writes(longMemory).length,0);
+longMemory.nodes.memoryMode.value='long';
+longMemory.nodes.memoryMode.oninput();
+assert.equal(longMemory.nodes.longHint.hidden,false);
+await longMemory.nodes.save.onclick();
+assert.match(longMemory.nodes.reviewText.textContent,/100 轮.*清空/);
+assert.equal(writes(longMemory).length,0);
+await longMemory.nodes.confirmReview.onclick();
+assert.equal(writes(longMemory)[0].body.memoryMode,'long');
+assert.match(longMemory.nodes.policyState.textContent,/已保存.*长记忆/);
+await longMemory.nodes.copyPrompt.onclick();
+assert.match(longMemory.document.copied,/100 轮.*messages\[0\].*historyOffset:nextHistoryOffset/);
+const optIn=await suggestion('memory-long');
+assert.equal(writes(optIn).length,0);
+await optIn.nodes.confirmReview.onclick();
+assert.equal(writes(optIn)[0].body.memory,true);
+assert.equal(writes(optIn)[0].body.memoryMode,'long');
+const enabledLong={memory:true,memoryPolicy:{mode:'long'}};
+const keepLong=await suggestion('memory',enabledLong);
+assert.match(keepLong.nodes.saved.textContent,/已开启/);
+assert.equal(keepLong.nodes.memoryMode.value,'long');
+assert.equal(keepLong.nodes.review.hidden,true);
+keepLong.nodes.images.checked=true;
+keepLong.nodes.images.oninput();
+await keepLong.nodes.save.onclick();
+assert.equal(writes(keepLong)[0].body.memoryMode,'long');
+const independent=await suggestion('images,memory',enabledLong);
+assert.doesNotMatch(independent.nodes.reviewText.textContent,/清空/);
+await independent.nodes.confirmReview.onclick();
+assert.equal(writes(independent)[0].body.memoryMode,'long');
+const downgrade=await suggestion('memory-extended',enabledLong);
+assert.match(downgrade.nodes.reviewText.textContent,/24 轮.*清空/);
+assert.equal(writes(downgrade).length,0);
+for(const value of ['memory,memory-long','memory-extended,memory-long','tasks,memory-long,memory-extended','memory-long,memory-long']){
+ const bad=await suggestion(value,enabledLong);
+ assert.match(bad.nodes.saved.textContent,/无效/);
+ assert.equal(bad.nodes.review.hidden,true);
+ assert.equal(bad.nodes.memoryMode.value,'long');
+ assert.equal(writes(bad).length,0)
+}
+console.log('OK: long memory needs explicit consent, survives unrelated changes, conflicts fail closed');

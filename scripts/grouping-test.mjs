@@ -30,7 +30,11 @@ async function fixture(t){
   const queue=[],refs=[],downloads=[],sent=[],polls=[];
   let delay=0,scheduled;
   t.mock.method(Date,'now',()=>clock);
-  t.mock.method(globalThis,'setTimeout',(fn,ms)=>{clock+=ms;queueMicrotask(fn)});
+  const realTimeout=globalThis.setTimeout;
+  t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>{
+    if(ms>=30000)return realTimeout(fn,ms,...args);
+    clock+=ms;queueMicrotask(fn)
+  });
   t.mock.method(globalThis,'fetch',async(raw,init)=>{
     const url=new URL(raw),body=JSON.parse(init.body||'{}');
     if(raw===callback){

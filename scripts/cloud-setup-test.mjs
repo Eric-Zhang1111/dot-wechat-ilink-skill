@@ -25,13 +25,13 @@ const ok = data => ({status:0, stdout:JSON.stringify(data), stderr:''});
 const missing = {status:1, stdout:'', stderr:'This Worker does not exist on your account. [code: 10007]'};
 const clean = value => assert.ok(!JSON.stringify(value).includes(credential), 'Credential leaked');
 const preview = ['whoami','list','dry-run'];
-async function check({edit, deploy, replies = {}, state, expect, heartbeat = 0} = {}) {
+async function check({edit, deploy, replies = {}, state, expect, heartbeat = 0, latest = {}} = {}) {
   const input = structuredClone(fixture), calls = [], checks = [];
   edit?.(input);
   let config, mockError;
   function health(url, token) {
     checks.push([url === input.site.platform_live_url, token === credential]);
-    return {available:true, bound:true, subscribed:true, paused:false, timer:heartbeat, poll:1, error:null};
+    return {available:true, bound:true, subscribed:true, paused:false, timer:heartbeat, poll:1, error:null,...latest};
   }
   function run(...args) {
     try { return mock(...args); } catch (e) { mockError = e; throw e; }
@@ -94,6 +94,24 @@ for (const edit of [
 
 await check({deploy:true, edit:i => i.status.timer = 1, state:'existing'});
 await check({deploy:true, heartbeat:1, state:'existing'});
+// Even a sparse check can belong to an active task. Require affirmative review
+// and an unchanged record outside the cooldown using the Site's own clock.
+const at = 2_000_000;
+const scheduled = age => ({schedule:at-age,receiver:{checkedAt:at}});
+const reviewed = (snapshot,confirmed=true) => i => {
+  Object.assign(i.status,snapshot);
+  i.scheduleInactive=confirmed;
+};
+const old = scheduled(130_001);
+await check({edit:i=>Object.assign(i.status,old),state:'inspect_schedule',expect:[]});
+await check({deploy:true,edit:reviewed(old,'yes'),state:'inspect_schedule',expect:[]});
+for (const snapshot of [scheduled(130_000),scheduled(-1),{schedule:1},{schedule:'0'},{schedule:-1}])
+  await check({deploy:true,edit:reviewed(snapshot),state:'inspect_schedule',expect:[]});
+await check({deploy:true,latest:old,state:'inspect_schedule',expect:preview});
+for (const latest of [scheduled(129_999),scheduled(150_000),{schedule:0},{schedule:old.schedule},
+  {...old,receiver:{checkedAt:at-1}}])
+  await check({deploy:true,edit:reviewed(old),latest,state:'inspect_schedule',expect:preview});
+await check({edit:reviewed({schedule:0},false),state:'ready',expect:preview});
 await check({deploy:true, replies:{list:ok([])}, state:'existing', expect:['whoami','list']});
 for (const list of [{...missing,status:2}, {...missing,stderr:'Unknown failure [code: 10007]'},
   {...missing,stderr:'Permission denied '+credential}])
@@ -114,4 +132,6 @@ const writes = [...verified,'deploy','secret put'];
 await check({deploy:true, replies:{'secret put':{status:1,stdout:credential,stderr:credential}}, expect:writes});
 await check({deploy:true, replies:{'secret list':ok([])}, expect:[...writes,'secret list']});
 await check({deploy:true, state:'deployed_unverified', expect:[...writes,'secret list']});
-console.log('OK: private Site checks, account, collisions, dry run, deployment and secret handling');
+await check({deploy:true, edit:reviewed(old), latest:old,
+  state:'deployed_unverified', expect:[...writes,'secret list']});
+console.log('OK: private Site checks, scheduled polling, account, collisions, dry run, deployment and secret handling');

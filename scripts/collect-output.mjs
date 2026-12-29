@@ -58,7 +58,8 @@ function inspect(relative, ordinal) {
     !/\.(exe|bat|com|cmd|msi|ps1|vbs|js|jar|scr|lnk|app|sh|hta|docm)\./i.test(name) &&
     Object.hasOwn(mime,ext) && (ordinal || ext === 'json'), 'unsupported_name');
   const mimeType = mime[ext], kind = mimeType.startsWith('image/') ? 'image' : 'document';
-  const max = (ordinal ? (kind === 'image' ? 12 : 20) : 1) * MiB;
+  const large = ['txt','log','md'].includes(ext) || /^(?:audio|video)\//.test(mimeType);
+  const max = (ordinal ? (kind === 'image' ? 16 : large ? 32 : 20) : 1) * MiB;
   const before = fs.lstatSync(full, {bigint:true});
   const fd = fs.openSync(full, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
   try {

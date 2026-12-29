@@ -19,6 +19,12 @@ for(const [ext,data] of [
   ['ogg',cat(ogg.subarray(0,28),'VideoTag',ogg.subarray(36))],
   ['ogg',cat(ogg.subarray(0,75),'NopeTags',ogg.subarray(83))],
   ['flac',cat(flac.subarray(0,-1),[0])],['wav',cat(wav.subarray(0,22),[0],wav.subarray(23))],
-  ['wav',null],['wav',new Uint8Array(20*1024*1024+1)],['WAV',wav],['.wav',wav],['avi',wav]
+  ['wav',null],['wav',new Uint8Array(32*1024*1024+1)],['WAV',wav],['.wav',wav],['avi',wav]
 ])assert.equal(validAV(data,ext),false,ext);
+// Same valid PCM layout at the new ceiling and two bytes above it.
+for(const extra of [0,2]){
+  const data=Buffer.alloc(32*1024*1024+extra);
+  wav.copy(data);data.writeUInt32LE(data.length-8,4);data.writeUInt32LE(data.length-44,40);
+  assert.equal(validAV(data,'wav'),extra===0);
+}
 console.log('Outbound media: eight containers, track checks, malformed and mislabeled inputs passed.');

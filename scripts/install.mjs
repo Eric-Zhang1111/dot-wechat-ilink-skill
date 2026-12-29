@@ -19,6 +19,19 @@ const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
 const starter='911587622ca3759ce2db3ffce335e9f850f14496559a39ff41c26c71d2ec7e0d';
 const builder='5baea93aee881d80823ca4643bd4bddd4c2c91fbd2357a420d5e478ae4a93895';
 const known=new Map([
+  ['bf573a306d9d67279068c60c03c6c9de939dd93b2c3c72b0f6f4114b6a3e2a7c','1.8.0-preview.1'],
+  // Older bundles escaped CRLF inside the embedded page. Match those full
+  // fingerprints explicitly. Arbitrary edits still require a manual review.
+  ['2708166e039dac736b27cfc4a3b982db06bcf0b2736086205acc427a6d363323','1.8.0-preview.1'],
+  ['adfa0aae6e4d048b0c0dd8d5a93b9005a0e11f866212024e9c2163cc6fbfec3c','1.7.0'],
+  ['d1b167451d351c8c967a0f2f2eabef080e443833e30c3533139375114593be69','1.7.0-preview.2'],
+  ['32cd11e7cdffe04269791d82f2dbaf2d067ab75135bd5faa3e1a8d888587216e','1.7.0-preview.1'],
+  ['f289f6de04e606f3c52de151089d7396399c07ea85b97a76f6acb0dac2d6fb89','1.6.0'],
+  ['c6c10cece368c03bd0487021e05f50fef89e699fe043da224e4ed5792ce329ee','1.6.0-rc.1'],
+  ['44f8e178ca0214d4b0bd98c4397d29a0c77f299625662997cee3d2ad21268b72','1.6.0-rc.2'],
+  ['c9879be5bae4f57fc214597ab1001a489c78a7628b6ee05c16e36ef29419be94','1.5.0'],
+  // Canonical LF releases.
+  ['91d393111017da16543f6f315cc7bf2fc28cafaff509e9a143cbd2f92a848f84','1.7.0'],
   ['92cf4713386367e5d64cc41c93d7aff511e066ad2ce80d8259c804143e39b5c4','1.7.0-preview.2'],
   ['6d94a4b238d0bed1f1e151cd372a02059578ba4244f3b3adfaf3273e09e87f17','1.7.0-preview.1'],
   ['31893f7e12a2363563eee6a9003bbb3032e9932be141e1d292e07bbafb12048b','1.6.0'],

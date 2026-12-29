@@ -1,7 +1,7 @@
 // File-only delivery. Check bounded container structure, not playability,
 // content safety or metadata privacy. Never decode, transcode or fetch URLs.
 export function validAV(bytes,ext){
-  if(!(bytes instanceof Uint8Array)||bytes.length<16||bytes.length>20*1024*1024||
+  if(!(bytes instanceof Uint8Array)||bytes.length<16||bytes.length>32*1024*1024||
      !['mp4','mov','m4a','webm','wav','mp3','ogg','flac'].includes(ext))return false;
   const b=bytes,n=b.length,v=new DataView(b.buffer,b.byteOffset,n);
   const u16=(p,le=false)=>v.getUint16(p,le),u32=(p,le=false)=>v.getUint32(p,le);

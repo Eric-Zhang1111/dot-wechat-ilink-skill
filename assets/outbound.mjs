@@ -64,7 +64,7 @@ export async function outputRead({file,kind,deadline,extended,sha256,outputName}
       if(!extended)badOutput('extended_disabled');
       if(mime&&!outputMimes[special].includes(mime))badOutput('output_metadata');
       let data;
-      try{data=await mediaTransport.attachment(f,deadline)}catch{badOutput()}
+      try{data=await mediaTransport.attachment(f,deadline,special==='zip'?mediaTransport.limit:mediaTransport.largeLimit)}catch{badOutput()}
       if(!(special==='zip'?validZip(data):validAV(data,special)))badOutput('output_format');
       result={fileName:f.file_name??'output.'+special,mimeType:outputMimes[special][0],data,special:true};
     }else{
@@ -82,6 +82,9 @@ export async function outputRead({file,kind,deadline,extended,sha256,outputName}
 }
 // Same iLink file item as a document. Do not use a video card or voice bubble.
 export async function uploadOutput({data,fileName,owner,wx,deadline}){
-  const media=await mediaTransport.upload(data,owner,wx,deadline);
+  const ext=outputSuffix(fileName);
+  if(!Object.hasOwn(outputMimes,ext))badOutput();
+  const media=await mediaTransport.upload(data,owner,wx,deadline,
+    ext==='zip'?mediaTransport.limit:mediaTransport.largeLimit);
   return {type:4,file_item:{media,file_name:fileName,len:String(data.length)}};
 }
