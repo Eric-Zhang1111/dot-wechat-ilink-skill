@@ -8,7 +8,7 @@ const asset = name => readFileSync(new URL('../assets/'+name, import.meta.url),'
 export function bundle() {
   let bridge = asset('bridge.mjs');
   const sources = [];
-  for (const name of ['inline','media','notify','documents','health','samples','typing','quotes','audio','memory','voice-reply','outbound-av','outbound-zip','outbound']) {
+  for (const name of ['inline','media','notify','documents','health','samples','typing','quotes','audio','memory','tasks','voice-reply','outbound-av','outbound-zip','outbound']) {
     let src = asset(name+'.mjs');
     if(name==='voice-reply')src=src.replace("import {audioParseWav, audioMp3} from './audio.mjs';",'');
     if(['documents','audio','voice-reply'].includes(name))src=src.replace("import {mediaTransport} from './media.mjs';",'');

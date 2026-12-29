@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2"><img alt="候选版 v1.6.0-rc.2" src="https://img.shields.io/badge/preview-v1.6.0--rc.2-b56a0b?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0"><img alt="预览版 v1.7.0-preview.1" src="https://img.shields.io/badge/preview-v1.7.0--preview.1-b56a0b?style=flat-square"></a>
   <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0"><img alt="正式版 v1.5.0" src="https://img.shields.io/badge/stable-v1.5.0-09855e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
@@ -19,21 +19,21 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#basic">开始使用</a> · <a href="#cloud">关页收信</a> · <a href="#features">全部功能</a> · <a href="#work">微信派工</a> · <a href="#upgrade">升级</a> · <a href="docs/verification.md">排障</a> · <a href="CHANGELOG.md">更新记录</a>
 </p>
 
-**[v1.6.0-rc.2 候选版](docs/verification.md#v16)**　连发几条消息，Dot 可以合在一起答。等 Dot 发文件时也能继续聊天。没收到回复时，在「收发记录」看进度。日常使用推荐 [v1.5.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0#readme)。
+**[v1.7.0-preview.1 预览版](docs/verification.md#v17)**　用微信查任务进度，或把连续对话记忆扩展到 24 轮、7 天。两项均需单独开启。本版包含 v1.6 RC2 连发修复，仍待微信实测。日常使用推荐 [v1.5.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0#readme)。
 
 <a id="basic"></a>
 
 ## 一句话安装
 
-需要微信支持 **ClawBot**，ChatGPT 账号支持 **Dot、私有 Sites、插件和 MCP Events**。选一段复制到你想接入的 **Dot 私聊**。两段指令均用于**试用候选版**，已包含来信订阅。
+需要微信支持 **ClawBot**，ChatGPT 账号支持 **Dot、私有 Sites、插件和 MCP Events**。选一段复制到你想接入的 **Dot 私聊**。两段指令均用于**试用预览版**，已包含来信订阅。
 
 ### 基础接入 · 保持页面打开
 
 适合先试用，无需其他云账号。关页或设备休眠后，可让 Dot 手动查收。
 
 ```text
-请试用 dot-wechat-ilink-skill v1.6.0-rc.2 候选版，把你接进我的微信，开启私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2
+请试用 dot-wechat-ilink-skill v1.7.0-preview.1 预览版，把你接进我的微信，开启私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 固定同一提交，按 AGENTS.md 和 SKILL.md 部署或复用我的私有站点，订阅来信。
 未绑定时给我扫码入口，需要本人授权时再叫我。
 ```
@@ -45,8 +45,8 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.
 适合日常使用。Dot 需要能运行部署命令，你需要自己的 **Cloudflare** 账号。已有基础版也可以直接用这一段。
 
 ```text
-请试用 dot-wechat-ilink-skill v1.6.0-rc.2 候选版，开启关页后的微信私聊文字自动回复。
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2
+请试用 dot-wechat-ilink-skill v1.7.0-preview.1 预览版，开启关页后的微信私聊文字自动回复。
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 固定同一提交，按 AGENTS.md 和 SKILL.md 的进阶流程部署我的私有站点和 Cloudflare 收信器。
 复用已有连接和任务。需要本人授权或扫码时再叫我，最后核对关页收信和微信回信。
 ```
@@ -69,8 +69,10 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.
 | --- | --- |
 | `/dot 让三个子代理分别评估成本、工期和风险，最后给我一个建议。` | 仅使用 Dot 内部后台子代理。实际接单后汇报分工。不可用时停止并说明 |
 | `让 Windows 上的 Codex 在日历项目修复导出空白页，跑完测试告诉我。` | 在已授权的项目派工，返回任务短号。支持已连接的 Windows 和 Mac，目标电脑需在线 |
-| `A7 进度怎么样？` 或 `继续 A7，保留原来的页边距。` | 查询进度或继续原线程。已授权独立跟踪时，任务结束后另发一次结果 |
-| `把 A7 新生成的报告、ZIP 和演示视频发给我。` | 拿到原件后逐一核对大小、格式和 SHA-256，通过后逐份发到本人微信 |
+| `/tasks` 或 `哪些任务还在跑？` | 在[微信任务中心](docs/delivery.md#tasks)查看已登记的微信派工，不扫描电脑上的旧项目 |
+| `/task T42AF09` 或 `T42AF09 进度怎么样？` | 按实际短号查进度，只读查询不会启动或重跑任务 |
+| `继续 T42AF09，保留原来的页边距。` | 在已授权范围内继续原线程。已授权独立跟踪时，任务结束后另发一次结果 |
+| `把 T42AF09 新生成的报告、ZIP 和演示视频发给我。` | 拿到原件后逐一核对大小、格式和 SHA-256，通过后逐份发到本人微信 |
 
 **主动交付支持 [21 种格式](docs/delivery.md#附件范围)**，包括 JPEG、PNG、10 种文档、受限 ZIP、MP4、MOV、WebM、MP3、M4A、WAV、OGG 和 FLAC。图片每张 **12 MiB**，其余每份 **20 MiB**。音视频以文件形式发送。仅有电脑路径时无法交付，需要跟踪流程能拿到原件。
 
@@ -84,7 +86,8 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.
 
 | 功能 | 用法与边界 |
 | --- | --- |
-| 连续对话 | 等 Dot 回复后直接追问。最多记住同一私聊 6 轮已回复的纯文字问答，每条保留前 500 字符，24 小时过期，可随时清空 |
+| [连续对话](docs/verification.md#v17) | 标准档最多 6 轮、24 小时，扩展档最多 24 轮、7 天。仅保留同一私聊已回复的纯文字问答，每方每轮最多 500 字，每次带入最多 12,000 字。切档清空旧记忆 |
+| [微信任务中心](docs/delivery.md#tasks) | 打开「任务与提醒」并授权原 Dot，记录新派工的进度和结果。最多 50 条、30 天。关闭或清空不影响原任务 |
 | 连发合并 | 同轮短句相邻间隔不超过 3 秒，总跨度不超过 6 秒。附件与提问限 5 秒，最多 6 条、共 3,500 字符。以 `/dot`、`/codex` 等命令开头的消息单独处理。「正在输入」提示取决于微信 |
 | [引用文字](references/quotes.md) | 引用自己或 Dot 的文字提问。微信只给编号时，可另开短期匹配。若既没有文字或摘要，也匹配不到编号，请粘贴原文 |
 | [图片收发](docs/verification.md#images) | 每张最多 **12 MiB**。可读 JPEG、PNG 和部分静态 WebP、GIF，支持缩略图。实验性回图支持 JPEG、PNG |
@@ -103,13 +106,14 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.
 
 ## 已经装过，怎么升级？
 
-希望从 v1.5.0 或 v1.6.0-rc.1 [原地升级](references/deploy.md#existing-installations)试用候选版时，把这段话发给 **原来的 Dot**。保留现有设置和权限。
+v1.5.0、v1.6.0-rc.1 或 v1.6.0-rc.2 均可直接[原地升级](references/deploy.md#existing-installations)。把以下指令发给 **原来的 Dot**。现有设置和权限会保留。
 
 ```text
-请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2
-固定同一提交，阅读 AGENTS.md 和 SKILL.md，原地升级微信助手和私有站点到 v1.6.0-rc.2 候选版。
+请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
+固定同一提交，阅读 AGENTS.md 和 SKILL.md，原地升级微信助手和私有站点到 v1.7.0-preview.1 预览版。
 保留绑定、密钥、数据库、订阅、收信器、提醒和现有权限。不要另建任务或补发旧消息。
-核对 wechat_status.version 为 1.6.0-rc.2、replyQueue 可见、outputSupport=delivery-1 和已授权的格式，给我原设置页。
+核对 wechat_status.version 为 1.7.0-preview.1、taskStats、memoryPolicy 和已授权的格式。
+保留原有记忆设置，暂不开启任务中心或扩展记忆。把原设置页发给我。
 ```
 
 <a id="muse"></a>
@@ -151,7 +155,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.
 
 只处理本人发给 ClawBot 的新私聊。项目不读取其他聊天、群聊、通讯录或朋友圈。事件只携带消息编号。登录凭据和待回复内容在个人站点加密保存，发送成功后移除待回复内容，未回复内容在 24 小时后过期。
 
-连续对话与引用匹配分别授权。引用索引最多保存 32 条新文字片段，每条 500 字符，24 小时过期。暂停收信会清空两项缓存。请勿公开私有页面、登录二维码、验证码或令牌。
+连续对话、引用匹配和任务中心分别授权。引用索引最多保存 32 条新文字片段，每条 500 字符，24 小时过期。暂停收信会清空对话记忆和引用缓存。清除任务记录请到「任务与提醒」。请勿公开私有页面、登录二维码、验证码或令牌。
 
 [安全说明](SECURITY.md) · [停用并解绑](docs/verification.md#disconnect) · [部署指南](references/deploy.md) · [反馈问题](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
 
@@ -161,7 +165,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.
 使用 Node.js 22.13 或更新版本，无需登录微信。
 
 ```bash
-git clone --branch release/v1.6.0-rc.2 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch preview/v1.7.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/doctor.mjs
 node scripts/test.mjs

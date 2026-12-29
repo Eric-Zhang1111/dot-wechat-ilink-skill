@@ -3,7 +3,7 @@
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const suites=['verify','lifecycle','onboarding','timer-pump','cloud-setup-test',
-  'inline-test','media-test','notify-test','health-test','doctor-test','install-test','documents-test','typing-test','quote-test','audio-test','voice-reply-test','grouping-test','features',
+  'inline-test','media-test','notify-test','health-test','doctor-test','install-test','documents-test','typing-test','quote-test','audio-test','voice-reply-test','grouping-test','memory-test','tasks-test','tasks-integration','features',
   'outbound-av-test','outbound-zip-test','collect-output-test','project-delivery-test'];
 if(process.argv.includes('--runtime'))suites.push('site-runtime','timer-runtime');
 for(const suite of suites){

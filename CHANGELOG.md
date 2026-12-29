@@ -2,6 +2,12 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
+## [v1.7.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0) · 2026-12-29 · 预览版
+
+- [微信任务中心](docs/delivery.md#tasks)可按短号、状态或设备查询本人微信新派工。记录按授权更新，最多 50 条、30 天，不扫描其他项目。
+- [连续对话](docs/verification.md#v17)保留标准档，新增可选的 24 轮、7 天扩展档。切档清空旧记忆，单次返回最多 12,000 字。
+- 包含 v1.6.0-rc.2 的连发修复。支持从 v1.5.0、v1.6.0-rc.1 或 v1.6.0-rc.2 直接[原地升级](README.md#upgrade)。新权限默认关闭，新增行为仍待微信实测。正式版保持 v1.5.0。
+
 ## [v1.6.0-rc.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2) · 2026-12-29 · 候选版
 
 - 修复 RC1 遇到空页、游标重复和较慢连发时过早回复的问题。短句间隔最多 3 秒，整组最多 6 秒。`mergeHistory` 可核对最近 8 轮的分组数量。`/dot`、`/codex` 等命令单独处理，避免把前后的聊天带进任务。

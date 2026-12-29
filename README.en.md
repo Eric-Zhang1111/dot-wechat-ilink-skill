@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2"><img alt="Release candidate 1.6.0-rc.2" src="https://img.shields.io/badge/preview-v1.6.0--rc.2-b56a0b?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0"><img alt="Preview 1.7.0-preview.1" src="https://img.shields.io/badge/preview-v1.7.0--preview.1-b56a0b?style=flat-square"></a>
   <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0"><img alt="Stable v1.5.0" src="https://img.shields.io/badge/stable-v1.5.0-09855e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
@@ -19,21 +19,21 @@
   <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#basic">Get started</a> · <a href="#cloud">Cloud receiver</a> · <a href="#features">Features</a> · <a href="#work">Project tasks</a> · <a href="#upgrade">Upgrade</a> · <a href="docs/verification.md">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-**[v1.6.0-rc.2](docs/verification.md#v16) is ready for testing.** Group quick messages, check reply progress and keep chatting while Dot sends files. For everyday use, follow the [stable v1.5.0 guide](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0#readme).
+**[v1.7.0-preview.1](docs/verification.md#v17)**　Check tasks from WeChat or extend conversation memory to 24 turns over seven days. Both features are optional. This preview includes the v1.6 RC2 grouping fix and awaits live WeChat checks. For everyday use, follow the [stable v1.5.0 guide](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0#readme).
 
 <a id="basic"></a>
 
 ## Install with one prompt
 
-You need **ClawBot** in WeChat and access to **Dot, private Sites, plugins and MCP Events** in ChatGPT. Paste either prompt into a private conversation with the **Dot you want to connect**. Both prompts opt in to the **release candidate** and include the message subscription.
+You need **ClawBot** in WeChat and access to **Dot, private Sites, plugins and MCP Events** in ChatGPT. Paste either prompt into a private conversation with the **Dot you want to connect**. Both prompts opt in to the **preview** and include the message subscription.
 
 ### Basic setup · Keep the page open
 
 Try the integration without another cloud account. If the page closes or your device sleeps, ask Dot to check for messages manually.
 
 ```text
-Install the dot-wechat-ilink-skill v1.6.0-rc.2 release candidate and reply to my private WeChat texts.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2
+Install dot-wechat-ilink-skill v1.7.0-preview.1 and reply to my private WeChat texts.
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 Pin one commit and read its AGENTS.md and SKILL.md. Deploy or reuse my private Site and subscribe to messages.
 Give me the private QR sign-in link if unbound. Ask me when authorization is needed.
 ```
@@ -45,8 +45,8 @@ Give me the private QR sign-in link if unbound. Ask me when authorization is nee
 For everyday use. Dot needs deployment tools and you need your own **Cloudflare** account. This prompt also works if you already use basic setup.
 
 ```text
-Install the dot-wechat-ilink-skill v1.6.0-rc.2 release candidate for private replies with the page closed.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2
+Install dot-wechat-ilink-skill v1.7.0-preview.1 for private replies with the page closed.
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 Pin one commit and follow the advanced setup in its AGENTS.md and SKILL.md for my private Site and Cloudflare receiver.
 Reuse my connection and task. Ask me for authorization or sign-in as needed, then verify background reception and a reply.
 ```
@@ -69,8 +69,10 @@ Reuse my connection and task. Ask me for authorization or sign-in as needed, the
 | --- | --- |
 | `/dot Compare cost, timeline and risk with three agents. Give me one recommendation.` | Only Dot's internal background agents can take the work. Dot reports actual assignments or explains why it stopped. |
 | `Ask Codex on Windows to fix the blank export in my Calendar project and run its tests.` | Start a job in the authorized project and receive a short job ID. The selected Windows or Mac computer must be connected and online. |
-| `How is A7 going?` or `Continue A7 and keep the original margins.` | Check the job or continue its thread. An approved independent tracker can send a final update. |
-| `Send the new report, ZIP and demo video from A7.` | The tracker retrieves the original files, checks size, format and SHA-256, then sends them to your own chat individually. |
+| `/tasks` or `What is still running?` | List new jobs registered through WeChat. Existing computer projects are never scanned automatically. |
+| `/task T42AF09` or `How is T42AF09 going?` | Look up the actual short ID. Progress checks are read-only. |
+| `Continue T42AF09 and keep the original margins.` | Continue the authorized thread. An approved independent tracker can send a final update. |
+| `Send the new report, ZIP and demo video from T42AF09.` | The tracker retrieves the original files, checks size, format and SHA-256, then sends them to your own chat individually. |
 
 **[21 supported output formats](docs/delivery.md#english)** include JPEG, PNG, ten document formats, restricted ZIP, MP4, MOV, WebM, MP3, M4A, WAV, OGG and FLAC. Each image can be up to **12 MiB**, each other file up to **20 MiB**. Audio and video arrive as files. Delivery needs access to the original bytes. A computer path alone is insufficient.
 
@@ -84,7 +86,8 @@ Fresh installs handle your private text messages only. Both modes support these 
 
 | Feature | What to expect |
 | --- | --- |
-| Conversation memory | Ask a follow-up after a reply. Keep up to six answered plain-text exchanges from the same chat for 24 hours, up to 500 characters per message. Clear them anytime. |
+| [Conversation memory](docs/verification.md#v17) | Standard keeps up to 6 answered plain-text exchanges for 24 hours. Extended keeps up to 24 for 7 days. Each side gets 500 characters per turn and each lookup returns up to 12,000 characters. Switching modes clears earlier turns. |
+| [Task center](docs/delivery.md#english) | Enable 微信任务中心 under 任务与提醒 and authorize your original Dot. Keep up to 50 records for 30 days. Clearing the index leaves the original jobs running. |
 | Message grouping | Group up to six parts and 3,500 characters across polls within a round. Allow up to three seconds between texts and six seconds overall. Attachments and captions share five seconds. Commands such as `/dot` and `/codex` stay separate. WeChat controls the typing indicator. |
 | [Quoted text](references/quotes.md) | Quote your own text or a Dot reply. Enable short-term matching when WeChat passes only an ID. Paste the text if no excerpt, summary or exact match is available. |
 | [Photos](docs/verification.md#images) | Up to **12 MiB** each. Read JPEG, PNG and selected static WebP or GIF files. Thumbnails are supported. Experimental image replies use JPEG or PNG. |
@@ -103,14 +106,15 @@ Each message or group gets one reply in one format. Use ChatGPT attachments for 
 
 ## Upgrade an existing installation
 
-To [upgrade in place](references/deploy.md#existing-installations) from v1.5.0 or v1.6.0-rc.1 and test the release candidate, send this to **your original Dot**. Existing settings and permissions stay in place.
+To [upgrade in place](references/deploy.md#existing-installations) directly from v1.5.0, v1.6.0-rc.1 or v1.6.0-rc.2, send this to **your original Dot**. Existing settings and permissions stay in place.
 
 ```text
-Upgrade my integration and private Site to the v1.6.0-rc.2 release candidate in place.
-https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/release/v1.6.0-rc.2
+Upgrade my integration and private Site to v1.7.0-preview.1 in place.
+https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 Pin one commit and read its AGENTS.md and SKILL.md.
 Keep the binding, key, database, subscription, reminders, receiver and grants.
-Check wechat_status.version=1.6.0-rc.2, replyQueue, outputSupport=delivery-1 and my enabled formats. Link my settings page.
+Check wechat_status.version=1.7.0-preview.1, taskStats, memoryPolicy and my enabled formats.
+Keep my original memory setting. Leave the task center and extended memory off. Link my settings page.
 Do not create duplicate tasks or replay old messages.
 ```
 
@@ -153,7 +157,7 @@ Check timestamps and results in **收发记录**. Even when WeChat accepts a sen
 
 The bridge handles only your new private messages to ClawBot. It has no access to other conversations, groups, contacts or Moments. Events carry a message reference. The Site encrypts credentials and pending content at rest. Successfully answered messages leave the pending queue. Unanswered messages expire after 24 hours.
 
-Memory and quote matching have separate permissions. The quote index holds up to 32 new text excerpts of 500 characters each for 24 hours. Pausing clears both caches. Keep the Site, QR codes, verification codes and tokens private.
+Memory, quote matching and the task center have separate permissions. The quote index holds up to 32 new text excerpts of 500 characters each for 24 hours. Pausing clears memory and quote matching. Clear task records separately under 任务与提醒. Keep the Site, QR codes, verification codes and tokens private.
 
 [Security](SECURITY.md) · [Disconnect](docs/verification.md#disconnect) · [Deployment guide](references/deploy.md) · [Report an issue](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/issues)
 
@@ -163,7 +167,7 @@ Memory and quote matching have separate permissions. The quote index holds up to
 Use Node.js 22.13 or newer. No WeChat sign-in required.
 
 ```bash
-git clone --branch release/v1.6.0-rc.2 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
+git clone --branch preview/v1.7.0 --depth 1 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill.git
 cd dot-wechat-ilink-skill
 node scripts/doctor.mjs
 node scripts/test.mjs
