@@ -45,11 +45,15 @@ export function noteIncoming(s, context, now) {
   if (!n?.topics.length) return;
   delete n.times;
   if (s.paused || typeof context !== 'string' || !context.trim()) {
+    // A later valid message must not revive an upload across a reset.
+    n.contextEpoch = crypto.randomUUID();
     delete n.context;
     delete n.at;
     return;
   }
   if (!Number.isSafeInteger(now) || now <= 0 || now < (n.at ?? 0)) return;
+  // Different tokens with the same timestamp have no reliable ordering.
+  if (now === n.at && context !== n.context) n.contextEpoch = crypto.randomUUID();
   n.context = context;
   n.at = now;
 }
@@ -104,24 +108,37 @@ async function noticeReserve({topic,id}, {change,now,canReserve}, kind) {
     if (kind && canReserve && !canReserve(s,kind)) throw new NoticeError('notify_inactive');
     if (n.ids.includes(hash)) throw new NoticeError('notify_duplicate');
     n.ids = [...n.ids, hash].slice(-noticeHistory);
+    n.sequence = (n.sequence ?? 0) + 1;
     delete n.times;
     return {
       job:{login:s.login, context:n.context, clientId},
       auth:kind && {who:s.who, owner:s.login.owner, generation:s.login.generation,
         grant:kind === 'image' ? s.imageGrant : s.documentGrant, rich:s.richGrant, extended:s.extended===true,
-        topics:n.topicGrant, context:n.context, at:n.at}
+        topics:n.topicGrant, contextEpoch:n.contextEpoch, at:n.at, sequence:n.sequence}
     };
   });
-  const check = () => noticeChange(change, s => {
-    const n = noticeAccess(s,topic,now(),kind);
-    const grant = kind === 'image' ? s.imageGrant : s.documentGrant;
-    if (s.who !== auth.who || s.login.owner !== auth.owner || s.login.generation !== auth.generation ||
-        (kind==='document' && (s.extended===true)!==auth.extended) ||
-        grant !== auth.grant || s.richGrant !== auth.rich || n.topicGrant !== auth.topics ||
-        !n.ids.includes(hash))
-      throw new NoticeError('notify_inactive');
-    if(n.context!==auth.context||n.at!==auth.at)throw new NoticeError('notify_context_changed');
-  });
+  const check = async () => {
+    const latest = await noticeChange(change, s => {
+      const n = noticeAccess(s,topic,now(),kind);
+      const grant = kind === 'image' ? s.imageGrant : s.documentGrant;
+      // A recycled digest after eviction is a different reservation.
+      const offset = n.sequence - auth.sequence;
+      if (s.who !== auth.who || s.login.owner !== auth.owner || s.login.generation !== auth.generation ||
+          (kind==='document' && (s.extended===true)!==auth.extended) ||
+          grant !== auth.grant || s.richGrant !== auth.rich || n.topicGrant !== auth.topics ||
+          !Number.isSafeInteger(offset) || offset < 0 || offset >= noticeHistory ||
+          n.ids.at(-1 - offset) !== hash)
+        throw new NoticeError('notify_inactive');
+      if (n.contextEpoch !== auth.contextEpoch || n.at < auth.at ||
+          (n.at === auth.at && n.context !== job.context))
+        throw new NoticeError('notify_context_changed');
+      return {context:n.context, at:n.at};
+    });
+    // Only adopt a newer owner DM after the optimistic transaction commits.
+    // The upload and the single send keep their original recipient and ID.
+    auth.at = latest.at;
+    job.context = latest.context;
+  };
   return {job, check, extended:auth?.extended===true};
 }
 

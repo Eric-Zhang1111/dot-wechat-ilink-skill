@@ -12,8 +12,15 @@ try {
   const harness=src.replace('export default ','const site=')+`
     // Deliberately respond at Content-Length, without a final read for EOF.
     // No request leaves this test. Exercise the real workerd FixedLengthStream.
-    let remaining=0,uploadCalls=0;
+    let remaining=0,uploadCalls=0,arrivals=null;
     async function fetch(url,options){
+      if(arrivals&&url===ILINK+'/ilink/bot/getupdates'){
+        // Empty reads return immediately with the same cursor. Make new
+        // messages visible only when the real Worker clock reaches them.
+        const msgs=arrivals.filter(m=>m.create_time_ms<=Date.now());
+        arrivals.splice(0,msgs.length);
+        return Response.json({msgs,get_updates_buf:'same'})
+      }
       if(url!=='https://example.invalid/synthetic'||!remaining||!(options.body instanceof ReadableStream))throw Error('unexpected upload');
       uploadCalls++;
       const reader=options.body.getReader();
@@ -52,6 +59,24 @@ try {
         if(remaining!==0||reply.status!==200)throw Error('upload completion');
       }
       if(uploadCalls!==2)throw Error('unexpected retries');
+      // Two empty reads can precede the second message. A new arrival must
+      // renew the quiet window without using up all later empty reads.
+      const trace={start:Date.now(),reads:0};
+      arrivals=[0,2000,4000].map((offset,i)=>({
+        message_type:1,message_id:'m'+i,from_user_id:'owner',to_user_id:'bot',
+        create_time_ms:trace.start+offset,context_token:'context'+i,
+        item_list:[{type:1,text_item:{text:'part'+i}}]
+      }));
+      const first={msgs:[arrivals.shift()],get_updates_buf:'same'};
+      const state={seen:[],inbox:[],merge:true,sub:{stream:'events'},
+        login:{owner:'owner',bot:'bot',generation:'binding',cursor:'same'}};
+      await followUp(first,state.login,state,trace);
+      accept(state,first,trace);
+      const [group]=state.inbox;
+      if(arrivals.length||trace.reads>7||state.inbox.length!==1||group.parts!==3||
+         group.body!=='part0\\npart1\\npart2'||group.context!=='context2'||state.merged!==2)
+        throw Error('real-clock burst grouping failed: '+trace.stop);
+      arrivals=null;
       const bytes=Buffer.alloc(16);
       const cipher=createCipheriv('aes-128-ecb',bytes,null);
       const decipher=createDecipheriv('aes-128-ecb',bytes,null);

@@ -27,8 +27,10 @@ async function fixture(t){
     return {first:()=>q.get(),bind:(...args)=>({run:()=>({meta:q.run(...args)})})}
   }}};
   let clock=1800000000000, cursor=0;
-  const queue=[],refs=[],downloads=[],sent=[];
+  const queue=[],refs=[],downloads=[],sent=[],polls=[];
+  let delay=0,scheduled;
   t.mock.method(Date,'now',()=>clock);
+  t.mock.method(globalThis,'setTimeout',(fn,ms)=>{clock+=ms;queueMicrotask(fn)});
   t.mock.method(globalThis,'fetch',async(raw,init)=>{
     const url=new URL(raw),body=JSON.parse(init.body||'{}');
     if(raw===callback){
@@ -43,9 +45,15 @@ async function fixture(t){
       case '/ilink/bot/get_bot_qrcode':return Response.json({qrcode:'test',qrcode_img_content:'data:image/png;base64,AA=='});
       case '/ilink/bot/get_qrcode_status':return Response.json({status:'confirmed',ilink_user_id:'owner',ilink_bot_id:'bot',bot_token:'offline'});
       case '/ilink/bot/getupdates':{
+        polls.push(body.get_updates_buf);
+        clock+=delay;
+        if(scheduled&&scheduled[0]?.create_time_ms<=clock)
+          return Response.json({msgs:[scheduled.shift()],get_updates_buf:'cursor-'+(++cursor)});
         // An explicit [] advances the cursor. Exhausting the fixture does not.
         if(!queue.length)return Response.json({msgs:[],get_updates_buf:body.get_updates_buf});
-        return Response.json({msgs:queue.shift(),get_updates_buf:'cursor-'+(++cursor)})
+        const page=queue.shift();
+        if(page.same)return Response.json({msgs:page.same,get_updates_buf:body.get_updates_buf});
+        return Response.json({msgs:page,get_updates_buf:'cursor-'+(++cursor)})
       }
       case '/ilink/bot/sendmessage':sent.push(body.msg.context_token);return Response.json({ret:0});
       default:throw Error('Unknown mock request')
@@ -88,8 +96,88 @@ async function fixture(t){
   const settings=await post('/settings',{images:true,merge:true,gallery:true,memory:true,topics:[]});
   assert.ok(settings.gallery&&settings.memory);
   clock+=30000;
-  return {poll,read,reply,downloads,sent,advance:ms=>{clock+=ms},image:(ref,index)=>tool('wechat_image',{ref,index})}
+  return {poll,read,reply,downloads,sent,polls,status:()=>post('/state'),schedule:msgs=>{scheduled=msgs},delayEach:ms=>{delay=ms},advance:ms=>{clock+=ms},image:(ref,index)=>tool('wechat_image',{ref,index})}
 }
+
+test('six short texts across six cursors share one event and the final reply context',async t=>{
+  const {poll,reply,sent,polls}=await fixture(t);
+  const burst=Array.from({length:6},(_,i)=>[words('part'+i,-3000+i*600)]);
+  const events=await poll(...burst,[words('seventh')]);
+  assert.deepEqual(events.map(m=>[m.parts,m.body]),[[6,'part0\npart1\npart2\npart3\npart4\npart5']]);
+  assert.equal(polls.length,6);
+  await reply(events[0].ref);
+  assert.deepEqual(sent,['ctx-part5']);
+  assert.equal((await poll())[0].body,'seventh')
+});
+
+test('a pause between short messages extends collection only within the hard budget',async t=>{
+  const {poll,polls,delayEach}=await fixture(t);
+  delayEach(2080);
+  const events=await poll([words('a',-6000)],[words('b',-4000)],[words('c',-2000)],[words('d')],[words('e')]);
+  assert.deepEqual(events.map(m=>m.body),['a\nb\nc\nd']);
+  assert.equal(polls.length,4);
+  assert.equal((await poll())[0].body,'e')
+});
+
+test('three texts with empty pages, a repeated cursor and duplicate delivery produce one reply',async t=>{
+  const {poll,reply,sent,status}=await fixture(t);
+  const a=words('blueberry',-4800), b=words('ice',-2400), c=words('combine');
+  const events=await poll([a],{same:[]},{same:[a,b]},[],[c]);
+  assert.deepEqual(events.map(m=>[m.parts,m.body]),[[3,'blueberry\nice\ncombine']]);
+  await reply(events[0].ref);
+  assert.deepEqual(sent,['ctx-combine']);
+  const {mergeHistory,merged}=await status();
+  assert.equal(merged,2);assert.deepEqual(mergeHistory[0].parts,[3]);
+  assert.equal(mergeHistory[0].groups,1);
+  assert.doesNotMatch(JSON.stringify(mergeHistory),/blueberry|ice|combine|ctx-|cursor-/)
+});
+
+test('empty polls before each new message do not split a burst arriving over real time',async t=>{
+  const {schedule,poll,status,reply,sent,polls}=await fixture(t);
+  for(const gap of [2000,2400,3000]){
+    const before=polls.length;
+    schedule([words('a'+gap),words('b'+gap,gap),words('c'+gap,gap*2)]);
+    const group=await poll();
+    assert.deepEqual(group.map(m=>m.parts),[3]);
+    assert.ok(polls.length-before<=8);
+    assert.ok((await status()).mergeHistory[0].waitMs<=6300);
+    await reply(group[0].ref);
+    assert.equal(sent.at(-1),'ctx-c'+gap)
+  }
+});
+
+test('grouping respects the quiet gap and overall limit, receipts are bounded',async t=>{
+  const {poll,status}=await fixture(t);
+  const split=await poll([words('a',-6100),words('b',-4100),words('c',-2100),words('d')]);
+  assert.deepEqual(split.map(m=>m.parts),[3,1]);
+  const gap=await poll([words('e',-3001),words('f')]);
+  assert.deepEqual(gap.map(m=>m.parts),[1,1]);
+  for(let i=0;i<9;i++)await poll([words('new'+i)]);
+  assert.equal((await status()).mergeHistory.length,8)
+});
+
+test('commands preserve their own ref and cannot absorb nearby chat, photos or each other',async t=>{
+  const {poll}=await fixture(t);
+  const group=await poll([words('chat',-800),message('dot',-600,null,[textItem('/dot')]),
+    message('codex',-400,null,[textItem('/codex')]),words('end',-200)]);
+  assert.deepEqual(group.map(m=>m.body),['chat','/dot','/codex','end']);
+  assert.deepEqual(group.map(m=>m.routeHint),[undefined,'dot_background_only',undefined,undefined]);
+  const pages=await poll([words('before',-500)],[message('one',-200,'',[textItem('只用 Dot 子代理，汇总')])]);
+  assert.deepEqual(pages.map(m=>m.parts),[1,1]);
+  assert.equal(pages[1].routeHint,'dot_background_only');
+  const media=await poll([photo('left',-800),message('two',-300,null,[textItem(' ／dot review')]),photo('right',0)]);
+  assert.deepEqual(media.map(m=>m.imageCount),[1,0,1]);
+  assert.equal(media[1].routeHint,'dot_background_only')
+});
+
+test('three text pages followed by three photo pages retain all photo positions',async t=>{
+  const {poll,reply,sent}=await fixture(t);
+  const group=await poll([words('a',-2000)],[words('b',-1700)],[words('c',-1500)],
+    [photo('first',-1000)],[],[photo('second',-500)],[photo('third',0)]);
+  assert.deepEqual(group.map(m=>[m.body,m.parts,m.imageCount]),[['a\nb\nc',6,3]]);
+  await reply(group[0].ref);
+  assert.deepEqual(sent,['ctx-third'])
+});
 
 test('empty, null and omitted sessions form one gallery across polls',async t=>{
   const {poll}=await fixture(t);

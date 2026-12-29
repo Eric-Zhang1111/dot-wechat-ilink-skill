@@ -4,7 +4,7 @@ Use only the owner's resources. The templates are public. Keep each deployed Sit
 
 ## Preflight
 
-For stable installs and upgrades, use the complete [v1.5.0 release](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0). Keep the entire installation on one reviewed revision. Use Node.js 22.13+ at the repository root.
+Use [v1.6.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0) for stable installs and upgrades. Preserve an existing newer preview unless its owner explicitly requests a migration. Never overwrite a newer or unknown Worker. Keep the entire installation on one reviewed revision. Use Node.js 22.13+ at the repository root.
 
 ```sh
 node scripts/doctor.mjs
@@ -39,6 +39,14 @@ The report gives the source, mode, local checks, receiver state, missing evidenc
 
 `receiver.background` is `recent` when a successful timer check is under 130 seconds old and the poll timestamp is at least as recent. Otherwise the signal is `stale` or `unseen`. Compare `checkedAt`, `pollAt`, `timerAt`, `leaseUntil` and `subscriptionUntil` independently. Unknown times may be zero, especially on older Sites. Doctor recalculates freshness when inspecting snapshots. Complete the [closed-page test](#closed-page-verification-and-shutdown) for cloud reception.
 
+Use `wechat_status.replyQueue` for a content-free snapshot. Each unresolved item contributes to one count. `oldestAt` gives the oldest pending arrival time in Unix milliseconds, or zero when unavailable.
+
+| Counter | What it records |
+| --- | --- |
+| `waiting`, `notified`, `opened` | Waiting for an event receipt, endpoint acceptance, or a successful lookup by exact pending ref. Reads can be manual. Neither acceptance nor lookup proves the model produced an answer. A busy Site may skip recording the lookup. |
+| `blocked`, `exhausted` | No active matching subscription, including a pause, or no callback attempts left. Check the original subscription and task. Do not replay the queue. |
+| `sending`, `uncertain` | A reply is in progress or its outcome needs checking. The legacy top-level `uncertain` count combines both. Verify receipt in WeChat before taking any other action. Never retry an uncertain send. |
+
 ## Installation helper
 
 Run the [installer](../scripts/install.mjs) on the local checkout of the **registered, owner-private** Site. Verify its identity, audience, and current source first. The default operation is a read-only plan.
@@ -70,7 +78,7 @@ Check `wechat_status` and the saved Dot task first. Existing foreground and clou
 1. If an upgrade is requested, confirm the original owner-private project and preserve its Site identity, access policy, D1 binding, BRIDGE_KEY, subscription and any existing receiver. Save the previous source privately and review local customizations.
 2. Apply the [installation helper](#installation-helper) to the existing checkout. Review the diff. Do not run the initial migration or change unrelated resources.
 3. Run the Site build and validation, publish privately, then check `version`, binding, subscription, saved task and the available MCP tools. Verify one fresh owner message without replaying pending messages. If the upgrade fails, restore and validate the previous Worker source in the same project.
-4. Verify the selected version and tool schemas after publication. Expect `1.5.0` after upgrading from a previous release, the delivery-1 build or v1.5.0-rc.1. Retain the previous voice, document, media and reminder settings. Check that `memory`, `gallery` and `voiceReply` are off when upgrading from v1.3 or earlier. Check `wechat_check_output`, `wechat_notify_media`, `outputSupport=delivery-1` and the 21 entries in `outboundFormats`. A working tool alone does not authorize dispatch or transfer. Check the [owner-authorized procedure](project-work.md) before activation. Check the `analysis` mode on `wechat_audio` and the `file` input on `wechat_reply_voice`. `extended`, `quote` and `typing` also start off when upgrading from v1.2.0. Leave the existing task alone unless the owner explicitly authorizes expanded handling in ChatGPT. Update only that task in place. Do not create a subscription per media type.
+4. Verify the selected version and tool schemas after publication. For this release expect `1.6.0`, `wechat_status.replyQueue` and `wechat_status.mergeHistory`. The helper recognizes the original v1.5.0, v1.6.0-rc.1 and v1.6.0-rc.2 Workers for an in-place upgrade. Retain the previous voice, document, media and reminder settings. Check that `memory`, `gallery` and `voiceReply` are off when upgrading from v1.3 or earlier. Check `wechat_check_output`, `wechat_notify_media`, `outputSupport=delivery-1` and the entries in `outboundFormats` allowed by the current settings (21 with all output types enabled). A working tool alone does not authorize dispatch or transfer. Check the [owner-authorized procedure](project-work.md) before activation. Check the `analysis` mode on `wechat_audio` and the `file` input on `wechat_reply_voice`. `extended`, `quote` and `typing` also start off when upgrading from v1.2.0. Leave the existing task alone unless the owner explicitly authorizes expanded handling in ChatGPT. Update only that task in place. Do not create a subscription per media type.
 
 ## Optional features
 
@@ -102,9 +110,9 @@ Use `wechat_inbox({ref})` for the authenticated event's exact pending ref. The r
 | `extended` | Requires `documents` too. Enables XLSX, PPTX, TXT, MD, LOG, CSV, TSV and JSON. Limit the task to owner-approved formats and content. |
 | `quote` | Give Dot the excerpt supplied with the current WeChat message, up to 500 characters. Never look up older conversation history. |
 | `typing` | Request a short-lived indicator for the bound owner after the task's event endpoint accepts a new private message event. No extra chat message is sent. |
-| `merge` | With an active subscription, group adjacent messages in the same session and intake. Up to six parts and 3,500 characters can share one ref. The total window is three seconds for plain text and five seconds when one enabled image-bearing or document-bearing message accompanies text. Voice is excluded. |
+| `merge` | With an active subscription, group adjacent messages in the same session and intake. Up to six parts and 3,500 characters can share one ref. Plain text can span six seconds with a maximum three-second gap. Attachments and captions can span five seconds. Voice is excluded. Keep slash commands such as `/dot` and `/codex` and recognized Dot-only requests separate from neighboring messages. |
 
-With galleries enabled, up to three follow-up polls collect images and their caption. One extra poll can bridge a cursor advance carrying no new items. All follow-ups share the same five-second budget. Stop on a new session, unrelated content, a completed caption, timeout or missing cursor. Normally one optional follow-up poll can wait up to four seconds after a media message or two seconds after text. The time windows use WeChat's `create_time_ms`. Poll boundaries can still split a conversation. Handle different refs independently. The `merged` counter tracks absorbed messages, while `combined` tracks groups that combined text and media.
+A burst of text gets a 3.3-second quiet window, extended only for fresh text, with a 6.3-second total collection budget. Media collection gets five seconds. Up to seven follow-up reads, at most five containing fresh items, include up to two consecutive empty-page retries. On a background tick with a Worker execution context the Site schedules callback delivery after committing the queue. Only the last eight intake receipts are retained for 24 hours when grouping is enabled. `mergeHistory` gives intake time, group count, the last six group sizes, additional reads, wait time and a fixed stop code, with no message content or identifiers. The Site never adds messages to a published event. The time windows use WeChat's `create_time_ms`. Poll boundaries can still split a conversation. Handle different refs independently. The `merged` counter tracks absorbed messages, while `combined` tracks groups that combined text and media.
 
 ### Quoted text and typing
 
@@ -159,7 +167,7 @@ The owner may allow up to five topics. After first enabling topics, changing the
 | Text | Use `wechat_notify({topic,id,text})` for at most 500 characters. |
 | Attachment | Require `rich` and the corresponding `images` or `documents` setting. Add `extended` for every document format beyond PDF and DOCX. Call `wechat_notify_media({topic,id,kind,file})` with `kind` equal to `image` or `document` and exactly one owner-approved ChatGPT file. No URL strings, raw bytes, test samples, captions or other recipients. |
 
-The separate attachment option requires a nonempty topic list and at least one enabled media type. Topic and ID identify the same occurrence across all three formats. The bridge reserves the ID before preparing an attachment. Preparation failure, revoked permission or uncertain delivery can consume the reservation. Never send a text fallback for a failed media reminder, retry it or change its ID. Report the result in ChatGPT.
+The separate attachment option requires a nonempty topic list and at least one enabled media type. Topic and ID identify the same occurrence across all three formats. The bridge reserves the ID before preparing an attachment. A newer eligible owner DM can update the context before the one send. This requires the same binding, reservation, topic and grants throughout. A reset or ambiguous change stops the handoff. Preparation failure, revoked permission or uncertain delivery can consume the reservation. Never send a text fallback for a failed media reminder, retry it or change its ID. Report the result in ChatGPT.
 
 Topic names are 1–32 characters and start with a letter or number. They can also contain spaces, underscores and hyphens. Use an ID of 1–80 ASCII characters, starting with a letter or digit and continuing with letters, digits, `.`, `_`, `:` or `-`. Never change the ID to repeat a send.
 
@@ -171,7 +179,7 @@ For image troubleshooting, use the sanitized `image_<stage>` error and `wechat_s
 
 Only if the owner explicitly requests a green test square, verify that image access is enabled and a specific new DM is pending. Call `wechat_reply_image` once with its own `ref` and `sample: "green"`. Omit the file and base64 inputs. This sends a real reply. Never use an unrelated message for the test or follow it with an extra text. A text fallback is possible only if the owner authorized it, the tool explicitly reports an image preparation failure before sending, and the same ref is still pending.
 
-Inspect `wechat_status.outbound` for `text`, `image`, `generated`, `document`, `reminder` and `mediaReminder`. Use `mediaReminder` for attachment reminders. The `sent` count covers replies only. Each field is null or an object with only `at` and `stage`. Check the time because these snapshots contain no message IDs. For media replies a stage can describe an early preparation error. A stage of `accepted` means upstream acceptance. Ask the owner to confirm receipt in WeChat. An `uncertain` attempt may already have reached WeChat. Do not retry it.
+Inspect `wechat_status.outbound` for `text`, `image`, `generated`, `voice` and `document` replies. For proactive sends check `textReminder` and `mediaReminder` separately. The compatibility field `reminder` can refer to either channel. Older mixed records cannot be reclassified. The `sent` count covers replies only. Each field is null or an object with only `at` and `stage`. Check the time because these snapshots contain no message IDs. For media replies a stage can describe an early preparation error. A stage of `accepted` means upstream acceptance. Ask the owner to confirm receipt in WeChat. An `uncertain` attempt may already have reached WeChat. Do not retry it.
 
 See [acceptance checks](../docs/verification.md#features) before reporting any live capability.
 

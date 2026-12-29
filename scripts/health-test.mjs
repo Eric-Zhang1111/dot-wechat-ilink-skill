@@ -1,6 +1,6 @@
 // No network. Test the private-state classifier and its public projection.
 import assert from 'node:assert/strict';
-import {receiverHealth} from '../assets/health.mjs';
+import {receiverHealth, replyQueue} from '../assets/health.mjs';
 
 const now = 1800000000000;
 const secret = 'private-fixture';
@@ -48,3 +48,23 @@ assert.deepEqual([invalid.timerAt,invalid.pollAt,invalid.leaseUntil],[0,0,0]);
 assert.equal(receiverHealth(null,NaN).state,'unbound');
 assert.deepEqual(active,original);
 console.log('OK: receiver states, precedence, stale heartbeat, privacy and timing boundaries');
+
+const pending={...active.inbox[0],stream:secret,state:'pending',ts:now-100};
+const queue={...active,inbox:[
+  pending,{...pending,ack:true},{...pending,ack:true,opened:true},
+  {...pending,stream:'other',ts:now-900},{...pending,tries:5},
+  {...pending,tries:5,dispatchUntil:now+1000},
+  {...pending,state:'sending',sendingAt:now-59999},
+  {...pending,state:'sending',sendingAt:now-60000},
+  {...pending,state:'sending'},{...pending,state:'uncertain'}
+]};
+const before=structuredClone(queue);
+assert.deepEqual(replyQueue(queue,now),{waiting:2,notified:1,opened:1,blocked:1,exhausted:1,
+  sending:1,uncertain:3,oldestAt:now-900});
+assert.equal(replyQueue(queue,now+1000).exhausted,2);
+assert.equal(replyQueue(queue,now+1000).uncertain,4);
+assert.equal(replyQueue({...queue,paused:true},now).blocked,4);
+assert.equal(replyQueue({...queue,sub:null},now).blocked,4);
+assert.ok(!JSON.stringify(replyQueue(queue,now)).includes(secret));
+assert.deepEqual(queue,before);
+console.log('OK: reply queue counters, in-flight and interrupted sends, no identifiers or write effects');

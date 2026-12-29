@@ -17,6 +17,10 @@ const guidance = {
   reconnect:'微信登录已过期。先核对本人账号和现有连接，再在原站点恢复登录。无需新建收信器。',
   resume:'站点已暂停。确认要继续收信后，在原私有页面恢复。',
   review_inbox:'队列已满。请本人核对未回复和发送结果不明的消息。不要批量重发。',
+  confirm_send:'有回复的发送结果不明。先在微信核对是否已收到，勿自动重发。',
+  check_pending:'有消息无法自动通知当前任务。核对原订阅和事件投递记录，不重放旧来信。',
+  check_task:'有已通知或已读取的来信尚未答复。核对原任务的运行记录，不要重复派工。',
+  wait_progress:'有来信正在通知或发送回复。稍后查看收发记录，先不要再发测试消息。',
   check_wechat:'最近的微信查收失败。检查网络、登录状态及是否有其他程序轮询同一个 ClawBot。',
   check_callback:'核对站点事件投递和目标 Dot 的任务记录。不要重放旧消息。',
   check_receiver:'核对原 Worker 的 Cron、站点地址、服务凭据和最近运行结果。不要创建第二个收信器。',
@@ -114,7 +118,16 @@ export async function doctor(input={}, {check=false,send=fetch,now=Date.now()}={
   if (status && (!status.subscribed || receiver.state==='unsubscribed')) missing.push('check_subscription');
   if (receiver && !['foreground','waiting','recent','unsubscribed'].includes(receiver.state))
     missing.push(receiver.action);
-  const canTest=receiver && ['recent','waiting','foreground','stale'].includes(receiver.state);
+  // Only inspect aggregate counters from an optional owner status snapshot.
+  // Do not forward chat content or widen the timer's /health response.
+  const q=status?.replyQueue;
+  const has=n=>Number.isSafeInteger(n)&&n>0&&n<=50;
+  if (has(q?.uncertain)) missing.push('confirm_send');
+  if (has(q?.blocked)||has(q?.exhausted)) missing.push('check_pending');
+  if (has(q?.opened)||has(q?.notified)) missing.push('check_task');
+  if (has(q?.waiting)||has(q?.sending)) missing.push('wait_progress');
+  const canTest=receiver && !['uncertain','exhausted','opened','notified','sending','waiting'].some(k=>has(q?.[k])) &&
+    ['recent','waiting','foreground','stale'].includes(receiver.state);
   if (canTest) {
     if (cloud && receiver.background==='unseen') missing.push('inspect_receiver');
     if (!cloud && receiver.background!=='recent')
@@ -122,7 +135,7 @@ export async function doctor(input={}, {check=false,send=fetch,now=Date.now()}={
     if (cloud && receiver.background==='recent') missing.push('verify_background');
     if (!cloud || receiver.background==='recent') missing.push('verify_reply');
   }
-  const prompt='请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0 的 AGENTS.md 和 SKILL.md，'+
+  const prompt='请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0 的 AGENTS.md 和 SKILL.md 安装 v1.6.0 正式版，'+
     (cloud?'用进阶模式接入我的微信，关页后继续收信。':'用基础模式接入我的微信并开启私聊文字自动回复。')+
     '先核对并复用本人原站点、绑定、订阅和收信器。仅在缺少时按流程安装，需要本人授权或扫码时再叫我。不要补发旧消息。';
   return {source:check?'health':receiver?'snapshot':'local',mode,local,receiver,

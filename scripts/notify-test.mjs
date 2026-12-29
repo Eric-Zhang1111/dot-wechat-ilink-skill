@@ -235,6 +235,68 @@ assert.equal(jobs.filter(r=>r.status==='fulfilled').length,1);
 assert.equal(jobs.filter(r=>safe('notify_duplicate')(r.reason)).length,2);
 assert.equal(simultaneous.sent.length,1);
 
+// Ongoing private conversation should not consume a delivery without sending
+// it. Check after download, after upload, and once more just before sending.
+for (const [input,item] of [[photo,imgItem],[doc,docItem]]) {
+  const f=rich();
+  let preparations=0;
+  const result=await f.media(input,async ({check})=>{
+    preparations++;
+    f.advance(1);
+    f.incoming('during-download');
+    assert.equal(await check(),undefined);
+    await assert.rejects(f.send(),safe('notify_duplicate'));
+    await f.send({id:'independent-progress'});
+    f.advance(1);
+    f.incoming('during-upload');
+    await check();
+    f.advance(1);
+    f.incoming('latest-private');
+    noteIncoming(f.state,'delayed',start+1);
+    return item;
+  });
+  assert.deepEqual(result,{accepted:true});
+  assert.equal(preparations,1);
+  assert.equal(f.sent.length,2);
+  assert.equal(f.sent[0].context,'during-download');
+  assert.equal(f.sent[1].context,'latest-private');
+  assert.equal(f.sent[1].login.owner,'wx-owner');
+  assert.deepEqual(f.sent[1].item,item);
+  assert.notEqual(f.sent[1].clientId,f.sent[0].clientId);
+  await assert.rejects(f.media(input,prepare),safe('notify_duplicate'));
+  assert.doesNotMatch(JSON.stringify(f.status()),/during-|latest-private|delayed/);
+}
+const conflict=rich();
+let raceCheck=false;
+await conflict.media(doc,async ({check})=>{
+  conflict.advance(2);
+  conflict.incoming('committed');
+  raceCheck=true;
+  await check();
+  return docItem;
+},{
+  change:fn=>{
+    if (raceCheck) {
+      raceCheck=false;
+      const lost=structuredClone(conflict.state);
+      noteIncoming(lost,'never-committed',start+3);
+      conflict.advance(1);
+      fn(lost);
+    }
+    return fn(conflict.state);
+  }
+});
+assert.equal(conflict.sent[0].context,'committed');
+const rollback=rich();
+await assert.rejects(rollback.media(photo,async ({check})=>{
+  rollback.advance(2);
+  rollback.incoming('newer');
+  await check();
+  Object.assign(rollback.state.notifications,{at:start+1,context:'older'});
+  return imgItem;
+}),safe('notify_context_changed'));
+assert.equal(rollback.sent.length,0);
+
 // Try cancellation before upload and after preparation. Returning to the same
 // authorization flags must not resurrect an operation from an earlier grant.
 for (const [mutate, reason] of [
@@ -247,10 +309,16 @@ for (const [mutate, reason] of [
   [f=>{f.state.richGrant='r2'},'notify_inactive'],
   [f=>{f.state.imageGrant='i2'},'notify_inactive'],
   [f=>{f.state.images=false},'notify_media_disabled'],
+  [f=>{f.state.notifications.ids=[]},'notify_inactive'],
+  [f=>{f.state.notifications.sequence+=4096},'notify_inactive'],
   [f=>{f.settings([])},'notify_inactive'],
   [f=>{f.settings(['changed']);f.incoming('context-1')},'notify_topic'],
   [f=>{f.settings([]);f.settings([reminder.topic]);f.incoming('context-1')},'notify_inactive'],
   [f=>{f.incoming(null)},'notify_context'],
+  [f=>{f.incoming(null);f.advance(1);f.incoming('fresh')},'notify_context_changed'],
+  [f=>{f.state.paused=true;f.incoming(null);f.state.paused=false;f.incoming('context-1')},'notify_context_changed'],
+  [f=>{f.advance(1);f.incoming('newer');f.incoming('ambiguous')},'notify_context_changed'],
+  [f=>{f.advance(-1)},'notify_context'],
   [f=>{f.incoming('context-2')},'notify_context_changed']
 ]) {
   for (const beforeUpload of [true,false]) {
@@ -286,8 +354,13 @@ for (const build of [async ()=>undefined,async ()=>docItem,async ()=>({type:2}),
 const fail = rich();
 await assert.rejects(fail.media(photo,prepare,{change:()=>{throw Error('private failure')}}),safe('notify_unavailable'));
 let sendCount = 0;
-await assert.rejects(fail.media(doc,prepare,{send:async ()=>{sendCount++;throw Error('private response')}}),safe('uncertain'));
+await assert.rejects(fail.media(doc,prepare,{send:async ()=>{
+  sendCount++;
+  fail.advance(1);
+  fail.incoming('after-send-begins');
+  throw Error('private response');
+}}),safe('uncertain'));
 await assert.rejects(fail.media(doc,prepare),safe('notify_duplicate'));
 await assert.rejects(fail.send(),safe('notify_duplicate'));
 assert.equal(sendCount,1);
-console.log('OK: rich opt-in, file shape, cross-kind replay, revocation before and after upload, sanitized failures');
+console.log('OK: rich opt-in, file shape, owner context refresh, cross-kind replay, revocation before and after upload, sanitized failures');

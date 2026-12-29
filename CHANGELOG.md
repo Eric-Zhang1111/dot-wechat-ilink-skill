@@ -2,10 +2,18 @@
 
 [简体中文](README.md) · [English](README.en.md) · [测试与排障](docs/verification.md)
 
-## 试用版 · 2026-12-29
+## [v1.6.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.6.0) · 2026-12-29
 
-- [v1.7.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/5fb352cf47bdb7ec078e0dc5305e2319e93bdf33/docs/verification.md#v17)　微信任务中心和可选的 24 轮、7 天记忆。已包含 RC2 的修复，可直接从 v1.5.0 或 v1.6.0-rc.1 升级。
-- [v1.6.0-rc.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/blob/46daa4ccafd3c3526fb278c9a7c7f436cb7c1604/docs/verification.md#v16)　修复 RC1 在短句连发期间过早结束合并的问题。针对空页、重复游标和间隔两秒的三条消息完成离线回归。微信端连发效果仍待复测，主动附件并发仅做过离线验证。
+### 连发合并、主动附件和收发记录
+
+- 修复 RC1 遇到空页、游标重复和较慢连发时过早回复的问题。短句间隔最多 3 秒，整组最多 6 秒。`mergeHistory` 可核对最近 8 轮的分组数量。`/dot`、`/codex` 等命令单独处理，避免把前后的聊天带进任务。
+- 主动附件上传时，若同一绑定的本人又发了消息，发送前可使用更新的有效会话凭据。暂停、撤销授权或无法确认会话顺序时停止。保留原收件人和发送编号，不自动重发。
+- 「收发记录」和 `wechat_status.replyQueue` 分开显示通知、读取、发送和待核对的数量。文字提醒有独立回执，最近 12 次主动附件可展开逐条核对。
+- 支持从 v1.5.0、v1.6.0-rc.1 和 v1.6.0-rc.2 [原地升级](README.md#upgrade)，保留绑定、订阅、收信器和原有权限。
+
+[验证范围](docs/verification.md#v16)　24 组自动化测试通过。采用同一合并修复的 v1.7.0-preview.1 在微信实测中分别将三条和两条短句各归为一组。传输附件期间收到新消息的场景已通过模拟测试。
+
+[试用 v1.7](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0#readme)　微信任务中心和 7 天扩展记忆需要分别开启。已使用该预览版的用户无需降级。
 
 ## [v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0) · 2026-12-28
 
