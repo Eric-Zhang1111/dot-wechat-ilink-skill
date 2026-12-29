@@ -52,4 +52,4 @@ Only a separately authorized workflow may send a completion notice or proactive 
 
 ## Reporting a concern
 
-[v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0) is the stable release. Some optional capabilities depend on host and client support. The project has no independent security audit or uptime guarantee. For a suspected vulnerability, stop the integration, revoke affected credentials and contact the maintainer privately. Never paste live identifiers, secrets, messages, images or authentication artifacts in issues.
+[v1.6.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0) is the stable release. Some optional capabilities depend on host and client support. The project has no independent security audit or uptime guarantee. For a suspected vulnerability, stop the integration, revoke affected credentials and contact the maintainer privately. Never paste live identifiers, secrets, messages, images or authentication artifacts in issues.

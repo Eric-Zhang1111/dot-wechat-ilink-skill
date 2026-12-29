@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0"><img alt="预览版 v1.7.0-preview.1" src="https://img.shields.io/badge/preview-v1.7.0--preview.1-b56a0b?style=flat-square"></a>
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0"><img alt="正式版 v1.5.0" src="https://img.shields.io/badge/stable-v1.5.0-09855e?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0"><img alt="预览版 v1.7.0-preview.2" src="https://img.shields.io/badge/preview-v1.7.0--preview.2-b56a0b?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.6.0"><img alt="正式版 v1.6.0" src="https://img.shields.io/badge/stable-v1.6.0-09855e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
 
@@ -19,7 +19,7 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#basic">开始使用</a> · <a href="#cloud">关页收信</a> · <a href="#features">全部功能</a> · <a href="#work">微信派工</a> · <a href="#upgrade">升级</a> · <a href="docs/verification.md">排障</a> · <a href="CHANGELOG.md">更新记录</a>
 </p>
 
-**[v1.7.0-preview.1 预览版](docs/verification.md#v17)**　用微信查任务进度，或把连续对话记忆扩展到 24 轮、7 天。两项均需单独开启。本版包含 v1.6 RC2 连发修复，仍待微信实测。日常使用推荐 [v1.5.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0#readme)。
+**[v1.7.0-preview.2 预览版](docs/verification.md#v17)**　用微信查任务进度，或把连续对话记忆扩展到 24 轮、7 天。两项均需单独开启。在同一页核对两项变更，一次确认保存。日常使用推荐 [v1.6.0 正式版](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0#readme)。
 
 <a id="basic"></a>
 
@@ -32,7 +32,7 @@
 适合先试用，无需其他云账号。关页或设备休眠后，可让 Dot 手动查收。
 
 ```text
-请试用 dot-wechat-ilink-skill v1.7.0-preview.1 预览版，把你接进我的微信，开启私聊文字自动回复。
+请试用 dot-wechat-ilink-skill v1.7.0-preview.2 预览版，把你接进我的微信，开启私聊文字自动回复。
 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 固定同一提交，按 AGENTS.md 和 SKILL.md 部署或复用我的私有站点，订阅来信。
 未绑定时给我扫码入口，需要本人授权时再叫我。
@@ -45,7 +45,7 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 适合日常使用。Dot 需要能运行部署命令，你需要自己的 **Cloudflare** 账号。已有基础版也可以直接用这一段。
 
 ```text
-请试用 dot-wechat-ilink-skill v1.7.0-preview.1 预览版，开启关页后的微信私聊文字自动回复。
+请试用 dot-wechat-ilink-skill v1.7.0-preview.2 预览版，开启关页后的微信私聊文字自动回复。
 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 固定同一提交，按 AGENTS.md 和 SKILL.md 的进阶流程部署我的私有站点和 Cloudflare 收信器。
 复用已有连接和任务。需要本人授权或扫码时再叫我，最后核对关页收信和微信回信。
@@ -106,13 +106,15 @@ https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 
 ## 已经装过，怎么升级？
 
-v1.5.0、v1.6.0-rc.1 或 v1.6.0-rc.2 均可直接[原地升级](references/deploy.md#existing-installations)。把以下指令发给 **原来的 Dot**。现有设置和权限会保留。
+v1.5.0、v1.6.0 两个候选版、v1.6.0 正式版和 v1.7.0-preview.1 均可直接[原地升级](references/deploy.md#existing-installations)。把以下指令发给 **原来的 Dot**。现有设置和权限会保留。
+
+**启用新功能**　在私有页的「进阶功能」里，按需选择「任务与提醒 → 微信任务中心」和「对话与记忆 → 扩展」。点「保存设置」，核对变更后点「确认保存」。**切换档位会清空旧记忆**。看到「已保存」再让原 Dot [核对任务和记忆权限](docs/verification.md#v17)。
 
 ```text
 请按 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
-固定同一提交，阅读 AGENTS.md 和 SKILL.md，原地升级微信助手和私有站点到 v1.7.0-preview.1 预览版。
+固定同一提交，阅读 AGENTS.md 和 SKILL.md，原地升级微信助手和私有站点到 v1.7.0-preview.2 预览版。
 保留绑定、密钥、数据库、订阅、收信器、提醒和现有权限。不要另建任务或补发旧消息。
-核对 wechat_status.version 为 1.7.0-preview.1、taskStats、memoryPolicy 和已授权的格式。
+核对 wechat_status.version 为 1.7.0-preview.2、taskStats、memoryPolicy 和已授权的格式。
 保留原有记忆设置，暂不开启任务中心或扩展记忆。把原设置页发给我。
 ```
 

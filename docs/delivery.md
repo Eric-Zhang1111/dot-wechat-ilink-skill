@@ -1,6 +1,6 @@
 # 微信派工与文件交付
 
-[首页](../README.md) · [English](#english) · [稳定版 v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0) · [两条微信验收指令](verification.md#v15)
+[首页](../README.md) · [English](#english) · [稳定版 v1.6.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0) · [两条微信验收指令](verification.md#v15)
 
 在微信里让原来的 Dot 分头调研，或让已授权电脑上的 Codex 接着做已有项目。你可以查进度，也可以让 Dot 在任务结束后单独发来简报和文件。**派工、完成通知和文件交付都需要事先在 ChatGPT 授权。** 安装或升级不会打开电脑权限，也不会增加平台尚未提供的工具。
 
@@ -22,10 +22,10 @@
 
 ## 微信任务中心 · v1.7 预览
 
-[升级](../README.md#upgrade)后，在私有页面 **进阶功能 → 任务与提醒** 开启「微信任务中心」并保存。复制页面生成的「给 Dot 的授权说明」，或只把以下文字发给 ChatGPT 中原来的 Dot。
+[升级](../README.md#upgrade)后，在私有页面 **进阶功能 → 任务与提醒** 开启「微信任务中心」。点「保存设置」，核对页内变更后点「确认保存」。确认「已保存」显示任务中心已开。复制页面生成的「给 Dot 的授权说明」，或只把以下文字发给 ChatGPT 中原来的 Dot。
 
 ```text
-请核对 v1.7.0-preview.1 和 taskCenter，按 references/project-work.md 更新原微信来信任务。
+请核对 v1.7.0-preview.2 和 taskCenter，按 references/project-work.md 更新原微信来信任务。
 我授权你记录本人微信新派工。仅在已有派工权限、单条新纯文字 taskEligible 且原生任务真实受理后，
 用当前 ref 在回复前调用 wechat_task_update 登记，回复短号。
 只有已授权的原跟踪流程可私下保管 token 并按原生记录更新。勿泄露凭据、标题、路径或原始编号。
@@ -44,7 +44,7 @@
 ### 1. 只用 Dot 子代理
 
 ```text
-请核对原微信助手当前版本和工具，沿用已安装的 v1.5.0 正式版或 v1.7.0-preview.1 预览版。
+请核对原微信助手当前版本和工具，沿用已安装的 v1.6.0 正式版或 v1.7.0-preview.2 预览版。
 在同一版本阅读 AGENTS.md、SKILL.md 和 references/project-work.md。
 保留密钥、绑定、收信器、订阅和已有权限。需要升级时另行确认。
 我授权本人微信新私聊明确派工时使用你自己的后台子代理，直到我撤销。
@@ -119,7 +119,7 @@ node /path/to/scripts/collect-output.mjs out/report.pdf out/demo.mp4
 
 ## English
 
-Both [stable v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0) and [v1.7.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0) support optional project work and file delivery. Ask the original Dot in ChatGPT to review the installed revision and verify its version and `outputSupport=delivery-1`. Keep the existing binding, receiver, subscription and approvals. Authorize each workflow separately in ChatGPT.
+Both [stable v1.6.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0) and [v1.7.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0) support optional project work and file delivery. Ask the original Dot in ChatGPT to review the installed revision and verify its version and `outputSupport=delivery-1`. Keep the existing binding, receiver, subscription and approvals. Authorize each workflow separately in ChatGPT.
 
 - **Dot only.** Authorize internal agents once. Send `/dot Have two internal agents research the options and check the sources.` If unavailable, stop without switching to Work or Codex. [Usage rules](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits) depend on where work runs.
 - **Task center (v1.7 preview).** Enable 微信任务中心 under 进阶功能 → 任务与提醒. Approve the [tracking rules](../references/project-work.md#task-center) with the original Dot. Send `/tasks`, ask which jobs are running or use `/task T42AF09` with a real job ID. Dot checks the index first, then the native task if authorized. No project scan or new dispatch. The encrypted index holds up to 50 entries for 30 days each. Clearing or disabling it leaves native work running.

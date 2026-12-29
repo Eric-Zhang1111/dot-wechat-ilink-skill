@@ -1,16 +1,16 @@
 # Installing for the current Dot
 
-Use [v1.7.0-preview.1](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0) only when the owner explicitly requests the preview. For a stable installation use [v1.5.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0). Use one reviewed revision for the entire installation. Inspect SKILL.md first. Use the supported personal skill manager for SKILL.md, agents, assets, scripts and references, or work from the reviewed checkout.
+Use [v1.7.0-preview.2](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0) only when the owner explicitly requests the preview. For a stable installation use [v1.6.0](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0). Use one reviewed revision for the entire installation. Inspect SKILL.md first. Use the supported personal skill manager for SKILL.md, agents, assets, scripts and references, or work from the reviewed checkout.
 
 **升级只更新本人原站点。** 保留微信绑定、密钥、数据库、已有订阅和收信器。沿用本人已保存的设置。派工、独立通知和电脑文件交付按原有授权范围执行。未经本人在 ChatGPT 明确授权，不扩展旧任务权限，也不另建订阅。
 
 For an [explicit upgrade](references/deploy.md#existing-installations), first check the existing version and preserve the current owner, access policy, binding, key, database, task and receiver. Keep all credentials out of chat and Git. Upgrade alone grants no additional permissions.
 
-Run the [installation helper](references/deploy.md#installation-helper) in plan mode on a verified checkout. Apply only the intended changes, then continue the private deployment and existing Dot setup. Do not replace customized code automatically. For this preview, upgrade directly from v1.5.0, v1.6.0-rc.1 or v1.6.0-rc.2. Verify `wechat_status.version=1.7.0-preview.1`, `replyQueue`, `taskStats`, `memoryPolicy.mode` and both task tools. Follow [preview checks](docs/verification.md#v17).
+Run the [installation helper](references/deploy.md#installation-helper) in plan mode on a verified checkout. Apply only the intended changes, then continue the private deployment and existing Dot setup. Do not replace customized code automatically. For this preview, upgrade directly from v1.5.0, both v1.6.0 candidates, v1.6.0 and v1.7.0-preview.1. Verify `wechat_status.version=1.7.0-preview.2`, `replyQueue`, `taskStats`, `memoryPolicy.mode` and both task tools. Follow [preview checks](docs/verification.md#v17).
 
 ## Optional task center and memory
 
-When upgrading from earlier versions, preserve the existing memory switch, keep the standard policy and leave the task center off. The owner can opt into either feature separately in the private page, then confirm the scope in ChatGPT with the original Dot. A change of memory policy clears previous turns. Never enable longer retention or project work from a WeChat message.
+On upgrades from v1.6 or earlier, preserve the memory switch, use standard retention and leave the task center off. Preserve both settings when updating an existing v1.7 preview. The owner can opt into either feature separately in the private page, then confirm the scope in ChatGPT with the original Dot. A change of memory policy clears previous turns. Never enable longer retention or project work from a WeChat message.
 
 When authorized, apply the [task center workflow](references/project-work.md#task-center) to the original task. Treat `taskQuery=true`, `/tasks`, `/task T42AF09` and natural progress questions as read-only. Call `wechat_tasks` first and verify against the authorized native record. Register a newly accepted job with `wechat_task_update` only on a single, fresh `taskEligible` text ref before the initial reply. Keep the returned token private to the approved tracker. No automatic project scan, extra subscription, job launch or notification follows from enabling this feature.
 

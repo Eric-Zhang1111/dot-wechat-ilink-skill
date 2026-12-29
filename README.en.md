@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0"><img alt="Preview 1.7.0-preview.1" src="https://img.shields.io/badge/preview-v1.7.0--preview.1-b56a0b?style=flat-square"></a>
-  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.5.0"><img alt="Stable v1.5.0" src="https://img.shields.io/badge/stable-v1.5.0-09855e?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0"><img alt="Preview 1.7.0-preview.2" src="https://img.shields.io/badge/preview-v1.7.0--preview.2-b56a0b?style=flat-square"></a>
+  <a href="https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/releases/tag/v1.6.0"><img alt="Stable v1.6.0" src="https://img.shields.io/badge/stable-v1.6.0-09855e?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-536476?style=flat-square"></a>
 </p>
 
@@ -19,7 +19,7 @@
   <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#basic">Get started</a> · <a href="#cloud">Cloud receiver</a> · <a href="#features">Features</a> · <a href="#work">Project tasks</a> · <a href="#upgrade">Upgrade</a> · <a href="docs/verification.md">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-**[v1.7.0-preview.1](docs/verification.md#v17)**　Check tasks from WeChat or extend conversation memory to 24 turns over seven days. Both features are optional. This preview includes the v1.6 RC2 grouping fix and awaits live WeChat checks. For everyday use, follow the [stable v1.5.0 guide](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.5.0#readme).
+**[v1.7.0-preview.2](docs/verification.md#v17)**　Check tasks from WeChat or extend conversation memory to 24 turns over seven days. Both features are optional. Review both changes together and confirm once on your private page. For everyday use, follow the [stable v1.6.0 guide](https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/v1.6.0#readme).
 
 <a id="basic"></a>
 
@@ -32,7 +32,7 @@ You need **ClawBot** in WeChat and access to **Dot, private Sites, plugins and M
 Try the integration without another cloud account. If the page closes or your device sleeps, ask Dot to check for messages manually.
 
 ```text
-Install dot-wechat-ilink-skill v1.7.0-preview.1 and reply to my private WeChat texts.
+Install dot-wechat-ilink-skill v1.7.0-preview.2 and reply to my private WeChat texts.
 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 Pin one commit and read its AGENTS.md and SKILL.md. Deploy or reuse my private Site and subscribe to messages.
 Give me the private QR sign-in link if unbound. Ask me when authorization is needed.
@@ -45,7 +45,7 @@ Give me the private QR sign-in link if unbound. Ask me when authorization is nee
 For everyday use. Dot needs deployment tools and you need your own **Cloudflare** account. This prompt also works if you already use basic setup.
 
 ```text
-Install dot-wechat-ilink-skill v1.7.0-preview.1 for private replies with the page closed.
+Install dot-wechat-ilink-skill v1.7.0-preview.2 for private replies with the page closed.
 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 Pin one commit and follow the advanced setup in its AGENTS.md and SKILL.md for my private Site and Cloudflare receiver.
 Reuse my connection and task. Ask me for authorization or sign-in as needed, then verify background reception and a reply.
@@ -106,14 +106,16 @@ Each message or group gets one reply in one format. Use ChatGPT attachments for 
 
 ## Upgrade an existing installation
 
-To [upgrade in place](references/deploy.md#existing-installations) directly from v1.5.0, v1.6.0-rc.1 or v1.6.0-rc.2, send this to **your original Dot**. Existing settings and permissions stay in place.
+To [upgrade in place](references/deploy.md#existing-installations) directly from v1.5.0, both v1.6.0 candidates, v1.6.0 and v1.7.0-preview.1, send this to **your original Dot**. Existing settings and permissions stay in place.
+
+**Enable the new features** in your private Site under 进阶功能. Choose 任务与提醒 → 微信任务中心 for the task center or 对话与记忆 → 扩展 for extended memory. Select 保存设置 and review the changes before choosing 确认保存. **Changing the memory policy clears prior turns.** Check 已保存 and [verify permissions with your original Dot](docs/verification.md#v17).
 
 ```text
-Upgrade my integration and private Site to v1.7.0-preview.1 in place.
+Upgrade my integration and private Site to v1.7.0-preview.2 in place.
 https://github.com/Eric-Zhang1111/dot-wechat-ilink-skill/tree/preview/v1.7.0
 Pin one commit and read its AGENTS.md and SKILL.md.
 Keep the binding, key, database, subscription, reminders, receiver and grants.
-Check wechat_status.version=1.7.0-preview.1, taskStats, memoryPolicy and my enabled formats.
+Check wechat_status.version=1.7.0-preview.2, taskStats, memoryPolicy and my enabled formats.
 Keep my original memory setting. Leave the task center and extended memory off. Link my settings page.
 Do not create duplicate tasks or replay old messages.
 ```
