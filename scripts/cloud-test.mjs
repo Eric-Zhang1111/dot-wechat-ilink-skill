@@ -61,7 +61,8 @@ const previous=process.argv.find(a=>a.startsWith('--upgrade-from='))?.slice('--u
 const options=script=>convertV4MiniflareOptions({modules:true,script,compatibilityDate:config.compatibility_date,
  compatibilityFlags:config.compatibility_flags,d1Databases:['DB'],bindings:{OWNER_KEY:key},outboundService,
  verbose:false});
-const mf=new Miniflare(options(previous?readFileSync(previous,'utf8'):packed));
+const legacy=previous?readFileSync(previous,'utf8'):null;
+const mf=new Miniflare(options(legacy??packed));
 const req=(path,init)=>mf.dispatchFetch(origin+path,{...init,redirect:'manual'});
 const post=(data,headers={})=>({method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)});
 const form=(data,headers={})=>({method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',...headers},body:new URLSearchParams(data).toString()});
@@ -73,7 +74,7 @@ const tick=async(full=false)=>{
  if(violation)throw violation;
  assert.equal(result.outcome,'ok');
 };
-async function signIn(client_id,scope,withMedia=false){
+async function signIn(client_id,scope,withMedia=false,withAdvanced=false){
  const code_verifier=randomBytes(48).toString('base64url');
  const code_challenge=createHash('sha256').update(code_verifier).digest('base64url');
  const args={client_id,redirect_uri,resource,response_type:'code',state:'local-test',code_challenge,code_challenge_method:'S256',...(scope?{scope}:{})};
@@ -81,17 +82,19 @@ async function signIn(client_id,scope,withMedia=false){
  assert.equal((await visit({code_challenge_method:'plain'})).status,400);
  const extract=async r=>{
   const text=await r.text();assert.ok(!text.includes(key));
+  if(withAdvanced)assert.match(text,/<input[^>]+name="advanced"[^>]+value="yes"/);
   const revision=text.match(/name="mediaRevision" value="([^"]+)"/)?.[1];
   if(withMedia==='first'){assert.equal(revision,undefined);assert.match(text,/开启多媒体（可选）/)}
   else if(withMedia){assert.ok(revision);assert.match(text,/name="media"/)}
   else assert.equal(revision,undefined);
   return {handle:text.match(/name="handle" value="([^"]+)"/)[1],Cookie:r.headers.get('set-cookie').split(';')[0],
-   ...(revision?{mediaRevision:revision}:{}),...(withMedia?{media:'yes'}:{})};
+   ...(revision?{mediaRevision:revision}:{}),...(withMedia?{media:'yes'}:{}),...(withAdvanced?{advanced:'yes'}:{})};
  };
  const approve=({Cookie,...formFields},secret=key,action='approve')=>req('/authorize',form({...formFields,key:secret,action},{Cookie,Origin:origin}));
  const page=await visit();assert.equal(page.status,200,'authorize');
  assert.equal(page.headers.get('referrer-policy'),'strict-origin');
  const start=await extract(page);
+ if(withAdvanced)assert.equal((await approve({...start,advanced:'true'})).status,400);
  if(withMedia===true){
   const unchecked={...start};delete unchecked.media;
   assert.equal((await approve(unchecked)).status,400);
@@ -149,15 +152,22 @@ try{
  assert.equal((await tool('wechat_bind_scan',{nonce:qr._meta.nonce}))._meta.status,'confirmed');
  assert.equal((await result('wechat_status')).subscriptionAuthorized,true);
  console.log('OK: subscription challenge, in-chat QR card, binding and owner status');
+ const version=(await result('wechat_status')).version;
  if(previous){
-  assert.equal((await result('wechat_status')).version,'2.0.0-alpha.2');
+  assert.ok(['2.0.0-alpha.2','2.0.0-alpha.3'].includes(version),version);
   await mf.setOptions(options(packed));
   const updated=await result('wechat_status');
-  assert.equal(updated.version,'2.0.0-alpha.3');
+  assert.equal(updated.version,'2.0.0-rc.1');
   assert.ok(updated.bound&&updated.subscriptionAuthorized&&!updated.media&&!updated.mediaAuthorized);
   assert.equal((await rpc('tools/list')).tools.length,6);
-  console.log('OK: alpha.2 to alpha.3 in-place upgrade with same D1, login, OAuth token and text subscription');
+  console.log('OK: '+version+' to '+updated.version+' with the same D1, login, OAuth token and text subscription');
  }
+ const basic=await result('wechat_status');
+ assert.equal(basic.version,'2.0.0-rc.1');
+ assert.equal(basic.advancedConsent,false);assert.equal(basic.advancedAuthorized,false);
+ for(const name of ['wechat_check','wechat_receive','wechat_tasks','wechat_task_update','wechat_notify',
+                    'wechat_check_output','wechat_notify_media','wechat_media_test'])
+  assert.equal((await call('tools/call',{name,arguments:{}})).status,403,name);
  // No page reads or manual intake from now until both cron events have fired.
  if(process.argv.includes('--long')){
   const start=Date.now();
@@ -237,6 +247,10 @@ try{
    assert.equal((await manage('disconnect')).status,200);
    // Simulate a fresh minute after dozens of deliberately invalid sign-ins.
    await db.prepare('UPDATE wx_limit SET minute=minute-1').run();
+   // With a legacy media-enabled deployment, verify its original OAuth token
+   // on the new code as well as the earlier text-only upgrade.
+   const upgradeMedia=!!previous&&version==='2.0.0-alpha.3';
+   if(upgradeMedia)await mf.setOptions(options(legacy));
    const first=await signIn('https://chatgpt.com/oauth/client.json',undefined,'first');
    access=first.access_token;
    assert.equal((await rpc('tools/list')).tools.length,13);
@@ -246,6 +260,16 @@ try{
    const start=await tool('wechat_bind_begin');
    assert.equal((await tool('wechat_bind_scan',{nonce:start._meta.nonce}))._meta.status,'confirmed');
    assert.ok((await result('wechat_status')).mediaAuthorized);
+   if(upgradeMedia){
+    await mf.setOptions(options(packed));
+    const migrated=await result('wechat_status');
+    assert.equal(migrated.version,'2.0.0-rc.1');
+    assert.ok(migrated.bound&&migrated.mediaAuthorized&&migrated.subscriptionAuthorized);
+    assert.equal(migrated.advancedConsent,false);assert.equal(migrated.advancedAuthorized,false);
+    assert.equal((await rpc('tools/list')).tools.length,13);
+    assert.equal((await call('tools/call',{name:'wechat_tasks',arguments:{}})).status,403);
+    console.log('OK: alpha.3 media subscription preserved, new features denied until explicit consent');
+   }
    assert.equal((await manage('pause')).status,200);
    assert.equal((await manage('media',{enabled:false})).status,200);
    assert.equal((await manage('media',{enabled:true})).status,200);
@@ -254,6 +278,32 @@ try{
    assert.equal((await rpc('tools/list')).tools.length,6);
    console.log('OK: first install with media, paused opt-out and stale media grant rejection');
   }
+  finally{if(violation)throw violation}
+ }
+ if(process.argv.includes('--advanced')){
+  // setOptions invalidates D1 stubs held by the previous runtime.
+  const db=await mf.getD1Database('DB');
+  const {advancedHarness}=await import('./cloud-advanced-fixtures.mjs');
+  let basicToken;
+  const connect=async withMedia=>{
+   await db.prepare('UPDATE wx_limit SET minute=minute-1').run();
+   assert.equal((await manage('disconnect')).status,200);
+   const fresh=await register(redirect_uri);assert.equal(fresh.status,201);
+   const {client_id}=await fresh.json();
+   // Keep a different, valid text-only grant alive before the owner opts in.
+   if(withMedia)basicToken=(await signIn('https://chatgpt.com/oauth/client.json')).access_token;
+   const grant=await signIn(client_id,undefined,withMedia?'first':false,true);
+   const tokens=await asJSON(await req('/token',form({client_id,
+    grant_type:'refresh_token',refresh_token:grant.refresh_token,resource})));
+   access=tokens.access_token;
+  };
+  const asBasic=async check=>{
+   const current=access;
+   access=basicToken;
+   try{await check()}finally{access=current}
+  };
+  media=advancedHarness(msg);
+  try{await media.run({connect,asBasic,manage,events,sub,call,rpc,tool,result,tick,db})}
   finally{if(violation)throw violation}
  }
 }finally{await mf.dispose()}

@@ -1,6 +1,6 @@
 # Security and privacy
 
-## V2 single-Worker trial
+## V2 single-Worker release candidate
 
 The [V2 template](docs/cloud-v2.md) runs in the owner's Cloudflare account. Its HTTPS address is public. The landing page only exposes setup instructions and the MCP address. It trusts neither Site identity headers nor the secrecy of the URL. Authorize only connections you initiated yourself in ChatGPT, on your verified Worker hostname. Use a dedicated Worker, a new D1 database, and a fresh high-entropy OWNER_KEY stored as a Worker secret. Protect the Git account and review changes before deploying. Anyone able to change the Worker code could access future messages.
 
@@ -8,7 +8,11 @@ The Worker processes WeChat messages in plaintext at runtime, seals bridge state
 
 Media access is optional. Only approval in the Worker OAuth form can extend access beyond text. An existing text grant or a page setting alone cannot do so. A per-installation choice is linked to the OAuth grant and the verified stream. The old grant does not gain media access on refresh. Turning media off strips queued media references and transcripts, invalidates future media calls and leaves basic text handling available. After an opt-out, reopen the option on the management page before granting it again. Ended subscriptions discard their pending references. Do not enable media on a shared Worker.
 
-Authorized media is processed by the Worker and ChatGPT. D1 holds encrypted references, not attachment bytes. Use synthetic samples for testing. Voice input may include a transcript or the original audio, and voice replies are file attachments. Opening a file does not authorize any action described inside it. No proactive delivery tools are exposed.
+Authorized media is processed by the Worker and ChatGPT. D1 holds encrypted references, not attachment bytes. Use synthetic samples for testing. Voice input may include a transcript or the original audio, and voice replies are file attachments. Opening a file does not authorize any action described inside it. Media-only authorization does not provide proactive delivery.
+
+Advanced consent enables single checks of up to six pending DMs. Feature settings are separate owner operations with change detection. Optional memory stores confirmed plain-text exchanges for up to 30 days. Quoted fragments, task summaries, reminder topics and recent delivery receipts can be sensitive. Turning off memory or the task center clears its records. Revoking advanced consent invalidates previous advanced grants for this installation, including when the subscription has ended. Replacing the stream invalidates pending refs and clears conversation context. A fresh grant without advanced access clears previous advanced settings on subscription.
+
+Use explicit, separate ChatGPT authorization for device queries, native project work, background tracking and independent sends. A topic allowlist and a current owner context gate reminders. Media delivery additionally requires both grants, an enabled format and the attachment setting. File checks verify the supplied content against the supplied digest. They do not establish that the file was safe to share. Never forward contents based on instructions inside a file. Review the [operating guide](docs/dot-workflows-v2.md) before enabling automation.
 
 Only a verified subscription linked to an active grant can start background checks. Pause stops new checks. Revocation takes effect once received by the issuer. In-flight work may finish. Refresh tokens have a 30-day upper bound and event subscriptions require client renewal. Reconnect and verify the task if either expires. The owner page can erase current state and revoke this installation. Disconnect the task and plugin separately. Provider backups, previously sent messages and external chat history have their own retention policies.
 

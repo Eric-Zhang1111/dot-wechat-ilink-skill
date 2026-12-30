@@ -12,7 +12,7 @@ const origin='https://sample.example',secret='synthetic-password-manager-key';
 const nonce='qr-session';
 const img='data:image/svg+xml;base64,ZmFrZQ==';
 const state={bound:false,subscribed:true,paused:false,error:null,timer:0,checkedAt:1000000,media:false,mediaAuthorized:false};
-function browser(protocol='https:'){
+function browser(protocol='https:',hash='#sensitive'){
   const el={},timers=new Map(),seen=[],queue=[],copied=[],events={};
   let index=0;
   for(const m of html.matchAll(/<[^>]* id="([^"]+)"[^>]*>/g)){
@@ -20,7 +20,7 @@ function browser(protocol='https:'){
     el[m[1]]={hidden:m[0].includes(' hidden'),value:'',textContent:'',select(){},focus(){this.focused=true},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
   }
   const context={
-    location:{origin,protocol,search:'?ignored',hash:'#sensitive'},
+    location:{origin,protocol,search:'?ignored',hash},TextEncoder,
     document:{getElementById:id=>el[id]},
     window:{addEventListener:(type,handler)=>{events[type]=handler}},
     navigator:{clipboard:{writeText:async t=>copied.push(t)}},
@@ -198,3 +198,161 @@ function browser(protocol='https:'){
 }
 console.log('OK: cloud page, copy prompts, owner-only QR, verification, pause, resume, disconnect and stale responses');
 console.log('OK: media opt-in, authorization indicators, task update prompt, opt-out and locked state');
+
+const flags=['images','voice','audio','documents','extended','gallery','generated','voiceReply','merge','memory','taskCenter','quote','quoteCache','typing','rich'];
+const disabled=Object.fromEntries(flags.map(k=>[k,false]));
+const ready={...state,...disabled,bound:true,settingsAt:5,advancedAuthorized:true,advanced:true,
+  memoryPolicy:{mode:'standard'},notifications:{topics:[]}};
+const mediaReady={...ready,media:true,mediaAuthorized:true};
+const allOn={...mediaReady,...Object.fromEntries(flags.map(k=>[k,true])),settingsAt:10,
+  memoryPolicy:{mode:'long'},memoryCount:8,taskStats:{total:5,active:2},notifications:{topics:['早报','项目 2'],ready:true}};
+function edit(b,id,value){
+  const field=b.el[id];
+  assert.ok(!field.disabled,id);
+  field[typeof value==='boolean'?'checked':'value']=value;
+  field.oninput();
+}
+{
+  // Revocation must remain reachable when no active subscription or login
+  // exists. Controls that can enable features stay locked in those states.
+  for(const bound of [true,false])for(const paused of [true,false]){
+    const b=browser();
+    const prior={...allOn,bound,paused,subscribed:false,advanced:true,advancedAuthorized:false,mediaAuthorized:false};
+    b.enqueue(prior);await b.login();
+    assert.ok(b.el.controls.hidden&&b.el.copyAdvanced.hidden&&!b.el.disableAdvanced.hidden);
+    b.click('disableAdvanced');assert.equal(b.el.decision.hidden,false);
+    b.click('back');await b.click('apply');b.calls('status');
+    b.enqueue({...ready,bound,paused,subscribed:false,advanced:false,advancedAuthorized:false});
+    b.click('disableAdvanced');await b.click('apply');
+    assert.ok(b.el.disableAdvanced.hidden&&b.el.copyAdvanced.hidden&&b.el.controls.hidden);
+    assert.deepEqual(JSON.parse(b.seen.at(-1).opts.body),{key:secret});
+    b.calls('status','advanced/disable');
+  }
+}
+{
+  // Permissions are conjunctive. An OAuth checkbox alone cannot edit policy.
+  for(const override of [{advancedAuthorized:false,advanced:false},{bound:false},{paused:true},{subscribed:false},{error:'expired'},{settingsAt:null}]){
+    const b=browser();
+    b.enqueue({...ready,...override});await b.login();
+    assert.ok(b.el.controls.hidden&&b.el.copyAdvanced.hidden);
+    b.click('review');await b.click('apply');await b.click('copyAdvanced');
+    b.calls('status');assert.equal(b.copied.length,0);
+  }
+  const b=browser();
+  b.enqueue(ready);await b.login();
+  assert.equal(b.el.controls.hidden,false);
+  for(const k of ['images','voice','audio','voiceReply','gallery','generated','documents','extended','rich'])assert.equal(b.el[k].disabled,true,k);
+  assert.equal(b.el.quoteCache.disabled,true);
+  b.el.images.checked=true; // stale browser form restore cannot grant access
+  edit(b,'quote',true);edit(b,'quoteCache',true);edit(b,'quote',false);
+  assert.ok(!b.el.quoteCache.checked&&b.el.quoteCache.disabled&&!b.el.images.checked);
+  edit(b,'memory',true);edit(b,'memoryMode','extended');
+  b.click('review');assert.match(b.el.question.textContent,/24 轮/);
+  b.enqueue({...ready,settingsAt:6,memory:true,memoryPolicy:{mode:'extended'}});
+  await b.click('apply');
+  assert.deepEqual(JSON.parse(b.seen.at(-1).opts.body),{key:secret,ifSettingsAt:5,settings:{...disabled,memory:true,memoryMode:'extended',topics:[]}});
+  assert.match(b.el.saved.textContent,/已保存/);
+  b.calls('status','settings');
+}
+{
+  const b=browser();
+  b.enqueue(mediaReady);await b.login();
+  edit(b,'images',true);
+  assert.ok(b.el.gallery.disabled);
+  edit(b,'merge',true);edit(b,'gallery',true);edit(b,'generated',true);
+  edit(b,'images',false);
+  assert.ok(!b.el.gallery.checked&&!b.el.generated.checked&&b.el.gallery.disabled);
+  for(const k of ['images','gallery','generated','documents','extended','voice','audio','voiceReply','typing','memory','taskCenter','quote','quoteCache'])edit(b,k,true);
+  edit(b,'memoryMode','long');
+  assert.ok(b.el.rich.disabled);
+  for(const t of ['早报，早报','bad:name','早'.repeat(33),Array.from({length:1800},(_,i)=>'提醒'+i).join(',')]){
+    edit(b,'topics',t);b.click('review');await b.click('apply');
+    assert.match(b.el.saved.textContent,/主题/);
+  }
+  edit(b,'topics','早报，项目 2 \n');edit(b,'rich',true);
+  b.click('review');assert.equal(b.el.decision.hidden,false);
+  assert.match(b.el.question.textContent,/100 轮/);
+  await b.click('copyAdvanced');assert.equal(b.copied.length,0);
+  edit(b,'typing',false);await b.click('apply');b.calls('status');
+  edit(b,'typing',true);b.click('review');
+  b.el.topics.value='changed without input';await b.click('apply');b.calls('status');
+  assert.match(b.el.saved.textContent,/重新检查/);
+  edit(b,'topics','早报，项目 2');b.click('review');b.enqueue(allOn);await b.click('apply');
+  const data=JSON.parse(b.seen.at(-1).opts.body);
+  assert.deepEqual(data,{key:secret,ifSettingsAt:5,settings:{...Object.fromEntries(flags.map(k=>[k,true])),memoryMode:'long',topics:['早报','项目 2']}});
+  assert.match(b.el.saved.textContent,/已保存/);
+  assert.equal(b.el.memoryMode.value,'long');
+  assert.equal(b.el.topics.value,'早报\n项目 2');
+  assert.match(b.el.memoryInfo.textContent,/8 条/);
+  assert.match(b.el.taskInfo.textContent,/5 条.*2 条/);
+  assert.match(b.el.reminderInfo.textContent,/已取得/);
+  await b.click('copyAdvanced');
+  for(const word of [origin+'/mcp','原地更新','advancedAuthorized','wechat_task_update','wechat_tasks','不授予','/dot','最多回复一次','另行授权','wechat_inbox','wechat_reply_image'])assert.ok(b.copied[0].includes(word),word);
+  assert.doesNotMatch(b.copied[0],/sensitive|ignored|早报|项目 2|OWNER_KEY|wechat_check|wechat_receive/);
+  b.context.navigator.clipboard=undefined;
+  await b.click('copyAdvanced');assert.equal(b.el.advancedManual.value,b.copied[0]);
+  edit(b,'memoryMode','standard');edit(b,'taskCenter',false);
+  b.click('review');assert.match(b.el.question.textContent,/记忆将清空.*摘要将清空/);
+  b.click('discard');await b.click('apply');
+  b.calls('status','settings');
+  assert.equal(b.el.memoryMode.value,'long');
+  b.click('clearMemory');b.click('back');await b.click('apply');
+  b.calls('status','settings');
+  const cleared={...allOn,memoryCount:0,settingsAt:11};
+  b.enqueue(cleared);b.click('clearMemory');await b.click('apply');
+  assert.deepEqual(JSON.parse(b.seen.at(-1).opts.body),{key:secret,ifSettingsAt:10});
+  assert.ok(b.el.clearMemory.hidden);
+  b.enqueue({...cleared,settingsAt:12,taskStats:{total:0,active:0}});
+  b.click('clearTasks');await b.click('apply');
+  assert.deepEqual(JSON.parse(b.seen.at(-1).opts.body),{key:secret,ifSettingsAt:11});
+  assert.ok(b.el.clearTasks.hidden);
+  b.click('disableAdvanced');b.enqueue({...mediaReady,settingsAt:13,advancedAuthorized:false,advanced:false});await b.click('apply');
+  assert.deepEqual(JSON.parse(b.seen.at(-1).opts.body),{key:secret});
+  assert.ok(b.el.disableAdvanced.hidden&&b.el.controls.hidden&&b.el.copyAdvanced.hidden&&!b.el.copyMedia.hidden);
+  assert.equal(b.el.topics.value,'');
+  b.calls('status','settings','memory/clear','tasks/clear','advanced/disable');
+}
+{
+  // Display labels from a closed set and never echo arbitrary response text.
+  const b=browser('https:','#setup=gallery,quote-cache,memory-long,tasks');
+  assert.ok(b.el.owner.open);
+  b.enqueue({...ready,pending:2,sent:15,replyQueue:{opened:1,blocked:1,uncertain:1},renewal:{state:'active',refreshes:3},
+    outbound:{text:{stage:'accepted',at:300},image:{stage:secret,at:100}},
+    outputHistory:[{at:200,stage:'accepted',format:'zip',verified:true}],lastQuote:{stage:'cached'},
+    lastAudio:{stage:secret},lastHistory:{entries:4},lastGallery:{slots:['original','thumbnail']}});
+  await b.login();
+  assert.match(b.el.suggestion.textContent,/多图.*合并.*长记忆.*未更改/);
+  assert.ok(b.el.features.open&&!b.el.merge.checked&&!b.el.memory.checked);
+  assert.match(b.el.stats.textContent,/待回复 2.*已回复 15/);
+  assert.match(b.el.connectionInfo.textContent,/已续订 3/);
+  assert.match(b.el.queueInfo.textContent,/待核对 1/);
+  assert.match(b.el.receipts.textContent,/ZIP 已校验/);
+  assert.match(b.el.readInfo.textContent,/已匹配缓存/);
+  b.click('review');await b.click('apply');b.calls('status');
+  const x=browser('https:','#setup=tasks,'+secret);
+  x.enqueue(ready);await x.login();assert.match(x.el.suggestion.textContent,/无效/);x.calls('status');
+  b.events.pagehide();
+  assert.ok(b.el.records.hidden);
+  assert.equal(b.el.queueInfo.textContent,'');assert.equal(b.el.receipts.textContent,'');
+}
+{
+  const b=browser();let resolve;
+  b.enqueue(allOn);await b.login();
+  edit(b,'typing',false);b.click('review');b.enqueue({error:'settings_changed'},409);await b.click('apply');
+  assert.match(b.el.saved.textContent,/刷新/);
+  await b.click('apply');b.calls('status','settings');
+  b.enqueue(allOn);await b.click('refresh');
+  b.context.navigator.clipboard=undefined;
+  await b.click('copyAdvanced');
+  b.enqueue(()=>new Promise(r=>{resolve=r}));
+  b.click('clearTasks');const waiting=b.click('apply');
+  assert.ok(b.el.controls.disabled);
+  await b.click('copyAdvanced');await b.click('apply');
+  await b.fire(300000);
+  resolve(Response.json({...allOn,settingsAt:11}));await waiting;
+  assert.ok(b.el.session.hidden&&b.el.controls.hidden&&b.el.advancedManual.hidden);
+  assert.equal(b.el.topics.value,'');assert.equal(b.el.advancedManual.value,'');
+  assert.doesNotMatch(JSON.stringify(b.el),/项目 2/);
+  b.calls('status','settings','status','tasks/clear');
+}
+console.log('OK: scoped settings, complete feature form, topic budget, confirmation, stale writes, history clearing, revocation, diagnostics and setup hints');

@@ -1,6 +1,6 @@
 # 测试与排障
 
-**V2 试装请看[关页验收与故障排查](cloud-v2.md)**。以下针对原来的私有站点。
+**V2 候选版请看[真机验收](rc-checks.md)和[安装排障](cloud-v2.md)**。以下针对原来的私有站点。
 
 [返回首页](../README.md) · [部署指南](../references/deploy.md) · [安全说明](../SECURITY.md)
 

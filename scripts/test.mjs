@@ -15,6 +15,10 @@ if(setup){
   if(!local.node||!local.files)throw Error('Check Node.js 22.13+ and the complete release checkout');
   console.log('Offline setup checks. No live login or private deployment.');
 }
+if(!setup){
+  execFileSync(process.execPath,[fileURLToPath(new URL('./cloud-build.mjs',import.meta.url))],{stdio:'inherit'});
+  suites.push('cloud-settlement-test','cloud-parity-test');
+}
 if(flags.includes('--runtime'))suites.push('site-runtime','timer-runtime','media-runtime');
 for(const suite of suites){
   console.log('\n# '+suite);

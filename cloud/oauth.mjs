@@ -83,7 +83,9 @@ function consent({handle,headers},retry=false,revision='',optional=false){
 ${revision?`<input type="hidden" name="mediaRevision" value="${revision}">
 `:''}
 ${revision||optional?`<label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:14px"><input type="checkbox" name="media" value="yes" ${revision?'required':''} style="width:20px;height:20px;min-height:0;flex:none">
-<span><strong>开启多媒体${optional?'（可选）':''}</strong><br>允许 ChatGPT 读取授权后新发的图片、语音转写、可用原声和文档，按要求回复图片、音频或文档。${optional?'不勾选时只收发文字。':'只想聊文字时请先在管理页关闭多媒体。'}</span></label>`:'<p>本次仅授权文字收发。</p>'}
+<span><strong>开启多媒体${optional?'（可选）':''}</strong><br>允许 ChatGPT 读取授权后新发的图片、语音转写、可用原声和文档，按要求回复图片、音频或文档。${optional?'不勾选时只收发文字。':'只想聊文字时请先在管理页关闭多媒体。'}</span></label>`:'<p>本次不处理多媒体。</p>'}
+<label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:14px"><input type="checkbox" name="advanced" value="yes" style="width:20px;height:20px;min-height:0;flex:none">
+<span><strong>允许进阶设置（可选）</strong><br>允许 ChatGPT 手动查收最多六条待回复私聊。绑定后可在功能设置中开启记忆、引用、正在输入、任务记录、指定主题提醒和附件。电脑和派工需另行授权。用新连接替换订阅时，若不选此项，将清除旧的进阶设置和记录。</span></label>
 <label for="owner">微信助手管理密钥</label>
 <input type="password" id="owner" name="key" minlength="24" maxlength="128" autocomplete="current-password" required>
 <small>${retry?'管理密钥不匹配，请检查后重试。':'请先核对地址，再填写部署时设置的 OWNER_KEY。请勿输入微信、Cloudflare 或 ChatGPT 的登录密码。'}</small>
@@ -127,7 +129,7 @@ async function authorize(req,env,origin){
   raw+=decoder.decode();
   const form=new URLSearchParams(raw),handle=form.get('handle'),action=form.get('action');
   if(!/^[a-zA-Z0-9_-]{43}$/.test(handle||'')||
-     [...form.keys()].some(k=>!['key','handle','action','media','mediaRevision'].includes(k)||form.getAll(k).length!==1))return invalid();
+     [...form.keys()].some(k=>!['key','handle','action','media','mediaRevision','advanced'].includes(k)||form.getAll(k).length!==1))return invalid();
   if(action==='deny'){
     const denied=await api.denyConsent(req,handle);
     if(!fullConsent(denied.request,origin))return invalid();
@@ -135,6 +137,7 @@ async function authorize(req,env,origin){
   }
   if(action!=='approve')return invalid();
   // Never promote a pending text-only form across a settings change.
+  if(form.has('advanced')&&form.get('advanced')!=='yes')return invalid();
   let revision=env.mediaRevision||'';
   if(revision ? form.get('mediaRevision')!==revision||form.get('media')!=='yes'
               : form.has('mediaRevision')||(form.has('media')&&(!env.chooseMedia||form.get('media')!=='yes')))return invalid();
@@ -146,9 +149,11 @@ async function authorize(req,env,origin){
     retry.headers.append('Set-Cookie',headers.get('Set-Cookie'));
     return consent(retry,true,revision,!!env.chooseMedia);
   }
+  const advancedSince=form.get('advanced')==='yes'?Date.now():0;
+  if(advancedSince)await env.recordAdvanced(advancedSince);
   if(!revision&&form.get('media')==='yes')revision=await env.chooseMedia();
   const {redirectTo}=await api.completeAuthorization({
-    request,userId:env.RECEIVER_OWNER,metadata:{mediaRevision:revision},props:{epoch:env.GRANT_EPOCH,mediaRevision:revision},
+    request,userId:env.RECEIVER_OWNER,metadata:{mediaRevision:revision,advancedSince},props:{epoch:env.GRANT_EPOCH,mediaRevision:revision,advancedSince},
     scope:request.scope.includes('offline_access')?supported.slice():OWNER_SCOPES.slice(),
     revokeExistingGrants:true
   });
